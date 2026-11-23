@@ -68,3 +68,5 @@ env.json
 .env
 *.g.dart
 #env
+# Golden test failure output
+**/failures/

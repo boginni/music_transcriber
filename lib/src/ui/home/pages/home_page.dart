@@ -1,7 +1,7 @@
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/material.dart';
-import 'package:nu_l10n/nu_l10n.dart';
+import 'package:app_l10n/app_l10n.dart';
 
 import '../../../domain/dto/entities/shortened_url_entity.dart';
 import '../../history/history_route.dart';
@@ -97,7 +97,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.nu_test),
+        title: Text(context.l10n.app_title),
       ),
       floatingActionButton: FloatingActionButton(
         child: const Icon(Icons.history),

@@ -1,6 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/material.dart';
-import 'package:nu_l10n/nu_l10n.dart';
+import 'package:app_l10n/app_l10n.dart';
 
 import '../../../domain/dto/entities/shortened_url_entity.dart';
 import '../../home/controllers/shorten_history_store.dart';
@@ -64,7 +64,7 @@ class _HistoryPageState extends State<HistoryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.l10n.nu_test),
+        title: Text(context.l10n.app_title),
       ),
       body: ListenableBuilder(
         listenable: Listenable.merge([

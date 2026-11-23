@@ -1,9 +1,9 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:nubank_test/src/domain/dto/entities/shortened_url_entity.dart';
-import 'package:nubank_test/src/domain/dto/params/shorten_url_params_entity.dart';
-import 'package:nubank_test/src/domain/repositories/shorten_url_repository.dart';
+import 'package:app_template/src/domain/dto/entities/shortened_url_entity.dart';
+import 'package:app_template/src/domain/dto/params/shorten_url_params_entity.dart';
+import 'package:app_template/src/domain/repositories/shorten_url_repository.dart';
 
 class MockShortenUrlRepository extends Mock implements ShortenUrlRepository {}
 
