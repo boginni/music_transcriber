@@ -6,14 +6,16 @@ import 'mix_player.dart';
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     required this.player,
-    required this.bpm,
+    required this.timing,
     required this.programs,
     required this.onProgram,
     super.key,
   });
 
   final MixPlayer player;
-  final double bpm;
+
+  /// Server's beat grid: bpm, beatsPerBar, lead (see pipeline/engines.py).
+  final Map<String, dynamic> timing;
 
   /// General MIDI program -> instrument name, as offered by the server.
   final Map<int, String> programs;
@@ -27,7 +29,12 @@ class PlayerPanel extends StatelessWidget {
         final len = player.length;
         final pos = player.position;
         // The sheet is 4/4 at the detected tempo, so this matches its bars.
-        final bar = (pos.inMilliseconds / 1000 * bpm / 60 / 4).floor() + 1;
+        final bpm = (timing['bpm'] as num).toDouble();
+        final beatsPerBar = timing['beatsPerBar'] as int;
+        final lead = (timing['lead'] as num).toDouble();
+        final barSeconds = beatsPerBar * 60 / bpm;
+        final t = player.audiblePositionSeconds;
+        final bar = ((t + lead) / barSeconds).floor() + 1;
         final loading = player.tracks.any((t) => t.loading);
 
         return Padding(
@@ -151,11 +158,12 @@ class _TrackStrip extends StatelessWidget {
                       label: Text('Synth'),
                       tooltip: 'Play the transcribed notes',
                     ),
-                  const ButtonSegment(
-                    value: TrackSource.original,
-                    label: Text('Original'),
-                    tooltip: 'Play the separated recording',
-                  ),
+                  if (track.originalUrl != null)
+                    const ButtonSegment(
+                      value: TrackSource.original,
+                      label: Text('Original'),
+                      tooltip: 'Play the real recording',
+                    ),
                 ],
                 selected: {track.source},
                 onSelectionChanged: (s) => player.setSource(track, s.first),

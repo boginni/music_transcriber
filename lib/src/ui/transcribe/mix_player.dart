@@ -14,7 +14,7 @@ class MixTrack {
   MixTrack({
     required this.id,
     required this.name,
-    required this.originalUrl,
+    this.originalUrl,
     this.synthUrl,
     this.program,
     this.source = TrackSource.synth,
@@ -22,8 +22,10 @@ class MixTrack {
 
   final String id;
   final String name;
-  final String originalUrl;
-  String? synthUrl; // null: original-only track (drums)
+
+  /// The real recording of this part (a separated stem), if there is one.
+  final String? originalUrl;
+  String? synthUrl; // null: original-only track (full recording, drums)
   int? program;
   TrackSource source;
   double volume = 0.8;

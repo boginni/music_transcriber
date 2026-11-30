@@ -1,22 +1,34 @@
 # Transcriber server (proof of concept)
 
-Local server that turns an MP3 into piano sheet music on your GPU.
-
-Pipeline: audio → Demucs `htdemucs_6s` isolates one stem (piano, vocals, guitar, bass,
-other, or everything except drums) → ByteDance piano transcription model (PyTorch, CUDA) →
-note events → tempo-based quantization + two-staff split + optional "simplify"
-(thin chords, drop tiny notes) + detected key signature (music21) → MusicXML → PNG pages (verovio).
+Local server that turns a recording into sheet music on your GPU, and plays it back.
 
 ```bash
 cd server
-uv run uvicorn server:app --port 8765   # first run downloads torch + models
+uv run uvicorn server:app --port 8765   # first run downloads the models
 ```
 
-Playback: each instrument's transcribed part is rendered to audio with FluidSynth and a
-General MIDI SoundFont (default `/usr/share/sounds/sf2/FluidR3_GM.sf2`, override with the
-`SOUNDFONT` env var). The app mixes the tracks itself and plays them through PipeWire's
-`pw-play`, so `fluidsynth` and `pw-play` must be installed (both are on stock Ubuntu desktops
-with `fluid-soundfont-gm`).
+Then run the Flutter app (`flutter run -d linux`) and pick a recording.
+Results (MIDI, MusicXML, PNG pages, audio) land in `server/output/<job id>/`.
 
-Then run the Flutter app (`flutter run -d linux`) and pick an MP3.
-Results (MIDI, MusicXML, PNG pages) land in `server/output/<job id>/`.
+## Pipeline (`pipeline/`)
+
+| Stage | What | Models / tools |
+|---|---|---|
+| `engines.py` | recording → notes; tempo, meter, downbeats | **MuScriptor** (Kyutai/Mirelo 2026, multi-instrument) or the **ByteDance piano model** (2020); optional **Demucs** separation first; **beat-this** beat tracking |
+| `score.py` | notes → one staff per part, quantized on the beat grid | music21 |
+| `render.py` | score → PNG pages + where/when every note is drawn | verovio, cairosvg |
+| `playback.py` | staves → audio per part | FluidSynth + General MIDI SoundFont |
+
+Options per transcription: `engine` (`muscriptor` | `piano`), `separate` (Demucs first, or
+raw recording), `fast` (MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk
+boundaries). Notes are saved per job, so `POST /jobs/{id}/score` rebuilds the sheet with
+other parts / simplify in seconds.
+
+## Requirements
+
+- NVIDIA GPU recommended. MuScriptor large uses ~3-5 GB VRAM in bfloat16.
+  `MUSCRIPTOR_MODEL=small|medium|large` (default `large`).
+- MuScriptor weights are gated on Hugging Face (CC BY-NC 4.0, non-commercial):
+  accept the license on the model page, then `uvx hf auth login`.
+- `fluidsynth` and a GM SoundFont (default `/usr/share/sounds/sf2/FluidR3_GM.sf2`,
+  override with `SOUNDFONT`); the app plays audio through PipeWire's `pw-play`.

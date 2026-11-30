@@ -9,14 +9,10 @@ import 'mix_player.dart';
 import 'player_panel.dart';
 import 'score_follow.dart';
 
-/// Instruments the server can separate (Demucs) and put on their own staff,
-/// in score order.
-const _instruments = {
-  'vocals': 'Vocals (melody)',
-  'other': 'Synth / Other',
-  'guitar': 'Guitar',
-  'piano': 'Piano',
-  'bass': 'Bass',
+/// Transcription engines the server offers.
+const _engines = {
+  'muscriptor': 'MuScriptor (2026, any instruments)',
+  'piano': 'Piano model (2020, piano only)',
 };
 
 /// Proof of concept: pick an audio file, send it to the local transcription
@@ -32,22 +28,32 @@ class _TranscribePageState extends State<TranscribePage> {
   final _dio = Dio(
     BaseOptions(
       baseUrl: Environment.transcriberUrl,
-      receiveTimeout: const Duration(minutes: 10),
+      receiveTimeout: const Duration(minutes: 30),
     ),
   );
 
+  // Transcription options (applied when a file is transcribed).
+  String _engine = 'muscriptor';
+  bool _separate = false;
+  bool _fast = false;
+
+  // Sheet options (applied by "Update sheet", no re-transcription).
+  final Set<String> _selection = {};
+  bool _simplify = true;
+
   bool _loading = false;
+  bool _rescoring = false;
   XFile? _file;
   String? _error;
   Map<String, dynamic>? _result;
-  final Set<String> _selected = {..._instruments.keys};
-  bool _simplify = true;
   MixPlayer? _player;
   FollowData? _follow;
   final _scroll = ScrollController();
   final _viewportKey = GlobalKey();
   List<GlobalKey> _pageKeys = const [];
   (int, double)? _followedSystem;
+
+  bool get _busy => _loading || _rescoring;
 
   @override
   void dispose() {
@@ -93,31 +99,53 @@ class _TranscribePageState extends State<TranscribePage> {
     );
   }
 
-  void _setUpPlayer(Map<String, dynamic> result) {
-    final parts = (result['parts'] as List).cast<Map<String, dynamic>>();
+  List<Map<String, dynamic>> get _parts =>
+      ((_result?['parts'] as List?) ?? const []).cast<Map<String, dynamic>>();
+
+  /// Shows a (new) server result: sheet, sheet options and the player.
+  void _show(Map<String, dynamic> result, {Duration? keepPosition}) {
+    _player?.dispose();
+    _result = result;
+    _selection
+      ..clear()
+      ..addAll([
+        for (final p in _parts)
+          if (p['included'] == true) p['id'] as String,
+      ]);
+    _simplify = result['simplify'] as bool;
+
     final player = MixPlayer(_dio, [
-      for (final p in parts)
-        MixTrack(
-          id: p['stem'] as String,
-          name: p['name'] as String,
-          originalUrl: p['audio'] as String,
-          synthUrl: p['synth'] as String,
-          program: p['program'] as int,
-        ),
+      for (final p in _parts)
+        if (p['included'] == true)
+          MixTrack(
+            id: p['id'] as String,
+            name: p['name'] as String,
+            originalUrl: p['original'] as String?,
+            synthUrl: p['synth'] as String,
+            program: p['program'] as int,
+          ),
       MixTrack(
-        id: 'drums',
-        name: 'Drums (original only)',
-        originalUrl: result['drums'] as String,
+        id: 'mix',
+        name: 'Full recording',
+        originalUrl: result['mix'] as String,
         source: TrackSource.off,
       ),
+      if (result['drums'] case final String drums)
+        MixTrack(
+          id: 'drums',
+          name: 'Drums',
+          originalUrl: drums,
+          source: TrackSource.off,
+        ),
     ]);
     _player = player;
     _follow = FollowData.fromJson(result['follow'] as Map<String, dynamic>);
     _pageKeys = [for (final _ in result['pages'] as List) GlobalKey()];
     _followedSystem = null;
-    player
-      ..addListener(_autoScroll)
-      ..loadActive();
+    player.addListener(_autoScroll);
+    player.loadActive().then((_) {
+      if (keepPosition != null) player.seek(keepPosition);
+    });
   }
 
   Future<void> _changeInstrument(MixTrack track, int program) async {
@@ -128,7 +156,7 @@ class _TranscribePageState extends State<TranscribePage> {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/jobs/$jobId/instrument',
-        data: FormData.fromMap({'stem': track.id, 'program': program}),
+        data: FormData.fromMap({'part': track.id, 'program': program}),
       );
       await player.replaceSynth(track, res.data!['synth'] as String, program);
     } on DioException catch (e) {
@@ -151,9 +179,13 @@ class _TranscribePageState extends State<TranscribePage> {
     await _transcribe();
   }
 
+  String _errorText(DioException e) =>
+      e.response?.data?.toString() ??
+      '${e.message}\n\nIs the server running at ${Environment.transcriberUrl}?';
+
   Future<void> _transcribe() async {
     final file = _file;
-    if (file == null || _selected.isEmpty) return;
+    if (file == null) return;
 
     _player?.dispose();
     setState(() {
@@ -169,32 +201,66 @@ class _TranscribePageState extends State<TranscribePage> {
         '/transcribe',
         data: FormData.fromMap({
           'file': await MultipartFile.fromFile(file.path, filename: file.name),
-          // Keep score order regardless of click order.
-          'instruments': _instruments.keys.where(_selected.contains).join(','),
+          'engine': _engine,
+          'separate': _separate.toString(),
           'simplify': _simplify.toString(),
+          'fast': _fast.toString(),
         }),
       );
-      setState(() {
-        _result = response.data;
-        _setUpPlayer(response.data!);
-      });
+      setState(() => _show(response.data!));
     } on DioException catch (e) {
-      setState(() {
-        _error =
-            e.response?.data?.toString() ??
-            '${e.message}\n\nIs the server running at ${Environment.transcriberUrl}?';
-      });
+      setState(() => _error = _errorText(e));
     } finally {
       setState(() => _loading = false);
     }
   }
 
-  // Opens the stem in the system's default player for http audio.
+  /// Rebuilds the sheet from the saved notes (no AI, takes seconds).
+  Future<void> _rescore() async {
+    final jobId = _result?['id'];
+    if (jobId == null || _selection.isEmpty) return;
+    final position = _player?.position;
+    _player?.pause();
+    setState(() => _rescoring = true);
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/jobs/$jobId/score',
+        data: FormData.fromMap({
+          // Keep score order regardless of click order.
+          'parts': [
+            for (final p in _parts)
+              if (_selection.contains(p['id'])) p['id'],
+          ].join(','),
+          'simplify': _simplify.toString(),
+        }),
+      );
+      setState(() => _show(response.data!, keepPosition: position));
+    } on DioException catch (e) {
+      setState(() => _error = _errorText(e));
+    } finally {
+      setState(() => _rescoring = false);
+    }
+  }
+
+  bool get _sheetOptionsChanged {
+    final result = _result;
+    if (result == null) return false;
+    final included = {
+      for (final p in _parts)
+        if (p['included'] == true) p['id'],
+    };
+    return _simplify != result['simplify'] ||
+        included.length != _selection.length ||
+        !included.containsAll(_selection);
+  }
+
+  // Opens audio in the system's default player.
   void _listen(String path) =>
       Process.run('xdg-open', ['${Environment.transcriberUrl}$path']);
 
   @override
   Widget build(BuildContext context) {
+    final result = _result;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Music Transcriber (POC)'),
@@ -202,7 +268,7 @@ class _TranscribePageState extends State<TranscribePage> {
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
-              onPressed: _loading ? null : _pickFile,
+              onPressed: _busy ? null : _pickFile,
               icon: const Icon(Icons.library_music),
               label: const Text('Pick audio file'),
             ),
@@ -212,24 +278,40 @@ class _TranscribePageState extends State<TranscribePage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _OptionsBar(
-            selected: _selected,
-            simplify: _simplify,
-            enabled: !_loading,
-            canRerun: _file != null && _selected.isNotEmpty,
-            onToggle: (stem, on) => setState(
-              () => on ? _selected.add(stem) : _selected.remove(stem),
-            ),
-            onSimplify: (v) => setState(() => _simplify = v),
+          _TranscribeOptionsBar(
+            engine: _engine,
+            separate: _separate,
+            fast: _fast,
+            enabled: !_busy,
+            canRerun: _file != null,
+            onEngine: (v) => setState(() => _engine = v),
+            onSeparate: (v) => setState(() => _separate = v),
+            onFast: (v) => setState(() => _fast = v),
             onRerun: _transcribe,
           ),
+          if (result != null && !_loading) ...[
+            const Divider(height: 1),
+            _SheetOptionsBar(
+              parts: _parts,
+              selection: _selection,
+              simplify: _simplify,
+              enabled: !_busy,
+              changed: _sheetOptionsChanged,
+              rescoring: _rescoring,
+              onToggle: (id, on) => setState(
+                () => on ? _selection.add(id) : _selection.remove(id),
+              ),
+              onSimplify: (v) => setState(() => _simplify = v),
+              onApply: _rescore,
+            ),
+          ],
           const Divider(height: 1),
-          if (_player case final player? when !_loading) ...[
+          if (_player case final player? when !_busy) ...[
             PlayerPanel(
               player: player,
-              bpm: (_result!['bpm'] as num).toDouble(),
+              timing: result!['timing'] as Map<String, dynamic>,
               programs: {
-                for (final e in (_result!['programs'] as Map).entries)
+                for (final e in (result['programs'] as Map).entries)
                   int.parse(e.key as String): e.value as String,
               },
               onProgram: _changeInstrument,
@@ -245,15 +327,28 @@ class _TranscribePageState extends State<TranscribePage> {
   }
 
   Widget _body(BuildContext context) {
-    if (_loading) {
+    if (_busy) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 16,
           children: [
             const CircularProgressIndicator(),
-            Text('Transcribing ${_file?.name}...'),
-            const Text('(separating instruments, then transcribing each one)'),
+            if (_rescoring)
+              const Text('Rebuilding the sheet...')
+            else ...[
+              Text('Transcribing ${_file?.name}...'),
+              Text(
+                [
+                  if (_separate) 'separating instruments',
+                  if (_engine == 'muscriptor')
+                    'MuScriptor: about ${_fast ? 15 : 35} s per minute '
+                        'of busy music'
+                  else
+                    'piano model: a few seconds',
+                ].join(', then '),
+              ),
+            ],
           ],
         ),
       );
@@ -273,8 +368,9 @@ class _TranscribePageState extends State<TranscribePage> {
     if (result == null) {
       return const Center(
         child: Text(
-          'Pick the instruments above, then an MP3.\n'
-          'Tip: only "Vocals" gives you just the melody.',
+          'Choose an engine above, then pick a recording.\n'
+          'Leave "Separate instruments first" off to give the engine the raw '
+          'recording (best for solo pieces).',
           textAlign: TextAlign.center,
         ),
       );
@@ -282,8 +378,8 @@ class _TranscribePageState extends State<TranscribePage> {
 
     const base = Environment.transcriberUrl;
     final pages = (result['pages'] as List).cast<String>();
-    final parts = (result['parts'] as List).cast<Map<String, dynamic>>();
     final skipped = (result['skipped'] as List).cast<Map<String, dynamic>>();
+    final timing = result['timing'] as Map<String, dynamic>;
 
     final player = _player;
     final follow = _follow;
@@ -292,29 +388,33 @@ class _TranscribePageState extends State<TranscribePage> {
       padding: const EdgeInsets.all(16),
       children: [
         SelectableText(
-          '${_file?.name} — ~${result['bpm']} BPM, ${result['key']}\n'
+          '${_file?.name} — ${_engines[result['engine']]}'
+          '${result['separated'] == true ? ', separated' : ', raw'}\n'
+          '~${timing['bpm']} BPM'
+          '${timing['steady'] == true ? '' : ' (tempo varies)'}, '
+          '${timing['beatsPerBar']}/4, ${result['key']}\n'
           'MIDI: $base${result['midi']}\n'
           'MusicXML (open in MuseScore): $base${result['musicxml']}\n'
           'Tip: click anywhere on the sheet to play from there.',
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final p in parts)
-              Chip(label: Text('${p['name']} · ${p['notes']} notes')),
-            for (final s in skipped)
-              ActionChip(
-                avatar: const Icon(Icons.block, size: 18),
-                label: Text(
-                  '${_instruments[s['stem']]}: skipped (${s['reason']})',
+        if (skipped.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final s in skipped)
+                ActionChip(
+                  avatar: const Icon(Icons.block, size: 18),
+                  label: Text('${s['name']}: skipped (${s['reason']})'),
+                  tooltip: s['original'] != null ? 'Listen anyway' : null,
+                  onPressed: s['original'] != null
+                      ? () => _listen(s['original'] as String)
+                      : null,
                 ),
-                tooltip: 'Listen anyway',
-                onPressed: () => _listen(s['audio'] as String),
-              ),
-          ],
-        ),
+            ],
+          ),
+        ],
         const SizedBox(height: 16),
         for (final (i, page) in pages.indexed)
           Padding(
@@ -342,23 +442,27 @@ class _TranscribePageState extends State<TranscribePage> {
   }
 }
 
-class _OptionsBar extends StatelessWidget {
-  const _OptionsBar({
-    required this.selected,
-    required this.simplify,
+class _TranscribeOptionsBar extends StatelessWidget {
+  const _TranscribeOptionsBar({
+    required this.engine,
+    required this.separate,
+    required this.fast,
     required this.enabled,
     required this.canRerun,
-    required this.onToggle,
-    required this.onSimplify,
+    required this.onEngine,
+    required this.onSeparate,
+    required this.onFast,
     required this.onRerun,
   });
 
-  final Set<String> selected;
-  final bool simplify;
+  final String engine;
+  final bool separate;
+  final bool fast;
+  final ValueChanged<bool> onFast;
   final bool enabled;
   final bool canRerun;
-  final void Function(String stem, bool on) onToggle;
-  final ValueChanged<bool> onSimplify;
+  final ValueChanged<String> onEngine;
+  final ValueChanged<bool> onSeparate;
   final VoidCallback onRerun;
 
   @override
@@ -370,21 +474,109 @@ class _OptionsBar extends StatelessWidget {
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Text('Instruments:'),
-          for (final e in _instruments.entries)
+          const Text('Engine:'),
+          DropdownButton<String>(
+            value: engine,
+            onChanged: enabled ? (v) => onEngine(v!) : null,
+            items: [
+              for (final e in _engines.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+            ],
+          ),
+          const SizedBox(width: 16),
+          Tooltip(
+            message:
+                'Off: the engine hears the raw recording.\n'
+                'On: Demucs splits it into vocals/guitar/piano/bass/other '
+                'first and each is transcribed on its own.',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Separate instruments first'),
+                Switch(
+                  value: separate,
+                  onChanged: enabled ? onSeparate : null,
+                ),
+              ],
+            ),
+          ),
+          if (engine == 'muscriptor')
+            Tooltip(
+              message:
+                  'Transcribes 4 chunks at once: ~2.5x faster, slightly '
+                  'worse where the 5-second chunks meet.',
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Fast mode'),
+                  Switch(value: fast, onChanged: enabled ? onFast : null),
+                ],
+              ),
+            ),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: enabled && canRerun ? onRerun : null,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Transcribe again'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetOptionsBar extends StatelessWidget {
+  const _SheetOptionsBar({
+    required this.parts,
+    required this.selection,
+    required this.simplify,
+    required this.enabled,
+    required this.changed,
+    required this.rescoring,
+    required this.onToggle,
+    required this.onSimplify,
+    required this.onApply,
+  });
+
+  final List<Map<String, dynamic>> parts;
+  final Set<String> selection;
+  final bool simplify;
+  final bool enabled;
+  final bool changed;
+  final bool rescoring;
+  final void Function(String id, bool on) onToggle;
+  final ValueChanged<bool> onSimplify;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('On the sheet:'),
+          for (final p in parts)
             FilterChip(
-              label: Text(e.value),
-              selected: selected.contains(e.key),
-              onSelected: enabled ? (on) => onToggle(e.key, on) : null,
+              label: Text('${p['name']} · ${p['notes']}'),
+              tooltip: '${p['notes']} notes detected',
+              selected: selection.contains(p['id']),
+              onSelected: enabled
+                  ? (on) => onToggle(p['id'] as String, on)
+                  : null,
             ),
           const SizedBox(width: 16),
           const Text('Simplify'),
           Switch(value: simplify, onChanged: enabled ? onSimplify : null),
           const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: enabled && canRerun ? onRerun : null,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Re-run with these options'),
+          FilledButton.tonalIcon(
+            onPressed: enabled && changed && selection.isNotEmpty
+                ? onApply
+                : null,
+            icon: const Icon(Icons.auto_fix_high),
+            label: const Text('Update sheet'),
           ),
         ],
       ),
