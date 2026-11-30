@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../history/history_route.dart';
 import '../shell/shell_routes.dart';
 import '../splash/splash_route.dart';
+import '../transcribe/transcribe_route.dart';
 
 class AppRoutes {
   AppRoutes();
@@ -15,7 +16,8 @@ class AppRoutes {
 
   GoRouter get routes {
     return _router ??= GoRouter(
-      initialLocation: SplashRoute().toPath(),
+      // POC: start straight on the transcriber page.
+      initialLocation: TranscribeRoute().toPath(),
       navigatorKey: navigatorKey,
       routes: [
         CustomGoRoute(
@@ -26,6 +28,9 @@ class AppRoutes {
         ),
         CustomGoRoute(
           config: HistoryRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: TranscribeRouteConfig(),
         ),
       ],
     );
