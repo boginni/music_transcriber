@@ -1,18 +1,21 @@
 """Proof-of-concept local transcription server.
 
-MP3 -> (Demucs htdemucs_6s, GPU) isolated stem, e.g. piano
-    -> (ByteDance piano transcription model, GPU) -> note events
-     -> (music21) quantized two-staff piano score -> MusicXML
-     -> (verovio + cairosvg) PNG pages
+MP3 -> (Demucs htdemucs_6s, GPU) one audio stem per instrument
+    -> (ByteDance piano transcription model, GPU) note events for each stem
+    -> (music21) one staff per instrument: vocals/bass reduced to a single line,
+       optional "simplify", detected key signature -> MusicXML + MIDI
+    -> (verovio + cairosvg) PNG pages
 
 Run:  uv run uvicorn server:app --port 8765
 """
 
 import shutil
-from typing import Literal
+import time
 import urllib.request
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import cairosvg
 import librosa
@@ -24,7 +27,20 @@ from demucs.apply import apply_model
 from demucs.pretrained import get_model
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
-from music21 import analysis, chord, clef, instrument, key, layout, metadata, meter, note, pitch, stream
+from music21 import (
+    analysis,
+    chord,
+    clef,
+    instrument,
+    key,
+    layout,
+    metadata,
+    meter,
+    note,
+    pitch,
+    stream,
+)
+import piano_transcription_inference.inference as _pti
 from piano_transcription_inference import PianoTranscription, sample_rate
 
 ROOT = Path(__file__).parent
@@ -38,12 +54,70 @@ CHECKPOINT_URL = (
 )
 
 GRID = 4  # quantize to 16th notes (4 per quarter)
-SPLIT_PITCH = 60  # middle C: >= goes to treble staff
+SPLIT_PITCH = 60  # piano: middle C and up goes to the right hand
 
-# "Simplify" mode: aim for something a human can sight-read/play.
+# "Simplify" mode: aim for something a human can read/play.
 MIN_NOTE_SEC = 0.06  # shorter detections are mostly artifacts
-MAX_RH_NOTES = 3  # right hand keeps the top (melody) note + 2 below
-MAX_LH_NOTES = 2  # left hand keeps the bass note + 1 above
+ONSET_CLUSTER_SEC = 0.05  # notes starting this close count as "together"
+MERGE_GAP_SEC = 0.12  # single lines: same pitch re-struck this soon = one held note
+
+# A stem is left out of the score when it's basically silence/bleed.
+MIN_STEM_RMS_RATIO = 0.06  # stem loudness relative to the full mix
+MIN_STEM_NOTES = 12
+
+
+@dataclass(frozen=True)
+class StemSpec:
+    """How one Demucs stem becomes staves in the score."""
+
+    name: str
+    abbrev: str
+    make_instrument: Callable[[], instrument.Instrument]
+    # "top": keep only the highest note (melody); "bottom": lowest (bass line);
+    # None: keep chords (thinned to max_notes when simplifying).
+    mono: str | None
+    max_notes: int = 3
+    # Notes below this are usually bass leaking into the stem (the bass staff
+    # already covers that range), so they're dropped.
+    min_pitch: int = 0
+    max_pitch: int = 127
+    grand_staff: bool = False
+    # Bass is conventionally written an octave above how it sounds (8vb clef).
+    written_octave_up: bool = False
+
+
+# Score order, top to bottom.
+STEMS: dict[str, StemSpec] = {
+    "vocals": StemSpec(
+        "Vocals (melody)",
+        "Voc.",
+        instrument.Vocalist,
+        mono="top",
+        min_pitch=45,
+        max_pitch=84,  # C6: above that it's vocal chops/effects, not singing
+    ),
+    "other": StemSpec(
+        "Synth / Other",
+        "Syn.",
+        lambda: instrument.Instrument("Synth"),
+        mono=None,
+        min_pitch=48,
+    ),
+    "guitar": StemSpec(
+        "Guitar", "Gtr.", instrument.ElectricGuitar, mono=None, min_pitch=40
+    ),
+    "piano": StemSpec(
+        "Piano", "Pno.", instrument.Piano, mono=None, max_notes=3, grand_staff=True
+    ),
+    "bass": StemSpec(
+        "Bass",
+        "Bass",
+        instrument.ElectricBass,
+        mono="bottom",
+        max_pitch=55,  # G3: higher detections are overtones / kick bleed
+        written_octave_up=True,
+    ),
+}
 
 
 def _ensure_checkpoint() -> None:
@@ -57,6 +131,11 @@ def _ensure_checkpoint() -> None:
     tmp.rename(CHECKPOINT)
 
 
+# The library hard-codes batch_size=1 (one 10 s chunk per GPU call); batching
+# 16 chunks makes transcription ~4x faster.
+_pti_forward = _pti.forward
+_pti.forward = lambda model, x, batch_size: _pti_forward(model, x, batch_size=16)
+
 _ensure_checkpoint()
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 print(f"Loading piano transcription model on {DEVICE}...")
@@ -66,11 +145,89 @@ print("Loading Demucs source separation model (htdemucs_6s)...")
 separator = get_model("htdemucs_6s").to(DEVICE).eval()
 # separator.sources == ['drums', 'bass', 'other', 'vocals', 'guitar', 'piano']
 
-# What the user can ask to transcribe. "no_drums" sums every stem except drums.
-Stem = Literal["piano", "vocals", "guitar", "bass", "other", "no_drums", "full"]
-
 app = FastAPI()
 app.mount("/files", StaticFiles(directory=OUTPUT), name="files")
+
+
+# ---------------------------------------------------------------- audio / AI
+
+
+def _separate(audio_path: Path) -> dict[str, np.ndarray]:
+    """All Demucs stems as stereo float32 (2, samples) @ 44.1k, keyed by name."""
+    wav, _ = librosa.load(str(audio_path), sr=separator.samplerate, mono=False)
+    if wav.ndim == 1:
+        wav = np.stack([wav, wav])
+    mix = torch.from_numpy(wav[:2]).float()
+    # Same normalization the demucs CLI does.
+    ref = mix.mean(0)
+    mean, std = ref.mean(), ref.std() + 1e-8
+    with torch.no_grad():
+        sources = apply_model(
+            separator, ((mix - mean) / std)[None], device=DEVICE, split=True, overlap=0.25
+        )[0]
+    sources = (sources * std + mean).cpu().numpy()
+    return {name: sources[i] for i, name in enumerate(separator.sources)}
+
+
+def _rms(x: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(np.square(x))))
+
+
+def _transcribe_audio(stereo: np.ndarray, midi_path: Path) -> list[dict]:
+    audio = librosa.resample(
+        stereo.mean(0), orig_sr=separator.samplerate, target_sr=sample_rate
+    )
+    return list(transcriptor.transcribe(audio, str(midi_path))["est_note_events"])
+
+
+# ------------------------------------------------------------- note cleanup
+
+
+def _cluster_by_onset(events: list[dict]) -> list[list[dict]]:
+    clusters: list[list[dict]] = []
+    for ev in sorted(events, key=lambda e: e["onset_time"]):
+        if clusters and ev["onset_time"] - clusters[-1][0]["onset_time"] < ONSET_CLUSTER_SEC:
+            clusters[-1].append(ev)
+        else:
+            clusters.append([ev])
+    return clusters
+
+
+def _monophonic(events: list[dict], keep: str) -> list[dict]:
+    """Reduce to a single line: the top note (melody) or bottom note (bass) of
+    each onset, each note cut off where the next one starts."""
+    pick = max if keep == "top" else min
+    line = [dict(pick(c, key=lambda e: e["midi_note"])) for c in _cluster_by_onset(events)]
+    for cur, nxt in zip(line, line[1:]):
+        cur["offset_time"] = min(cur["offset_time"], nxt["onset_time"])
+    line = [e for e in line if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC / 2]
+
+    # A sustained sung/bass note often gets re-detected as many short repeats
+    # (vibrato, syllables); fold those back into one held note.
+    merged: list[dict] = []
+    for ev in line:
+        prev = merged[-1] if merged else None
+        if (
+            prev
+            and prev["midi_note"] == ev["midi_note"]
+            and ev["onset_time"] - prev["offset_time"] < MERGE_GAP_SEC
+        ):
+            prev["offset_time"] = ev["offset_time"]
+        else:
+            merged.append(ev)
+    return merged
+
+
+def _clean(events: list[dict], spec: StemSpec, simplify: bool) -> list[dict]:
+    events = [e for e in events if spec.min_pitch <= e["midi_note"] <= spec.max_pitch]
+    if simplify:
+        events = [e for e in events if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC]
+    if spec.mono:
+        events = _monophonic(events, spec.mono)
+    return events
+
+
+# ------------------------------------------------------------------- score
 
 
 def _q(seconds: float, beats_per_sec: float) -> float:
@@ -85,41 +242,62 @@ def _spell(midi: int, flats: bool) -> pitch.Pitch:
     return p
 
 
-def _build_part(
-    events, beats_per_sec: float, treble: bool, simplify: bool, flats: bool
+def _build_staff(
+    events: list[dict],
+    bps: float,
+    k: key.Key,
+    *,
+    name: str,
+    abbrev: str,
+    inst: instrument.Instrument,
+    staff_clef: clef.Clef,
+    max_notes: int | None,
+    keep_top: bool,
+    transpose: int = 0,
 ) -> stream.Part:
+    flats = k.sharps < 0
     part = stream.Part()
-    part.insert(0, instrument.Piano())
-    part.insert(0, clef.TrebleClef() if treble else clef.BassClef())
 
     # Group notes that start on the same grid position into chords.
     groups: dict[float, list] = {}
     for ev in events:
-        start = _q(ev["onset_time"], beats_per_sec)
-        dur = max(1 / GRID, _q(ev["offset_time"], beats_per_sec) - start)
+        start = _q(ev["onset_time"], bps)
+        dur = max(1 / GRID, _q(ev["offset_time"], bps) - start)
         groups.setdefault(start, []).append((ev["midi_note"], dur))
 
     for start, items in sorted(groups.items()):
         dur = max(d for _, d in items)
         pitches = sorted({p for p, _ in items})
-        if simplify:
-            # Right hand: keep the highest notes. Left hand: keep the lowest.
-            pitches = pitches[-MAX_RH_NOTES:] if treble else pitches[:MAX_LH_NOTES]
-        spelled = [_spell(p, flats) for p in pitches]
+        if max_notes:
+            pitches = pitches[-max_notes:] if keep_top else pitches[:max_notes]
+        spelled = [_spell(p + transpose, flats) for p in pitches]
         el = note.Note(spelled[0]) if len(spelled) == 1 else chord.Chord(spelled)
         el.quarterLength = dur
         part.insert(start, el)
 
     # chordify resolves overlapping notes into a single readable voice.
-    flat = part.chordify()
-    flat.insert(0, clef.TrebleClef() if treble else clef.BassClef())
-    return flat
+    staff = part.chordify()
+    inst.partName = name
+    inst.partAbbreviation = abbrev
+    staff.partName = name
+    staff.partAbbreviation = abbrev
+    staff.insert(0, inst)
+    staff.insert(0, staff_clef)
+    staff.insert(0, key.KeySignature(k.sharps))
+    staff.insert(0, meter.TimeSignature("4/4"))
+    return staff
 
 
-def _detect_key(note_events) -> key.Key:
+def _auto_clef(events: list[dict]) -> clef.Clef:
+    """Treble or bass, whichever fits where this instrument actually plays."""
+    median = float(np.median([e["midi_note"] for e in events]))
+    return clef.TrebleClef() if median >= 57 else clef.BassClef()
+
+
+def _detect_key(events: list[dict]) -> key.Key:
     """Krumhansl key-finding over all detected pitches, weighted by duration."""
     s = stream.Stream()
-    for ev in note_events:
+    for ev in events:
         n = note.Note(ev["midi_note"])
         dur = float(ev["offset_time"] - ev["onset_time"])
         n.quarterLength = max(0.25, round(dur * 4) / 4)
@@ -128,28 +306,49 @@ def _detect_key(note_events) -> key.Key:
 
 
 def _build_score(
-    note_events, bpm: float, title: str, simplify: bool
+    stem_events: dict[str, list[dict]], bpm: float, title: str, simplify: bool
 ) -> tuple[stream.Score, key.Key]:
     bps = bpm / 60.0
-    if simplify:
-        note_events = [
-            e for e in note_events if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC
-        ]
-    k = _detect_key(note_events)
-    flats = k.sharps < 0
-    right = [e for e in note_events if e["midi_note"] >= SPLIT_PITCH]
-    left = [e for e in note_events if e["midi_note"] < SPLIT_PITCH]
+    k = _detect_key([e for evs in stem_events.values() for e in evs])
 
     score = stream.Score()
     score.metadata = metadata.Metadata(title=title, composer="")
-    rh = _build_part(right, bps, treble=True, simplify=simplify, flats=flats)
-    lh = _build_part(left, bps, treble=False, simplify=simplify, flats=flats)
-    for part in (rh, lh):
-        part.insert(0, key.KeySignature(k.sharps))
-        part.insert(0, meter.TimeSignature("4/4"))
-    score.insert(0, rh)
-    score.insert(0, lh)
-    score.insert(0, layout.StaffGroup([rh, lh], symbol="brace"))
+
+    for stem_name, spec in STEMS.items():  # keeps the score order
+        events = stem_events.get(stem_name)
+        if not events:
+            continue
+        max_notes = (spec.max_notes if simplify else None) if not spec.mono else None
+        if spec.grand_staff:
+            rh = _build_staff(
+                [e for e in events if e["midi_note"] >= SPLIT_PITCH], bps, k,
+                name=f"{spec.name} RH", abbrev=f"{spec.abbrev} RH",
+                inst=spec.make_instrument(), staff_clef=clef.TrebleClef(),
+                max_notes=max_notes, keep_top=True,
+            )
+            lh = _build_staff(
+                [e for e in events if e["midi_note"] < SPLIT_PITCH], bps, k,
+                name=f"{spec.name} LH", abbrev=f"{spec.abbrev} LH",
+                inst=spec.make_instrument(), staff_clef=clef.BassClef(),
+                max_notes=2 if simplify else None, keep_top=False,
+            )
+            score.insert(0, rh)
+            score.insert(0, lh)
+            score.insert(0, layout.StaffGroup([rh, lh], symbol="brace"))
+        else:
+            score.insert(
+                0,
+                _build_staff(
+                    events, bps, k,
+                    name=spec.name, abbrev=spec.abbrev,
+                    inst=spec.make_instrument(),
+                    staff_clef=clef.Bass8vbClef()
+                    if spec.written_octave_up
+                    else _auto_clef(events),
+                    max_notes=max_notes, keep_top=True,
+                    transpose=12 if spec.written_octave_up else 0,
+                ),
+            )
     return score, k
 
 
@@ -162,9 +361,13 @@ def _render_pages(musicxml_path: Path, out_dir: Path) -> list[str]:
         {
             "pageWidth": 2100,
             "pageHeight": 2970,
-            "scale": 45,
+            "scale": 40,
             "adjustPageHeight": False,
             "breaks": "auto",
+            "spacingSystem": 6,
+            "spacingStaff": 8,
+            "spacingLinear": 0.15,
+            "spacingNonLinear": 0.5,
         }
     )
     if not tk.loadFile(str(musicxml_path)):
@@ -183,27 +386,19 @@ def _render_pages(musicxml_path: Path, out_dir: Path) -> list[str]:
     return names
 
 
-def _separate(audio_path: Path, stem: str) -> np.ndarray:
-    """Returns the requested stem as stereo float32, shape (2, samples) @ 44.1k."""
-    wav, _ = librosa.load(str(audio_path), sr=separator.samplerate, mono=False)
-    if wav.ndim == 1:
-        wav = np.stack([wav, wav])
-    mix = torch.from_numpy(wav[:2]).float()
-    # Same normalization the demucs CLI does.
-    ref = mix.mean(0)
-    mean, std = ref.mean(), ref.std() + 1e-8
-    with torch.no_grad():
-        sources = apply_model(
-            separator, ((mix - mean) / std)[None], device=DEVICE, split=True, overlap=0.25
-        )[0]
-    sources = sources * std + mean  # (n_sources, 2, samples)
+# --------------------------------------------------------------------- API
 
-    names = separator.sources
-    if stem == "no_drums":
-        picked = sum(sources[i] for i, n in enumerate(names) if n != "drums")
-    else:
-        picked = sources[names.index(stem)]
-    return picked.cpu().numpy()
+
+class _Timer:
+    """Logs how long each pipeline step takes."""
+
+    def __init__(self):
+        self.t = time.perf_counter()
+
+    def lap(self, label: str):
+        now = time.perf_counter()
+        print(f"  [{now - self.t:6.1f}s] {label}", flush=True)
+        self.t = now
 
 
 @app.get("/health")
@@ -214,12 +409,18 @@ def health():
 @app.post("/transcribe")
 def transcribe(
     file: UploadFile = File(...),
-    stem: Stem = Form("piano"),
+    # Comma-separated subset of STEMS, e.g. "vocals" for a melody-only sheet.
+    instruments: str = Form(",".join(STEMS)),
     simplify: bool = Form(True),
 ):
+    wanted = [s.strip() for s in instruments.split(",") if s.strip() in STEMS]
+    if not wanted:
+        raise HTTPException(400, f"Pick at least one of: {', '.join(STEMS)}")
+
     job_id = uuid.uuid4().hex[:12]
     job_dir = OUTPUT / job_id
     job_dir.mkdir()
+    base = f"/files/{job_id}"
     suffix = Path(file.filename or "audio.mp3").suffix or ".mp3"
     audio_path = job_dir / f"input{suffix}"
     with audio_path.open("wb") as f:
@@ -231,41 +432,59 @@ def transcribe(
         raise HTTPException(400, f"Could not decode audio: {e}") from e
 
     # Tempo from the full mix: drums make beat tracking much more reliable.
+    timer = _Timer()
     tempo_est, _ = librosa.beat.beat_track(y=full_mix, sr=sample_rate)
     bpm = float(np.atleast_1d(tempo_est)[0]) or 120.0
+    mix_rms = _rms(full_mix)
 
-    stem_url = None
-    if stem == "full":
-        audio = full_mix
-    else:
-        isolated = _separate(audio_path, stem)
+    timer.lap("decode + tempo")
+    stems = _separate(audio_path)
+    timer.lap("demucs separation")
+    stem_events: dict[str, list[dict]] = {}
+    parts_info, skipped = [], []
+    for name in wanted:
+        audio = stems[name]
         # Saved so the user can hear what the transcriber actually got.
-        sf.write(job_dir / "stem.wav", isolated.T, separator.samplerate)
-        stem_url = f"/files/{job_id}/stem.wav"
-        audio = librosa.resample(
-            isolated.mean(0), orig_sr=separator.samplerate, target_sr=sample_rate
+        sf.write(job_dir / f"{name}.wav", audio.T, separator.samplerate)
+        audio_url = f"{base}/{name}.wav"
+
+        loudness = _rms(audio) / (mix_rms + 1e-8)
+        if loudness < MIN_STEM_RMS_RATIO:
+            skipped.append({"stem": name, "reason": "nearly silent", "audio": audio_url})
+            continue
+        events = _clean(
+            _transcribe_audio(audio, job_dir / f"{name}.mid"), STEMS[name], simplify
+        )
+        if len(events) < MIN_STEM_NOTES:
+            skipped.append({"stem": name, "reason": "too few notes", "audio": audio_url})
+            continue
+        stem_events[name] = events
+        timer.lap(f"transcribe {name}")
+        parts_info.append(
+            {"stem": name, "name": STEMS[name].name, "notes": len(events), "audio": audio_url}
         )
 
-    midi_path = job_dir / "transcription.mid"
-    result = transcriptor.transcribe(audio, str(midi_path))
-    events = result["est_note_events"]
-    if len(events) == 0:
-        raise HTTPException(422, f"No notes detected in the '{stem}' stem")
+    if not stem_events:
+        raise HTTPException(422, "No usable notes in the selected instruments")
 
-    score, detected_key = _build_score(events, bpm, Path(file.filename or "Untitled").stem, simplify)
+    score, detected_key = _build_score(
+        stem_events, bpm, Path(file.filename or "Untitled").stem, simplify
+    )
+    timer.lap("build score")
     xml_path = job_dir / "score.musicxml"
     score.write("musicxml", fp=str(xml_path))
+    score.write("midi", fp=str(job_dir / "score.mid"))
+    timer.lap("write musicxml + midi")
 
     pages = _render_pages(xml_path, job_dir)
-    base = f"/files/{job_id}"
+    timer.lap(f"render {len(pages)} pages")
     return {
         "id": job_id,
         "bpm": round(bpm, 1),
-        "stem": stem,
         "key": f"{detected_key.tonic.name} {detected_key.mode}",
-        "stemAudio": stem_url,
-        "noteCount": len(events),
+        "parts": parts_info,
+        "skipped": skipped,
         "pages": [f"{base}/{p}" for p in pages],
-        "midi": f"{base}/transcription.mid",
+        "midi": f"{base}/score.mid",
         "musicxml": f"{base}/score.musicxml",
     }

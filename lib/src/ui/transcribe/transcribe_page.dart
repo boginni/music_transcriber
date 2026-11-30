@@ -6,15 +6,14 @@ import 'package:flutter/material.dart';
 
 import '../../domain/environment.dart';
 
-/// Which part of the song the server isolates (Demucs) before transcribing.
-const _stems = {
-  'piano': 'Piano',
+/// Instruments the server can separate (Demucs) and put on their own staff,
+/// in score order.
+const _instruments = {
   'vocals': 'Vocals (melody)',
+  'other': 'Synth / Other',
   'guitar': 'Guitar',
+  'piano': 'Piano',
   'bass': 'Bass',
-  'other': 'Other (synths, etc.)',
-  'no_drums': 'Everything except drums',
-  'full': 'Full mix (no separation)',
 };
 
 /// Proof of concept: pick an audio file, send it to the local transcription
@@ -35,13 +34,13 @@ class _TranscribePageState extends State<TranscribePage> {
   );
 
   bool _loading = false;
-  String? _fileName;
+  XFile? _file;
   String? _error;
   Map<String, dynamic>? _result;
-  String _stem = 'piano';
+  final Set<String> _selected = {..._instruments.keys};
   bool _simplify = true;
 
-  Future<void> _pickAndTranscribe() async {
+  Future<void> _pickFile() async {
     final file = await openFile(
       acceptedTypeGroups: const [
         XTypeGroup(
@@ -51,10 +50,16 @@ class _TranscribePageState extends State<TranscribePage> {
       ],
     );
     if (file == null) return;
+    setState(() => _file = file);
+    await _transcribe();
+  }
+
+  Future<void> _transcribe() async {
+    final file = _file;
+    if (file == null || _selected.isEmpty) return;
 
     setState(() {
       _loading = true;
-      _fileName = file.name;
       _error = null;
       _result = null;
     });
@@ -64,7 +69,8 @@ class _TranscribePageState extends State<TranscribePage> {
         '/transcribe',
         data: FormData.fromMap({
           'file': await MultipartFile.fromFile(file.path, filename: file.name),
-          'stem': _stem,
+          // Keep score order regardless of click order.
+          'instruments': _instruments.keys.where(_selected.contains).join(','),
           'simplify': _simplify.toString(),
         }),
       );
@@ -79,114 +85,183 @@ class _TranscribePageState extends State<TranscribePage> {
     }
   }
 
+  // Opens the stem in the system's default player for http audio.
+  void _listen(String path) =>
+      Process.run('xdg-open', ['${Environment.transcriberUrl}$path']);
+
   @override
   Widget build(BuildContext context) {
-    final result = _result;
-    final pages = (result?['pages'] as List?)?.cast<String>() ?? const [];
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Music Transcriber (POC)'),
         actions: [
-          const Text('Transcribe: '),
-          DropdownButton<String>(
-            value: _stem,
-            onChanged: _loading ? null : (v) => setState(() => _stem = v!),
-            items: [
-              for (final e in _stems.entries)
-                DropdownMenuItem(value: e.key, child: Text(e.value)),
-            ],
-          ),
-          const SizedBox(width: 16),
-          const Text('Simplify'),
-          Switch(
-            value: _simplify,
-            onChanged: _loading ? null : (v) => setState(() => _simplify = v),
-          ),
-          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
-              onPressed: _loading ? null : _pickAndTranscribe,
+              onPressed: _loading ? null : _pickFile,
               icon: const Icon(Icons.library_music),
               label: const Text('Pick audio file'),
             ),
           ),
         ],
       ),
-      body: Builder(
-        builder: (context) {
-          if (_loading) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 16,
-                children: [
-                  const CircularProgressIndicator(),
-                  Text('Transcribing $_fileName...'),
-                  if (_stem != 'full')
-                    const Text('(separating instruments first, ~30s)'),
-                ],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _OptionsBar(
+            selected: _selected,
+            simplify: _simplify,
+            enabled: !_loading,
+            canRerun: _file != null && _selected.isNotEmpty,
+            onToggle: (stem, on) => setState(
+              () => on ? _selected.add(stem) : _selected.remove(stem),
+            ),
+            onSimplify: (v) => setState(() => _simplify = v),
+            onRerun: _transcribe,
+          ),
+          const Divider(height: 1),
+          Expanded(child: _body(context)),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(BuildContext context) {
+    if (_loading) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 16,
+          children: [
+            const CircularProgressIndicator(),
+            Text('Transcribing ${_file?.name}...'),
+            const Text('(separating instruments, then transcribing each one)'),
+          ],
+        ),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: SelectableText(
+            _error!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ),
+      );
+    }
+    final result = _result;
+    if (result == null) {
+      return const Center(
+        child: Text(
+          'Pick the instruments above, then an MP3.\n'
+          'Tip: only "Vocals" gives you just the melody.',
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    const base = Environment.transcriberUrl;
+    final pages = (result['pages'] as List).cast<String>();
+    final parts = (result['parts'] as List).cast<Map<String, dynamic>>();
+    final skipped = (result['skipped'] as List).cast<Map<String, dynamic>>();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SelectableText(
+          '${_file?.name} — ~${result['bpm']} BPM, ${result['key']}\n'
+          'MIDI: $base${result['midi']}\n'
+          'MusicXML (open in MuseScore): $base${result['musicxml']}',
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final p in parts)
+              ActionChip(
+                avatar: const Icon(Icons.headphones, size: 18),
+                label: Text('${p['name']} · ${p['notes']} notes'),
+                tooltip: 'Listen to the isolated ${p['name']}',
+                onPressed: () => _listen(p['audio'] as String),
               ),
-            );
-          }
-          if (_error != null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: SelectableText(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+            for (final s in skipped)
+              ActionChip(
+                avatar: const Icon(Icons.block, size: 18),
+                label: Text(
+                  '${_instruments[s['stem']]}: skipped (${s['reason']})',
+                ),
+                tooltip: 'Listen anyway',
+                onPressed: () => _listen(s['audio'] as String),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        for (final page in pages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 900),
+                child: Material(
+                  elevation: 2,
+                  child: Image.network('$base$page'),
                 ),
               ),
-            );
-          }
-          if (result == null) {
-            return const Center(
-              child: Text('Pick an MP3 to turn it into sheet music.'),
-            );
-          }
-          const base = Environment.transcriberUrl;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              SelectableText(
-                '$_fileName — ${_stems[result['stem']]}: '
-                '${result['noteCount']} notes, ~${result['bpm']} BPM, '
-                '${result['key']}\n'
-                'MIDI: $base${result['midi']}\n'
-                'MusicXML: $base${result['musicxml']}',
-              ),
-              if (result['stemAudio'] != null)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    // Opens in the system's default player for http audio.
-                    onPressed: () => Process.run(
-                      'xdg-open',
-                      ['$base${result['stemAudio']}'],
-                    ),
-                    icon: const Icon(Icons.headphones),
-                    label: const Text('Listen to the isolated stem'),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              for (final page in pages)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 900),
-                      child: Material(
-                        elevation: 2,
-                        child: Image.network('$base$page'),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        },
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _OptionsBar extends StatelessWidget {
+  const _OptionsBar({
+    required this.selected,
+    required this.simplify,
+    required this.enabled,
+    required this.canRerun,
+    required this.onToggle,
+    required this.onSimplify,
+    required this.onRerun,
+  });
+
+  final Set<String> selected;
+  final bool simplify;
+  final bool enabled;
+  final bool canRerun;
+  final void Function(String stem, bool on) onToggle;
+  final ValueChanged<bool> onSimplify;
+  final VoidCallback onRerun;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text('Instruments:'),
+          for (final e in _instruments.entries)
+            FilterChip(
+              label: Text(e.value),
+              selected: selected.contains(e.key),
+              onSelected: enabled ? (on) => onToggle(e.key, on) : null,
+            ),
+          const SizedBox(width: 16),
+          const Text('Simplify'),
+          Switch(value: simplify, onChanged: enabled ? onSimplify : null),
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: enabled && canRerun ? onRerun : null,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Re-run with these options'),
+          ),
+        ],
       ),
     );
   }
