@@ -5,11 +5,18 @@ MP3 -> (Demucs htdemucs_6s, GPU) one audio stem per instrument
     -> (music21) one staff per instrument: vocals/bass reduced to a single line,
        optional "simplify", detected key signature -> MusicXML + MIDI
     -> (verovio + cairosvg) PNG pages
+    -> (FluidSynth + General MIDI SoundFont) one synthesized audio track per
+       instrument, so the app can play the transcription back
 
 Run:  uv run uvicorn server:app --port 8765
 """
 
+import copy
+import os
+import re
 import shutil
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import time
 import urllib.request
 import uuid
@@ -19,6 +26,7 @@ from typing import Callable
 
 import cairosvg
 import librosa
+import mido
 import numpy as np
 import soundfile as sf
 import torch
@@ -39,6 +47,7 @@ from music21 import (
     note,
     pitch,
     stream,
+    tempo,
 )
 import piano_transcription_inference.inference as _pti
 from piano_transcription_inference import PianoTranscription, sample_rate
@@ -118,6 +127,73 @@ STEMS: dict[str, StemSpec] = {
         written_octave_up=True,
     ),
 }
+
+
+# ------------------------------------------------------------ playback synth
+
+SOUNDFONT = os.environ.get("SOUNDFONT", "/usr/share/sounds/sf2/FluidR3_GM.sf2")
+PLAYBACK_RATE = 44100
+
+# General MIDI programs offered in the app's instrument picker.
+GM_CHOICES = {
+    0: "Grand Piano",
+    4: "Electric Piano",
+    16: "Organ",
+    24: "Nylon Guitar",
+    27: "Clean Electric Guitar",
+    33: "Electric Bass",
+    38: "Synth Bass",
+    48: "Strings",
+    52: "Choir",
+    56: "Trumpet",
+    65: "Alto Sax",
+    73: "Flute",
+    80: "Square Lead",
+    81: "Saw Lead",
+    89: "Warm Pad",
+}
+DEFAULT_PROGRAM = {"vocals": 73, "other": 81, "guitar": 27, "piano": 0, "bass": 38}
+
+
+def _write_playback_midi(parts: list[stream.Part], bpm: float, transpose: int, path: Path):
+    """MIDI that sounds like the sheet: same quantized notes, at the song's tempo
+    (the sheet hides the tempo mark), at sounding pitch."""
+    s = stream.Score()
+    for part in parts:
+        c = copy.deepcopy(part)
+        if transpose:
+            c.transpose(transpose, inPlace=True)
+        c.insert(0, tempo.MetronomeMark(number=bpm))
+        s.insert(0, c)
+    s.write("midi", fp=str(path))
+
+
+def _render_synth(job_dir: Path, stem: str, program: int) -> None:
+    """play_<stem>.mid -> synth_<stem>.wav using the given GM instrument."""
+    mid = mido.MidiFile(job_dir / f"play_{stem}.mid")
+    for track in mid.tracks:
+        channels = {m.channel for m in track if hasattr(m, "channel")}
+        msgs, carry = [], 0
+        for m in track:  # drop music21's program changes, keep timing intact
+            if m.type == "program_change":
+                carry += m.time
+                continue
+            msgs.append(m.copy(time=m.time + carry))
+            carry = 0
+        track[:] = [
+            mido.Message("program_change", channel=c, program=program, time=0)
+            for c in sorted(channels)
+        ] + msgs
+    synth_mid = job_dir / f"synth_{stem}.mid"
+    mid.save(synth_mid)
+    subprocess.run(
+        [
+            "fluidsynth", "-ni", "-q", "-g", "0.7", "-r", str(PLAYBACK_RATE),
+            "-F", str(job_dir / f"synth_{stem}.wav"), SOUNDFONT, str(synth_mid),
+        ],
+        check=True,
+        capture_output=True,
+    )
 
 
 def _ensure_checkpoint() -> None:
@@ -307,12 +383,13 @@ def _detect_key(events: list[dict]) -> key.Key:
 
 def _build_score(
     stem_events: dict[str, list[dict]], bpm: float, title: str, simplify: bool
-) -> tuple[stream.Score, key.Key]:
+) -> tuple[stream.Score, key.Key, dict[str, list[stream.Part]]]:
     bps = bpm / 60.0
     k = _detect_key([e for evs in stem_events.values() for e in evs])
 
     score = stream.Score()
     score.metadata = metadata.Metadata(title=title, composer="")
+    stem_parts: dict[str, list[stream.Part]] = {}
 
     for stem_name, spec in STEMS.items():  # keeps the score order
         events = stem_events.get(stem_name)
@@ -335,10 +412,9 @@ def _build_score(
             score.insert(0, rh)
             score.insert(0, lh)
             score.insert(0, layout.StaffGroup([rh, lh], symbol="brace"))
+            stem_parts[stem_name] = [rh, lh]
         else:
-            score.insert(
-                0,
-                _build_staff(
+            staff = _build_staff(
                     events, bps, k,
                     name=spec.name, abbrev=spec.abbrev,
                     inst=spec.make_instrument(),
@@ -347,9 +423,10 @@ def _build_score(
                     else _auto_clef(events),
                     max_notes=max_notes, keep_top=True,
                     transpose=12 if spec.written_octave_up else 0,
-                ),
             )
-    return score, k
+            score.insert(0, staff)
+            stem_parts[stem_name] = [staff]
+    return score, k, stem_parts
 
 
 def _render_pages(musicxml_path: Path, out_dir: Path) -> list[str]:
@@ -439,6 +516,8 @@ def transcribe(
 
     timer.lap("decode + tempo")
     stems = _separate(audio_path)
+    # Kept as an optional backing track for playback.
+    sf.write(job_dir / "drums.wav", stems["drums"].T, separator.samplerate)
     timer.lap("demucs separation")
     stem_events: dict[str, list[dict]] = {}
     parts_info, skipped = [], []
@@ -467,14 +546,29 @@ def transcribe(
     if not stem_events:
         raise HTTPException(422, "No usable notes in the selected instruments")
 
-    score, detected_key = _build_score(
+    score, detected_key, stem_parts = _build_score(
         stem_events, bpm, Path(file.filename or "Untitled").stem, simplify
     )
     timer.lap("build score")
     xml_path = job_dir / "score.musicxml"
     score.write("musicxml", fp=str(xml_path))
-    score.write("midi", fp=str(job_dir / "score.mid"))
+    all_parts = [p for name in stem_parts for p in stem_parts[name]]
+    _write_playback_midi(all_parts, bpm, 0, job_dir / "score.mid")
     timer.lap("write musicxml + midi")
+
+    # One synthesized track per instrument, at sounding pitch (bass is
+    # written an octave up on the sheet).
+    def synth(name: str):
+        down = -12 if STEMS[name].written_octave_up else 0
+        _write_playback_midi(stem_parts[name], bpm, down, job_dir / f"play_{name}.mid")
+        _render_synth(job_dir, name, DEFAULT_PROGRAM[name])
+
+    with ThreadPoolExecutor() as pool:
+        list(pool.map(synth, stem_parts))
+    for info in parts_info:
+        info["synth"] = f"{base}/synth_{info['stem']}.wav"
+        info["program"] = DEFAULT_PROGRAM[info["stem"]]
+    timer.lap("synthesize playback")
 
     pages = _render_pages(xml_path, job_dir)
     timer.lap(f"render {len(pages)} pages")
@@ -487,4 +581,23 @@ def transcribe(
         "pages": [f"{base}/{p}" for p in pages],
         "midi": f"{base}/score.mid",
         "musicxml": f"{base}/score.musicxml",
+        "drums": f"{base}/drums.wav",
+        "programs": GM_CHOICES,
     }
+
+
+@app.post("/jobs/{job_id}/instrument")
+def change_instrument(job_id: str, stem: str = Form(...), program: int = Form(...)):
+    """Re-synthesize one track with a different General MIDI instrument."""
+    job_dir = OUTPUT / job_id
+    if (
+        not re.fullmatch(r"[0-9a-f]{12}", job_id)
+        or stem not in STEMS
+        or not (job_dir / f"play_{stem}.mid").exists()
+    ):
+        raise HTTPException(404, "Unknown job or instrument")
+    if not 0 <= program <= 127:
+        raise HTTPException(400, "program must be 0-127")
+    _render_synth(job_dir, stem, program)
+    # Query string busts any client-side cache of the previous render.
+    return {"synth": f"/files/{job_id}/synth_{stem}.wav?p={program}"}

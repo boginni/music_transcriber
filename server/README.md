@@ -12,5 +12,11 @@ cd server
 uv run uvicorn server:app --port 8765   # first run downloads torch + models
 ```
 
+Playback: each instrument's transcribed part is rendered to audio with FluidSynth and a
+General MIDI SoundFont (default `/usr/share/sounds/sf2/FluidR3_GM.sf2`, override with the
+`SOUNDFONT` env var). The app mixes the tracks itself and plays them through PipeWire's
+`pw-play`, so `fluidsynth` and `pw-play` must be installed (both are on stock Ubuntu desktops
+with `fluid-soundfont-gm`).
+
 Then run the Flutter app (`flutter run -d linux`) and pick an MP3.
 Results (MIDI, MusicXML, PNG pages) land in `server/output/<job id>/`.

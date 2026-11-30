@@ -5,6 +5,8 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/environment.dart';
+import 'mix_player.dart';
+import 'player_panel.dart';
 
 /// Instruments the server can separate (Demucs) and put on their own staff,
 /// in score order.
@@ -39,6 +41,52 @@ class _TranscribePageState extends State<TranscribePage> {
   Map<String, dynamic>? _result;
   final Set<String> _selected = {..._instruments.keys};
   bool _simplify = true;
+  MixPlayer? _player;
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    super.dispose();
+  }
+
+  void _setUpPlayer(Map<String, dynamic> result) {
+    final parts = (result['parts'] as List).cast<Map<String, dynamic>>();
+    final player = MixPlayer(_dio, [
+      for (final p in parts)
+        MixTrack(
+          id: p['stem'] as String,
+          name: p['name'] as String,
+          originalUrl: p['audio'] as String,
+          synthUrl: p['synth'] as String,
+          program: p['program'] as int,
+        ),
+      MixTrack(
+        id: 'drums',
+        name: 'Drums (original only)',
+        originalUrl: result['drums'] as String,
+        source: TrackSource.off,
+      ),
+    ]);
+    _player = player;
+    player.loadActive();
+  }
+
+  Future<void> _changeInstrument(MixTrack track, int program) async {
+    final player = _player;
+    final jobId = _result?['id'];
+    if (player == null || jobId == null) return;
+    player.setLoading(track, true);
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/jobs/$jobId/instrument',
+        data: FormData.fromMap({'stem': track.id, 'program': program}),
+      );
+      await player.replaceSynth(track, res.data!['synth'] as String, program);
+    } on DioException catch (e) {
+      player.error = 'Could not change instrument: ${e.message}';
+      player.setLoading(track, false);
+    }
+  }
 
   Future<void> _pickFile() async {
     final file = await openFile(
@@ -58,7 +106,9 @@ class _TranscribePageState extends State<TranscribePage> {
     final file = _file;
     if (file == null || _selected.isEmpty) return;
 
+    _player?.dispose();
     setState(() {
+      _player = null;
       _loading = true;
       _error = null;
       _result = null;
@@ -74,7 +124,10 @@ class _TranscribePageState extends State<TranscribePage> {
           'simplify': _simplify.toString(),
         }),
       );
-      setState(() => _result = response.data);
+      setState(() {
+        _result = response.data;
+        _setUpPlayer(response.data!);
+      });
     } on DioException catch (e) {
       setState(() {
         _error = e.response?.data?.toString() ??
@@ -120,6 +173,18 @@ class _TranscribePageState extends State<TranscribePage> {
             onRerun: _transcribe,
           ),
           const Divider(height: 1),
+          if (_player case final player? when !_loading) ...[
+            PlayerPanel(
+              player: player,
+              bpm: (_result!['bpm'] as num).toDouble(),
+              programs: {
+                for (final e in (_result!['programs'] as Map).entries)
+                  int.parse(e.key as String): e.value as String,
+              },
+              onProgram: _changeInstrument,
+            ),
+            const Divider(height: 1),
+          ],
           Expanded(child: _body(context)),
         ],
       ),
@@ -181,12 +246,7 @@ class _TranscribePageState extends State<TranscribePage> {
           runSpacing: 8,
           children: [
             for (final p in parts)
-              ActionChip(
-                avatar: const Icon(Icons.headphones, size: 18),
-                label: Text('${p['name']} · ${p['notes']} notes'),
-                tooltip: 'Listen to the isolated ${p['name']}',
-                onPressed: () => _listen(p['audio'] as String),
-              ),
+              Chip(label: Text('${p['name']} · ${p['notes']} notes')),
             for (final s in skipped)
               ActionChip(
                 avatar: const Icon(Icons.block, size: 18),
