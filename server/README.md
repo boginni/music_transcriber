@@ -9,6 +9,10 @@ uv run uvicorn server:app --port 8765   # first run downloads the models
 
 Then run the Flutter app (`flutter run -d linux`) and pick a recording.
 Results (MIDI, MusicXML, PNG pages, audio) land in `server/output/<job id>/`.
+Every transcription is kept there as a reopenable job (`job.json` = notes + settings,
+`sheet.json` = last sheet): the app's library lists them (`GET /jobs`), reopens them
+instantly (`GET /jobs/{id}`), re-transcribes them with other options without re-uploading
+(`POST /jobs/{id}/transcribe`) and deletes them (`DELETE /jobs/{id}`).
 
 ## Pipeline (`pipeline/`)
 

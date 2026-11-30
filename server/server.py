@@ -1,10 +1,17 @@
 """Proof-of-concept local transcription server.
 
-POST /transcribe            audio -> notes (expensive: AI models on the GPU),
-                            saved as job state, then a first sheet
-POST /jobs/{id}/score       rebuild the sheet from saved notes with another
-                            choice of parts / simplify (cheap, no AI)
-POST /jobs/{id}/instrument  re-synthesize one part with another instrument
+POST   /transcribe            audio -> notes (expensive: AI models on the
+                              GPU), saved as job state, then a first sheet
+POST   /jobs/{id}/transcribe  same, reusing a saved job's recording
+POST   /jobs/{id}/score       rebuild the sheet from saved notes with another
+                              choice of parts / simplify (cheap, no AI)
+POST   /jobs/{id}/instrument  re-synthesize one part with another instrument
+GET    /jobs                  the library: every saved transcription
+GET    /jobs/{id}             reopen one (its last sheet, instantly)
+DELETE /jobs/{id}             delete one and its files
+
+Everything lives in output/<job id>/: job.json (notes + settings) and
+sheet.json (the last sheet response) make a job reopenable.
 
 Pipeline (see pipeline/):
   engines   recording [-> Demucs stems] -> MuScriptor or piano model -> notes;
@@ -115,7 +122,7 @@ def _make_sheet(job_dir: Path, job: dict) -> dict:
     timer.lap(f"render {len(pages)} pages")
     _save_job(job_dir, job)
 
-    return {
+    sheet = {
         "id": job_dir.name,
         "title": job["title"],
         "engine": job["engine"],
@@ -144,6 +151,8 @@ def _make_sheet(job_dir: Path, job: dict) -> dict:
         "follow": follow,
         "programs": playback.GM_CHOICES,
     }
+    (job_dir / "sheet.json").write_text(json.dumps(sheet))
+    return sheet
 
 
 # ------------------------------------------------------------------------ API
@@ -154,10 +163,13 @@ def health():
     return {"ok": True, "device": engines.DEVICE, "muscriptor": engines.MUSCRIPTOR_MODEL}
 
 
+Engine = Literal["muscriptor", "piano"]
+
+
 @app.post("/transcribe")
 def transcribe(
     file: UploadFile = File(...),
-    engine: Literal["muscriptor", "piano"] = Form("muscriptor"),
+    engine: Engine = Form("muscriptor"),
     # False: the engine hears the raw recording. True: Demucs splits it into
     # stems first and each stem is transcribed on its own.
     separate: bool = Form(False),
@@ -168,10 +180,43 @@ def transcribe(
     job_dir = OUTPUT / uuid.uuid4().hex[:12]
     job_dir.mkdir()
     suffix = Path(file.filename or "audio.mp3").suffix or ".mp3"
-    audio_path = job_dir / f"input{suffix}"
-    with audio_path.open("wb") as f:
+    with (job_dir / f"input{suffix}").open("wb") as f:
         shutil.copyfileobj(file.file, f)
+    title = Path(file.filename or "Untitled").stem
+    return _run_job(job_dir, title, engine, separate, simplify, fast)
 
+
+@app.post("/jobs/{job_id}/transcribe")
+def transcribe_again(
+    job_id: str,
+    engine: Engine = Form("muscriptor"),
+    separate: bool = Form(False),
+    simplify: bool = Form(True),
+    fast: bool = Form(False),
+):
+    """A new job from a saved job's recording, e.g. to try another engine."""
+    src = _job_dir(job_id)
+    inputs = list(src.glob("input.*"))
+    if not inputs:
+        raise HTTPException(404, "This job's recording is gone")
+    job_dir = OUTPUT / uuid.uuid4().hex[:12]
+    job_dir.mkdir()
+    shutil.copy(inputs[0], job_dir / inputs[0].name)
+    return _run_job(job_dir, _load_job(src)["title"], engine, separate, simplify, fast)
+
+
+def _run_job(job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool):
+    try:
+        return _transcribe_job(job_dir, title, engine, separate, simplify, fast)
+    except BaseException:
+        shutil.rmtree(job_dir, ignore_errors=True)  # don't leave half a job in the library
+        raise
+
+
+def _transcribe_job(
+    job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool
+) -> dict:
+    audio_path = next(job_dir.glob("input.*"))
     timer = _Timer()
     try:
         mix = engines.load_mix(audio_path)
@@ -228,7 +273,10 @@ def transcribe(
         raise HTTPException(422, "No notes found in this recording")
 
     job = {
-        "title": Path(file.filename or "Untitled").stem,
+        "title": title,
+        "created": time.time(),
+        "duration": round(mix.shape[1] / SR, 1),
+        "fast": fast,
         "engine": engine,
         "separated": separate,
         "timing": timing.to_json(),
@@ -271,4 +319,54 @@ def change_instrument(job_id: str, part: str = Form(...), program: int = Form(..
     job["programs"][part] = program
     job["version"] = job.get("version", 0) + 1
     _save_job(job_dir, job)
-    return {"synth": _url(job_dir, f"synth_{part}.wav", job["version"])}
+    synth = _url(job_dir, f"synth_{part}.wav", job["version"])
+
+    sheet_path = job_dir / "sheet.json"
+    if sheet_path.exists():  # so reopening the job keeps the new instrument
+        sheet = json.loads(sheet_path.read_text())
+        for p in sheet["parts"]:
+            if p["id"] == part:
+                p["program"], p["synth"] = program, synth
+        sheet_path.write_text(json.dumps(sheet))
+    return {"synth": synth}
+
+
+# -------------------------------------------------------------------- library
+
+
+@app.get("/jobs")
+def list_jobs():
+    """Saved transcriptions, newest first (without their notes)."""
+    jobs = []
+    for job_dir in OUTPUT.iterdir():
+        if not (job_dir / "job.json").exists():
+            continue  # unfinished, or from before jobs were saved
+        job = _load_job(job_dir)
+        jobs.append(
+            {
+                "id": job_dir.name,
+                "title": job["title"],
+                "created": job.get("created", (job_dir / "job.json").stat().st_mtime),
+                "duration": job.get("duration"),
+                "engine": job["engine"],
+                "separated": job["separated"],
+                "fast": job.get("fast", False),
+                "parts": [spec_for(p).name for p in score_order(job["parts"])],
+            }
+        )
+    return sorted(jobs, key=lambda j: j["created"], reverse=True)
+
+
+@app.get("/jobs/{job_id}")
+def open_job(job_id: str):
+    job_dir = _job_dir(job_id)
+    sheet_path = job_dir / "sheet.json"
+    if not sheet_path.exists():  # saved before sheets were kept: rebuild it
+        return _make_sheet(job_dir, _load_job(job_dir))
+    return json.loads(sheet_path.read_text())
+
+
+@app.delete("/jobs/{job_id}")
+def delete_job(job_id: str):
+    shutil.rmtree(_job_dir(job_id))
+    return {"deleted": job_id}

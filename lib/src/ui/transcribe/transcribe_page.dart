@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/environment.dart';
 import 'mix_player.dart';
+import 'library_list.dart';
 import 'player_panel.dart';
 import 'score_follow.dart';
 
@@ -44,6 +45,11 @@ class _TranscribePageState extends State<TranscribePage> {
   bool _loading = false;
   bool _rescoring = false;
   XFile? _file;
+
+  /// Title of what's being transcribed or shown (file name or saved title).
+  String? _title;
+  int _libraryRevision = 0;
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _error;
   Map<String, dynamic>? _result;
   MixPlayer? _player;
@@ -175,17 +181,61 @@ class _TranscribePageState extends State<TranscribePage> {
       ],
     );
     if (file == null) return;
-    setState(() => _file = file);
-    await _transcribe();
+    setState(() {
+      _file = file;
+      _title = file.name;
+    });
+    await _transcribe(reuseSaved: false);
+  }
+
+  /// Reopens a saved transcription from the library (instant, no AI).
+  Future<void> _open(String jobId) async {
+    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
+      Navigator.of(context).pop();
+    }
+    _player?.dispose();
+    setState(() {
+      _player = null;
+      _follow = null;
+      _result = null;
+      _error = null;
+      _file = null;
+      _rescoring = true;
+    });
+    try {
+      final res = await _dio.get<Map<String, dynamic>>('/jobs/$jobId');
+      setState(() {
+        _title = res.data!['title'] as String;
+        _show(res.data!);
+      });
+    } on DioException catch (e) {
+      setState(() => _error = _errorText(e));
+    } finally {
+      setState(() => _rescoring = false);
+    }
+  }
+
+  void _onDeleted(String jobId) {
+    if (_result?['id'] != jobId) return;
+    _player?.dispose();
+    setState(() {
+      _player = null;
+      _follow = null;
+      _result = null;
+    });
   }
 
   String _errorText(DioException e) =>
       e.response?.data?.toString() ??
       '${e.message}\n\nIs the server running at ${Environment.transcriberUrl}?';
 
-  Future<void> _transcribe() async {
+  /// Transcribes with the current engine options. With [reuseSaved] (the
+  /// "Transcribe again" button) the server reuses the shown job's recording
+  /// instead of uploading the file again.
+  Future<void> _transcribe({bool reuseSaved = true}) async {
     final file = _file;
-    if (file == null) return;
+    final savedId = reuseSaved ? (_result?['id'] as String?) : null;
+    if (file == null && savedId == null) return;
 
     _player?.dispose();
     setState(() {
@@ -197,17 +247,31 @@ class _TranscribePageState extends State<TranscribePage> {
     });
 
     try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        '/transcribe',
-        data: FormData.fromMap({
-          'file': await MultipartFile.fromFile(file.path, filename: file.name),
-          'engine': _engine,
-          'separate': _separate.toString(),
-          'simplify': _simplify.toString(),
-          'fast': _fast.toString(),
-        }),
-      );
-      setState(() => _show(response.data!));
+      final options = {
+        'engine': _engine,
+        'separate': _separate.toString(),
+        'simplify': _simplify.toString(),
+        'fast': _fast.toString(),
+      };
+      final response = savedId != null
+          ? await _dio.post<Map<String, dynamic>>(
+              '/jobs/$savedId/transcribe',
+              data: FormData.fromMap(options),
+            )
+          : await _dio.post<Map<String, dynamic>>(
+              '/transcribe',
+              data: FormData.fromMap({
+                'file': await MultipartFile.fromFile(
+                  file!.path,
+                  filename: file.name,
+                ),
+                ...options,
+              }),
+            );
+      setState(() {
+        _show(response.data!);
+        _libraryRevision++;
+      });
     } on DioException catch (e) {
       setState(() => _error = _errorText(e));
     } finally {
@@ -262,6 +326,33 @@ class _TranscribePageState extends State<TranscribePage> {
   Widget build(BuildContext context) {
     final result = _result;
     return Scaffold(
+      key: _scaffoldKey,
+      drawer: Drawer(
+        width: 420,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'Saved scores',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              Expanded(
+                child: LibraryList(
+                  dio: _dio,
+                  revision: _libraryRevision,
+                  currentId: result?['id'] as String?,
+                  onOpen: _open,
+                  onDeleted: _onDeleted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
         title: const Text('Music Transcriber (POC)'),
         actions: [
@@ -283,7 +374,7 @@ class _TranscribePageState extends State<TranscribePage> {
             separate: _separate,
             fast: _fast,
             enabled: !_busy,
-            canRerun: _file != null,
+            canRerun: _file != null || result != null,
             onEngine: (v) => setState(() => _engine = v),
             onSeparate: (v) => setState(() => _separate = v),
             onFast: (v) => setState(() => _fast = v),
@@ -335,9 +426,9 @@ class _TranscribePageState extends State<TranscribePage> {
           children: [
             const CircularProgressIndicator(),
             if (_rescoring)
-              const Text('Rebuilding the sheet...')
+              const Text('Loading the sheet...')
             else ...[
-              Text('Transcribing ${_file?.name}...'),
+              Text('Transcribing $_title...'),
               Text(
                 [
                   if (_separate) 'separating instruments',
@@ -366,12 +457,33 @@ class _TranscribePageState extends State<TranscribePage> {
     }
     final result = _result;
     if (result == null) {
-      return const Center(
-        child: Text(
-          'Choose an engine above, then pick a recording.\n'
-          'Leave "Separate instruments first" off to give the engine the raw '
-          'recording (best for solo pieces).',
-          textAlign: TextAlign.center,
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 24),
+              const Text(
+                'Choose an engine above, then pick a recording.\n'
+                'Leave "Separate instruments first" off to give the engine '
+                'the raw recording (best for solo pieces).',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Or reopen a saved score',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Flexible(
+                child: LibraryList(
+                  dio: _dio,
+                  revision: _libraryRevision,
+                  onOpen: _open,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -388,7 +500,7 @@ class _TranscribePageState extends State<TranscribePage> {
       padding: const EdgeInsets.all(16),
       children: [
         SelectableText(
-          '${_file?.name} — ${_engines[result['engine']]}'
+          '$_title — ${_engines[result['engine']]}'
           '${result['separated'] == true ? ', separated' : ', raw'}\n'
           '~${timing['bpm']} BPM'
           '${timing['steady'] == true ? '' : ' (tempo varies)'}, '
