@@ -1,8 +1,21 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/environment.dart';
+
+/// Which part of the song the server isolates (Demucs) before transcribing.
+const _stems = {
+  'piano': 'Piano',
+  'vocals': 'Vocals (melody)',
+  'guitar': 'Guitar',
+  'bass': 'Bass',
+  'other': 'Other (synths, etc.)',
+  'no_drums': 'Everything except drums',
+  'full': 'Full mix (no separation)',
+};
 
 /// Proof of concept: pick an audio file, send it to the local transcription
 /// server and show the rendered sheet music pages.
@@ -25,6 +38,8 @@ class _TranscribePageState extends State<TranscribePage> {
   String? _fileName;
   String? _error;
   Map<String, dynamic>? _result;
+  String _stem = 'piano';
+  bool _simplify = true;
 
   Future<void> _pickAndTranscribe() async {
     final file = await openFile(
@@ -49,6 +64,8 @@ class _TranscribePageState extends State<TranscribePage> {
         '/transcribe',
         data: FormData.fromMap({
           'file': await MultipartFile.fromFile(file.path, filename: file.name),
+          'stem': _stem,
+          'simplify': _simplify.toString(),
         }),
       );
       setState(() => _result = response.data);
@@ -71,6 +88,22 @@ class _TranscribePageState extends State<TranscribePage> {
       appBar: AppBar(
         title: const Text('Music Transcriber (POC)'),
         actions: [
+          const Text('Transcribe: '),
+          DropdownButton<String>(
+            value: _stem,
+            onChanged: _loading ? null : (v) => setState(() => _stem = v!),
+            items: [
+              for (final e in _stems.entries)
+                DropdownMenuItem(value: e.key, child: Text(e.value)),
+            ],
+          ),
+          const SizedBox(width: 16),
+          const Text('Simplify'),
+          Switch(
+            value: _simplify,
+            onChanged: _loading ? null : (v) => setState(() => _simplify = v),
+          ),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(right: 12),
             child: FilledButton.icon(
@@ -91,6 +124,8 @@ class _TranscribePageState extends State<TranscribePage> {
                 children: [
                   const CircularProgressIndicator(),
                   Text('Transcribing $_fileName...'),
+                  if (_stem != 'full')
+                    const Text('(separating instruments first, ~30s)'),
                 ],
               ),
             );
@@ -116,11 +151,25 @@ class _TranscribePageState extends State<TranscribePage> {
             padding: const EdgeInsets.all(16),
             children: [
               SelectableText(
-                '$_fileName — ${result['noteCount']} notes, '
-                '~${result['bpm']} BPM\n'
+                '$_fileName — ${_stems[result['stem']]}: '
+                '${result['noteCount']} notes, ~${result['bpm']} BPM, '
+                '${result['key']}\n'
                 'MIDI: $base${result['midi']}\n'
                 'MusicXML: $base${result['musicxml']}',
               ),
+              if (result['stemAudio'] != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    // Opens in the system's default player for http audio.
+                    onPressed: () => Process.run(
+                      'xdg-open',
+                      ['$base${result['stemAudio']}'],
+                    ),
+                    icon: const Icon(Icons.headphones),
+                    label: const Text('Listen to the isolated stem'),
+                  ),
+                ),
               const SizedBox(height: 16),
               for (final page in pages)
                 Padding(
