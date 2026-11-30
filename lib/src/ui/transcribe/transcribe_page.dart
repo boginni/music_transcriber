@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../domain/environment.dart';
 import 'mix_player.dart';
 import 'player_panel.dart';
+import 'score_follow.dart';
 
 /// Instruments the server can separate (Demucs) and put on their own staff,
 /// in score order.
@@ -42,11 +43,54 @@ class _TranscribePageState extends State<TranscribePage> {
   final Set<String> _selected = {..._instruments.keys};
   bool _simplify = true;
   MixPlayer? _player;
+  FollowData? _follow;
+  final _scroll = ScrollController();
+  final _viewportKey = GlobalKey();
+  List<GlobalKey> _pageKeys = const [];
+  (int, double)? _followedSystem;
 
   @override
   void dispose() {
     _player?.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  /// While playing, keeps the line of music under the cursor in view.
+  void _autoScroll() {
+    final player = _player;
+    final follow = _follow;
+    if (player == null || follow == null || !player.playing) return;
+    final cursor = follow.cursorAt(player.audiblePositionSeconds);
+    if (cursor == null || cursor.system == _followedSystem) return;
+    _followedSystem = cursor.system;
+
+    final pageBox =
+        _pageKeys[cursor.page].currentContext?.findRenderObject() as RenderBox?;
+    final viewBox =
+        _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (pageBox == null || viewBox == null || !_scroll.hasClients) {
+      // Page not built yet (far away in the list): jump roughly there first.
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(
+          (_scroll.position.maxScrollExtent * cursor.page / _pageKeys.length)
+              .clamp(0, _scroll.position.maxScrollExtent),
+        );
+        _followedSystem = null; // retry precisely on the next tick
+      }
+      return;
+    }
+    final pageTop = pageBox.localToGlobal(Offset.zero, ancestor: viewBox).dy;
+    final systemTop = pageTop + cursor.top * pageBox.size.height;
+    final target = (_scroll.offset + systemTop - 24).clamp(
+      0.0,
+      _scroll.position.maxScrollExtent,
+    );
+    _scroll.animateTo(
+      target,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOut,
+    );
   }
 
   void _setUpPlayer(Map<String, dynamic> result) {
@@ -68,7 +112,12 @@ class _TranscribePageState extends State<TranscribePage> {
       ),
     ]);
     _player = player;
-    player.loadActive();
+    _follow = FollowData.fromJson(result['follow'] as Map<String, dynamic>);
+    _pageKeys = [for (final _ in result['pages'] as List) GlobalKey()];
+    _followedSystem = null;
+    player
+      ..addListener(_autoScroll)
+      ..loadActive();
   }
 
   Future<void> _changeInstrument(MixTrack track, int program) async {
@@ -109,6 +158,7 @@ class _TranscribePageState extends State<TranscribePage> {
     _player?.dispose();
     setState(() {
       _player = null;
+      _follow = null;
       _loading = true;
       _error = null;
       _result = null;
@@ -130,7 +180,8 @@ class _TranscribePageState extends State<TranscribePage> {
       });
     } on DioException catch (e) {
       setState(() {
-        _error = e.response?.data?.toString() ??
+        _error =
+            e.response?.data?.toString() ??
             '${e.message}\n\nIs the server running at ${Environment.transcriberUrl}?';
       });
     } finally {
@@ -185,7 +236,9 @@ class _TranscribePageState extends State<TranscribePage> {
             ),
             const Divider(height: 1),
           ],
-          Expanded(child: _body(context)),
+          Expanded(
+            child: KeyedSubtree(key: _viewportKey, child: _body(context)),
+          ),
         ],
       ),
     );
@@ -232,13 +285,17 @@ class _TranscribePageState extends State<TranscribePage> {
     final parts = (result['parts'] as List).cast<Map<String, dynamic>>();
     final skipped = (result['skipped'] as List).cast<Map<String, dynamic>>();
 
+    final player = _player;
+    final follow = _follow;
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: [
         SelectableText(
           '${_file?.name} — ~${result['bpm']} BPM, ${result['key']}\n'
           'MIDI: $base${result['midi']}\n'
-          'MusicXML (open in MuseScore): $base${result['musicxml']}',
+          'MusicXML (open in MuseScore): $base${result['musicxml']}\n'
+          'Tip: click anywhere on the sheet to play from there.',
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -259,15 +316,23 @@ class _TranscribePageState extends State<TranscribePage> {
           ],
         ),
         const SizedBox(height: 16),
-        for (final page in pages)
+        for (final (i, page) in pages.indexed)
           Padding(
             padding: const EdgeInsets.only(bottom: 16),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: Material(
+                  key: i < _pageKeys.length ? _pageKeys[i] : null,
                   elevation: 2,
-                  child: Image.network('$base$page'),
+                  child: player != null && follow != null
+                      ? FollowedPage(
+                          imageUrl: '$base$page',
+                          pageIndex: i,
+                          follow: follow,
+                          player: player,
+                        )
+                      : Image.network('$base$page'),
                 ),
               ),
             ),

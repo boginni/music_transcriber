@@ -42,8 +42,8 @@ class PlayerPanel extends StatelessWidget {
                     onPressed: len == Duration.zero
                         ? null
                         : player.playing
-                            ? player.pause
-                            : player.play,
+                        ? player.pause
+                        : player.play,
                     icon: Icon(
                       player.playing ? Icons.pause : Icons.play_arrow,
                     ),
@@ -55,12 +55,15 @@ class PlayerPanel extends StatelessWidget {
                       value: pos.inMilliseconds
                           .clamp(0, len.inMilliseconds)
                           .toDouble(),
-                      max: len.inMilliseconds.toDouble().clamp(1, double.infinity),
+                      max: len.inMilliseconds.toDouble().clamp(
+                        1,
+                        double.infinity,
+                      ),
                       onChanged: len == Duration.zero
                           ? null
                           : (v) => player.seek(
-                                Duration(milliseconds: v.round()),
-                              ),
+                              Duration(milliseconds: v.round()),
+                            ),
                     ),
                   ),
                   SizedBox(

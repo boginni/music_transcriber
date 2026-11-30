@@ -45,6 +45,9 @@ class MixPlayer extends ChangeNotifier {
   static const _lead = rate * 12 ~/ 100; // write ~120 ms ahead
   static const _tick = Duration(milliseconds: 20);
 
+  /// pw-play's default node latency: what's heard lags what was written.
+  static const _outputLatency = 0.1;
+
   final Dio _dio;
   final List<MixTrack> tracks;
   double master = 0.8;
@@ -60,6 +63,13 @@ class MixPlayer extends ChangeNotifier {
   bool get playing => _proc != null;
   Duration get position =>
       Duration(microseconds: _positionFrame * 1000000 ~/ rate);
+
+  /// Position of the sound actually coming out of the speakers, for visuals
+  /// that must line up with what's heard (score following).
+  double get audiblePositionSeconds {
+    final t = _positionFrame / rate;
+    return playing && t > _outputLatency ? t - _outputLatency : t;
+  }
 
   int get lengthFrames => tracks
       .expand((t) => t.pcm.values)
@@ -124,7 +134,14 @@ class MixPlayer extends ChangeNotifier {
     if (_positionFrame >= lengthFrames) _positionFrame = 0;
     try {
       final proc = await Process.start('pw-play', [
-        '--raw', '--rate', '$rate', '--channels', '2', '--format', 's16', '-',
+        '--raw',
+        '--rate',
+        '$rate',
+        '--channels',
+        '2',
+        '--format',
+        's16',
+        '-',
       ]);
       _proc = proc;
       unawaited(proc.stdin.done.catchError((_) {}));
@@ -155,8 +172,10 @@ class MixPlayer extends ChangeNotifier {
   void seek(Duration to) {
     final wasPlaying = playing;
     if (wasPlaying) pause();
-    _positionFrame =
-        (to.inMicroseconds * rate ~/ 1000000).clamp(0, lengthFrames);
+    _positionFrame = (to.inMicroseconds * rate ~/ 1000000).clamp(
+      0,
+      lengthFrames,
+    );
     notifyListeners();
     if (wasPlaying) play();
   }
