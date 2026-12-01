@@ -24,6 +24,7 @@ import '../controllers/library_store.dart';
 import '../controllers/player_controller.dart';
 import '../controllers/player_store.dart';
 import '../controllers/server_status_store.dart';
+import '../controllers/sheet_options_store.dart';
 import '../controllers/transcribe_controller.dart';
 import '../controllers/transcribe_store.dart';
 
@@ -50,6 +51,8 @@ class _TranscribePageState extends State<TranscribePage> {
   LibraryStore get libraryStore => controller.libraryController.store;
 
   ServerStatusStore get statusStore => controller.statusController.store;
+
+  SheetOptionsStore get sheetOptions => controller.sheetOptionsStore;
 
   /// Parts muted in the mixer: left off the sheet.
   final _hiddenParts = ValueNotifier<Set<String>>(const {});
@@ -148,6 +151,16 @@ class _TranscribePageState extends State<TranscribePage> {
           when(() => player.skip(-TransportComponent.skip)),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
           when(() => player.skip(TransportComponent.skip)),
+      const SingleActivator(LogicalKeyboardKey.equal, control: true):
+          sheetOptions.zoomIn,
+      const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true):
+          sheetOptions.zoomIn,
+      const SingleActivator(LogicalKeyboardKey.minus, control: true):
+          sheetOptions.zoomOut,
+      const SingleActivator(LogicalKeyboardKey.numpadSubtract, control: true):
+          sheetOptions.zoomOut,
+      const SingleActivator(LogicalKeyboardKey.digit0, control: true):
+          sheetOptions.resetZoom,
     };
   }
 
@@ -331,7 +344,9 @@ class _TranscribePageState extends State<TranscribePage> {
           const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
+              constraints: BoxConstraints(
+                maxWidth: sheetOptions.horizontal ? double.infinity : 1100,
+              ),
               child: Card.filled(
                 margin: .zero,
                 color: context.colorScheme.surfaceContainerLow,
@@ -345,9 +360,12 @@ class _TranscribePageState extends State<TranscribePage> {
                       player: player.store,
                       onSeek: player.seek,
                       hiddenParts: hidden,
-                      noteNames: controller.sheetOptionsStore.noteNames
+                      noteNames: sheetOptions.noteNames
                           ? context.l10n.note_letters.split(',')
                           : null,
+                      staffSpace: 8 * sheetOptions.zoom,
+                      horizontal: sheetOptions.horizontal,
+                      background: context.colorScheme.surfaceContainerLow,
                       partOrder: [for (final p in sheet.parts) p.id],
                       allHiddenText: context.l10n.all_parts_muted,
                     ),

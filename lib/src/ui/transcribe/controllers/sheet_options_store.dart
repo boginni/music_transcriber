@@ -23,6 +23,37 @@ class SheetOptionsStore extends ChangeNotifier
 
   bool get noteNames => _noteNames;
 
+  /// Zoom steps of the sheet (1: 8 px between staff lines).
+  static const zooms = [0.6, 0.75, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
+  int _zoom = zooms.indexOf(1.0);
+
+  double get zoom => zooms[_zoom];
+
+  bool get canZoomIn => _zoom < zooms.length - 1;
+
+  bool get canZoomOut => _zoom > 0;
+
+  void zoomIn() => _setZoom(_zoom + 1);
+
+  void zoomOut() => _setZoom(_zoom - 1);
+
+  void resetZoom() => _setZoom(zooms.indexOf(1.0));
+
+  void _setZoom(int index) {
+    _zoom = index.clamp(0, zooms.length - 1);
+    notifyListeners();
+  }
+
+  /// All the music on one line scrolling sideways, instead of pages.
+  bool _horizontal = false;
+
+  bool get horizontal => _horizontal;
+
+  set horizontal(bool value) {
+    _horizontal = value;
+    notifyListeners();
+  }
+
   set noteNames(bool value) {
     _noteNames = value;
     notifyListeners();

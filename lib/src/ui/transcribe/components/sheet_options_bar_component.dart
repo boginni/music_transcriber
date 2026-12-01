@@ -53,6 +53,39 @@ class SheetOptionsBarComponent extends StatelessWidget {
             onSelected: (on) => store.noteNames = on,
           ),
           const SizedBox(width: 8),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.view_agenda_outlined),
+                tooltip: context.l10n.view_pages,
+              ),
+              ButtonSegment(
+                value: true,
+                icon: const Icon(Icons.view_week_outlined),
+                tooltip: context.l10n.view_line,
+              ),
+            ],
+            selected: {store.horizontal},
+            onSelectionChanged: (s) => store.horizontal = s.first,
+          ),
+          IconButton(
+            tooltip: context.l10n.zoom_out,
+            onPressed: store.canZoomOut ? store.zoomOut : null,
+            icon: const Icon(Icons.zoom_out),
+          ),
+          TextButton(
+            onPressed: store.resetZoom,
+            child: Text('${(store.zoom * 100).round()}%'),
+          ),
+          IconButton(
+            tooltip: context.l10n.zoom_in,
+            onPressed: store.canZoomIn ? store.zoomIn : null,
+            icon: const Icon(Icons.zoom_in),
+          ),
+          const SizedBox(width: 8),
           FilledButton.tonalIcon(
             onPressed: enabled && store.changed && store.selection.isNotEmpty
                 ? onApply

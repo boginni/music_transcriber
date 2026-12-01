@@ -8,10 +8,16 @@ class ScoreColors {
     required this.ink,
     required this.lines,
     required this.parts,
+    this.fontFamily,
   });
 
-  factory ScoreColors.of(ColorScheme scheme, List<String> partIds) {
+  factory ScoreColors.of(
+    ColorScheme scheme,
+    List<String> partIds, {
+    String? fontFamily,
+  }) {
     return ScoreColors(
+      fontFamily: fontFamily,
       ink: scheme.onSurface,
       lines: scheme.onSurfaceVariant.withValues(alpha: 0.7),
       parts: {
@@ -24,6 +30,9 @@ class ScoreColors {
   final Color lines;
   final Map<String, Color> parts;
 
+  /// The app's font, for names and labels (music symbols have their own).
+  final String? fontFamily;
+
   Color part(String id) => parts[id] ?? ink;
 
   @override
@@ -31,6 +40,7 @@ class ScoreColors {
       other is ScoreColors &&
       other.ink == ink &&
       other.lines == lines &&
+      other.fontFamily == fontFamily &&
       _sameParts(other.parts);
 
   bool _sameParts(Map<String, Color> other) =>

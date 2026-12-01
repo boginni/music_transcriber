@@ -174,6 +174,19 @@ void main() {
       await tester.pumpAndSettle();
       expect(view().noteNames, ['C', 'D', 'E', 'F', 'G', 'A', 'B']);
 
+      // Zoom (buttons and Ctrl +) and the one-line view.
+      await tester.tap(find.byIcon(Icons.zoom_in));
+      await tester.pumpAndSettle();
+      expect(view().staffSpace, 10);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.equal);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await tester.pumpAndSettle();
+      expect(view().staffSpace, 12);
+      await tester.tap(find.byIcon(Icons.view_week_outlined));
+      await tester.pumpAndSettle();
+      expect(view().horizontal, isTrue);
+
       final store = controller.playerController.store;
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pump();

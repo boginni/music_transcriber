@@ -26,7 +26,7 @@ void main() {
 
   test(
     'given note names on '
-    'then each staff gets room above it and a row where the names go',
+    'then each staff gets a band for them, below the lower staff of a grand staff',
     () {
       final score = SheetModel.fromJson(sheetJson(), baseUrl: '').score;
 
@@ -35,12 +35,26 @@ void main() {
 
       final a = plain.systems.first;
       final b = named.systems.first;
-      expect(a.nameBottoms, isNull);
-      expect(b.nameBottoms, hasLength(score.staves.length));
-      expect(b.staffTops.first, greaterThan(a.staffTops.first));
-      for (final (i, top) in b.staffTops.indexed) {
-        expect(b.nameBottoms![i], lessThanOrEqualTo(top));
-      }
+      expect(a.nameBands, isNull);
+      final bands = b.nameBands!;
+      expect(bands, hasLength(score.staves.length));
+      // piano: two staves, names above the upper, below the lower; bass above
+      expect([for (final band in bands) band?.below], [false, true, false]);
+      expect(bands[0]!.bottom, lessThanOrEqualTo(b.staffTops[0]));
+      expect(bands[1]!.top, greaterThanOrEqualTo(b.staffTops[1] + 4 * 8));
+      expect(b.height, greaterThan(a.height));
     },
   );
+
+  test('given the one-line view then every bar is on a single line', () {
+    final score = SheetModel.fromJson(sheetJson(bars: 12), baseUrl: '').score;
+
+    final pages = ScoreLayout.compute(score, 600);
+    final line = ScoreLayout.compute(score, 600, singleLine: true);
+
+    expect(pages.systems.length, greaterThan(1));
+    expect(line.systems, hasLength(1));
+    expect(line.systems.single.endBar, score.bars);
+    expect(line.width, greaterThan(600));
+  });
 }

@@ -439,5 +439,9 @@
     },
     "stems_fixed": "Demucs splits the recording into fixed stems (vocals, drums, bass, guitar, piano, other): no instruments to choose.",
     "detector_overhears": "The detector also hears instruments that aren't there: leave those out.",
-    "start_transcription": "Transcribe"
+    "start_transcription": "Transcribe",
+    "view_pages": "Pages",
+    "view_line": "One line, scrolling sideways",
+    "zoom_in": "Zoom in (Ctrl +)",
+    "zoom_out": "Zoom out (Ctrl −)"
 }

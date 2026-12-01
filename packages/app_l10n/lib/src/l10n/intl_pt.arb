@@ -152,5 +152,9 @@
     "instruments_to_isolate": "Instrumentos para isolar: cerca de {time} cada na sua GPU",
     "stems_fixed": "O Demucs separa a gravação em faixas fixas (voz, bateria, baixo, guitarra, piano, outros): não há instrumentos para escolher.",
     "detector_overhears": "O detector também ouve instrumentos que não estão lá: deixe esses de fora.",
-    "start_transcription": "Transcrever"
+    "start_transcription": "Transcrever",
+    "view_pages": "Páginas",
+    "view_line": "Uma linha, rolando para o lado",
+    "zoom_in": "Aumentar (Ctrl +)",
+    "zoom_out": "Diminuir (Ctrl −)"
 }

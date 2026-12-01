@@ -9,15 +9,23 @@ class ScoreLayout {
   ScoreLayout._(this.score, this.sp, this.width, this.systems);
 
   /// Lays [score] out in lines ("systems") of whole bars that fill [width].
-  /// With [noteNames], each staff gets room above it for the notes' names.
+  /// With [noteNames], each staff gets room for the notes' names. With
+  /// [singleLine], every bar goes on one line at its natural width (the
+  /// horizontal view) and [width] is ignored.
   factory ScoreLayout.compute(
     ScoreEntity score,
     double width, {
     double sp = 8,
     bool noteNames = false,
+    bool singleLine = false,
   }) {
     final m = _Metrics(score, sp, noteNames: noteNames);
     final bars = [for (var b = 0; b < score.bars; b++) m.bar(b)];
+    final lineWidth = singleLine
+        ? m.headerWidth(first: true) +
+              bars.fold(0.0, (w, b) => w + b.naturalWidth) +
+              sp
+        : width;
 
     // Greedy line breaking on natural widths.
     final lines = <List<_Bar>>[];
@@ -25,7 +33,7 @@ class ScoreLayout {
     var used = 0.0;
     for (final bar in bars) {
       final available =
-          width - m.headerWidth(first: lines.isEmpty && line.isEmpty);
+          lineWidth - m.headerWidth(first: lines.isEmpty && line.isEmpty);
       if (line.isNotEmpty && used + bar.naturalWidth > available) {
         lines.add(line);
         line = [];
@@ -41,7 +49,7 @@ class ScoreLayout {
     for (final (i, bars) in lines.indexed) {
       final system = m.system(
         bars,
-        width: width,
+        width: lineWidth,
         first: i == 0,
         last: i == lines.length - 1,
         top: top,
@@ -50,7 +58,7 @@ class ScoreLayout {
       top += system.height;
     }
     m.linkTies(systems);
-    return ScoreLayout._(score, sp, width, systems);
+    return ScoreLayout._(score, sp, lineWidth, systems);
   }
 
   final ScoreEntity score;
@@ -78,6 +86,20 @@ class ScoreLayout {
   }
 }
 
+/// Where a staff's note names go: above it, or below the lower staff of a
+/// grand staff (so its names don't sit under the upper staff's notes).
+class NameBand {
+  const NameBand({
+    required this.top,
+    required this.bottom,
+    required this.below,
+  });
+
+  final double top;
+  final double bottom;
+  final bool below;
+}
+
 /// One line of music: every staff, for bars [firstBar, endBar).
 class SystemLayout {
   SystemLayout({
@@ -95,12 +117,12 @@ class SystemLayout {
     required this.first,
     required this.startQ,
     required this.endQ,
-    this.nameBottoms,
+    this.nameBands,
   });
 
-  /// Per staff, where the bottom row of note names sits (above its notes);
+  /// Per staff, the band its note names go in (null: no names on it);
   /// null without note names.
-  final List<double>? nameBottoms;
+  final List<NameBand?>? nameBands;
 
   final int firstBar;
   final int endBar;
@@ -275,16 +297,16 @@ class _Metrics {
 
   /// Vertical room a staff needs above its top line and below its bottom line
   /// for the notes in [bars].
-  /// With note names: the first is the room for the notes (stems included)
-  /// plus the names; the third, how far above the top line the names start.
-  (double, double, double?) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
+  /// Room above and below a staff for its notes in [bars], plus the note
+  /// names' height when they are on (0: none to write).
+  (double, double, double) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
     var hi = 8;
     var lo = 0;
     var rows = 0; // the most names stacked over one chord
     for (final bar in bars) {
       if (bar.index >= staff.measures.length) continue;
       for (final el in staff.measures[bar.index]) {
-        rows = math.max(rows, el.notes.where((n) => !n.tiedFromBefore).length);
+        rows = math.max(rows, el.notes.length);
         for (final n in el.notes) {
           final p = staff.position(n);
           hi = math.max(hi, p);
@@ -292,14 +314,20 @@ class _Metrics {
         }
       }
     }
-    final below = sp * math.max(Spacing.minBelow, -lo / 2 + 1.5);
-    final notes = sp * math.max(Spacing.minAbove, (hi - 8) / 2 + 1.5);
-    if (!noteNames || rows == 0) {
-      return (notes, below, null);
-    }
-    final clear = sp * math.max(Spacing.minAbove, (hi - 8) / 2 + 3.6);
-    return (clear + sp * (rows * nameRow + 0.3), below, clear);
+    // Stems reach ~3.5 spaces past the heads: names clear them.
+    final clear = noteNames && rows > 0 ? 3.6 : 1.5;
+    return (
+      sp * math.max(Spacing.minAbove, (hi - 8) / 2 + clear),
+      sp * math.max(Spacing.minBelow, -lo / 2 + clear),
+      noteNames ? sp * (rows * nameRow + 0.3) : 0.0,
+    );
   }
+
+  /// The lower staff of each grand staff: its names go below it.
+  Set<int> get _namesBelow => {
+    for (final g in score.groups)
+      if (g.length > 1) g.last,
+  };
 
   SystemLayout system(
     List<_Bar> bars, {
@@ -310,14 +338,28 @@ class _Metrics {
   }) {
     // Vertical: each staff gets the room its notes need.
     final staffTops = <double>[];
-    final nameBottoms = <double>[];
+    final nameBands = <NameBand?>[];
+    final namesBelow = _namesBelow;
     var y = 0.0;
     for (final (i, staff) in score.staves.indexed) {
       final (above, below, names) = _extent(staff, bars);
-      y += i == 0 ? above : above + Spacing.staffGap * sp;
+      final under = namesBelow.contains(i);
+      final roomAbove = above + (under ? 0 : names);
+      y += i == 0 ? roomAbove : roomAbove + Spacing.staffGap * sp;
       staffTops.add(y);
-      nameBottoms.add(y - (names ?? 0));
-      y += 4 * sp + below;
+      final bottomLine = y + 4 * sp;
+      nameBands.add(
+        names == 0
+            ? null
+            : under
+            ? NameBand(
+                top: bottomLine + below,
+                bottom: bottomLine + below + names,
+                below: true,
+              )
+            : NameBand(top: y - above - names, bottom: y - above, below: false),
+      );
+      y = bottomLine + below + (under ? names : 0);
     }
     final height = y + Spacing.systemGap * sp;
 
@@ -379,7 +421,7 @@ class _Metrics {
       first: first,
       startQ: (firstBar * score.beatsPerBar).toDouble(),
       endQ: (endBar * score.beatsPerBar).toDouble(),
-      nameBottoms: noteNames ? nameBottoms : null,
+      nameBands: noteNames ? nameBands : null,
     );
   }
 

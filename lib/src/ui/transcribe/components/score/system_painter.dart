@@ -168,41 +168,76 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// Each part's name in its color (the mixer strip's).
-  /// Each note's name above its staff, a chord's stacked low to high; a
-  /// note tied from before isn't named again.
+  /// Every head's name next to its staff (above it; below the lower staff
+  /// of a grand staff), a chord's stacked highest on top like its heads.
+  /// A note held over from before (tied) is named faded.
   void _noteNames(Canvas canvas) {
     final names = noteNames;
-    final bottoms = system.nameBottoms;
-    if (names == null || names.length != 7 || bottoms == null) {
+    final bands = system.nameBands;
+    if (names == null || names.length != 7 || bands == null) {
       return;
     }
+    final row = sp * 1.25;
     for (var s = 0; s < score.staves.length; s++) {
+      final band = bands[s];
+      if (band == null) {
+        continue;
+      }
       final style = TextStyle(
         color: colors.part(score.staves[s].part),
+        fontFamily: colors.fontFamily,
         fontSize: sp * 1.05,
         height: 1,
         fontWeight: FontWeight.w600,
       );
+      final top = system.staffTops[s];
       for (final el in system.elements[s]) {
-        final notes = el.element.notes.where((n) => !n.tiedFromBefore);
-        var y = bottoms[s];
+        final notes = [...el.element.notes]
+          ..sort((a, b) => b.diatonic.compareTo(a.diatonic));
+        if (notes.isEmpty || el.heads.isEmpty) {
+          continue;
+        }
+        // Right past the note's own head or stem, never into the staff.
+        final positions = el.heads.map((h) => h.position);
+        double y;
+        if (band.below) {
+          final low = staffY(s, positions.reduce(math.min));
+          y = math.max(low + sp * (el.stemUp ? 1.0 : 3.8), top + sp * 4.6);
+        } else {
+          final high = staffY(s, positions.reduce(math.max));
+          y =
+              math.min(high - sp * (el.stemUp ? 3.8 : 1.0), top - sp * 0.6) -
+              notes.length * row;
+        }
         for (final n in notes) {
           final tp = TextPainter(
-            text: TextSpan(text: noteName(names, n), style: style),
+            text: TextSpan(
+              text: noteName(names, n),
+              style: n.tiedFromBefore
+                  ? style.copyWith(color: style.color?.withValues(alpha: 0.4))
+                  : style,
+            ),
             textDirection: TextDirection.ltr,
           )..layout();
-          y -= sp * 1.25;
-          tp.paint(canvas, Offset(el.x - tp.width / 2, y));
+          tp.paint(
+            canvas,
+            Offset(el.x - tp.width / 2, y + (row - tp.height) / 2),
+          );
+          y += row;
         }
       }
     }
   }
 
+  /// Just the parts' names (kept in view while scrolling sideways).
+  void paintLabels(Canvas canvas) => _labels(canvas);
+
+  /// Each part's name in its color (the mixer strip's).
   void _labels(Canvas canvas) {
     void label(int staff, String text, double centerY) {
       final style = TextStyle(
         color: colors.part(score.staves[staff].part),
+        fontFamily: colors.fontFamily,
         fontSize: sp * 1.35,
         fontWeight: FontWeight.w600,
       );
