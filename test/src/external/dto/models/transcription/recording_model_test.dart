@@ -1,5 +1,5 @@
-import 'package:app_template/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:app_template/src/external/dto/models/transcription/recording_model.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/recording_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

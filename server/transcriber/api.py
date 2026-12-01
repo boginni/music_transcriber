@@ -46,7 +46,6 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .audio.models import DEVICE, GpuUnavailable, NotEnoughGpuMemory, gpu_status
 from .audio.pipeline import Engine, NoNotesFound, Options, Separation
-from .audio.yourmt3 import WorkerFailed
 from .config import MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
 from .notation.parts import spec_for
@@ -77,7 +76,6 @@ app.add_exception_handler(NoNotesFound, _error(422))
 app.add_exception_handler(NotEnoughGpuMemory, _error(503))
 app.add_exception_handler(GpuUnavailable, _error(503))
 app.add_exception_handler(Busy, _error(409))
-app.add_exception_handler(WorkerFailed, _error(503))
 
 
 def _options(

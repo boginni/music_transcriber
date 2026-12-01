@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:app_l10n/app_l10n.dart';
-import 'package:app_template/src/ui/app/material_theme.dart';
+import 'package:music_transcriber/src/ui/app/material_theme.dart';
 
 class MaterialAppTesting extends StatefulWidget {
   const MaterialAppTesting({

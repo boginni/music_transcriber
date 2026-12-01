@@ -1,31 +1,31 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:app_template/src/domain/dto/entities/picked_file_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/sheet_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/transcription_job_entity.dart';
-import 'package:app_template/src/domain/dto/params/transcription/transcription_params_entity.dart';
-import 'package:app_template/src/domain/repositories/audio_repository.dart';
-import 'package:app_template/src/domain/repositories/device_runtime_repository.dart';
-import 'package:app_template/src/domain/repositories/transcription_repository.dart';
-import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:app_template/src/ui/transcribe/controllers/library_controller.dart';
-import 'package:app_template/src/ui/transcribe/controllers/library_store.dart';
-import 'package:app_template/src/ui/transcribe/controllers/player_controller.dart';
-import 'package:app_template/src/ui/transcribe/controllers/player_store.dart';
-import 'package:app_template/src/ui/transcribe/controllers/server_status_controller.dart';
-import 'package:app_template/src/ui/transcribe/controllers/server_status_store.dart';
-import 'package:app_template/src/ui/transcribe/controllers/sheet_options_store.dart';
-import 'package:app_template/src/ui/transcribe/controllers/transcribe_controller.dart';
-import 'package:app_template/src/ui/transcribe/controllers/transcribe_options_store.dart';
-import 'package:app_template/src/ui/transcribe/controllers/transcribe_store.dart';
+import 'package:music_transcriber/src/domain/dto/entities/picked_file_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
+import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/domain/repositories/audio_repository.dart';
+import 'package:music_transcriber/src/domain/repositories/device_runtime_repository.dart';
+import 'package:music_transcriber/src/domain/repositories/transcription_repository.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/library_controller.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/library_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_controller.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/server_status_controller.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/server_status_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/sheet_options_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/transcribe_controller.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/transcribe_options_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/transcribe_store.dart';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
@@ -419,7 +419,6 @@ void main() {
           ..availableHints = const [
             InstrumentHintEntity(id: 'synth_lead', name: 'Synth lead'),
           ]
-          ..engine = TranscriptionEngine.yourmt3
           ..setHint('synth_lead', selected: true);
         await controller.pickRecording('Audio');
 
@@ -432,7 +431,7 @@ void main() {
                 ).captured.single
                 as TranscribeClipParamsEntity;
         expect(params.clip, _clip);
-        expect(params.options.engine, TranscriptionEngine.yourmt3);
+        expect(params.options.engine, TranscriptionEngine.muscriptor);
         expect(params.options.separation, SeparationMode.none);
         expect(params.options.hints, ['synth_lead']);
         expect(controller.optionsStore.separation, SeparationMode.none);

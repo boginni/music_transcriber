@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:app_template/src/domain/dto/entities/shortened_url_entity.dart';
-import 'package:app_template/src/ui/home/components/shortened_url_list_tile.dart';
+import 'package:music_transcriber/src/domain/dto/entities/shortened_url_entity.dart';
+import 'package:music_transcriber/src/ui/home/components/shortened_url_list_tile.dart';
 
 import '../../../../material_app_testing.dart';
 

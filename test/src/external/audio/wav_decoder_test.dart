@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:app_template/src/external/audio/wav_decoder.dart';
+import 'package:music_transcriber/src/external/audio/wav_decoder.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Uint8List _wav(List<int> samples, {int channels = 2, int rate = 44100}) {

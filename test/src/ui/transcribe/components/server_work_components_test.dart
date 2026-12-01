@@ -1,10 +1,10 @@
-import 'package:app_template/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
-import 'package:app_template/src/ui/transcribe/components/gpu_status_component.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:app_template/src/ui/transcribe/components/clip_analysis_component.dart';
-import 'package:app_template/src/ui/transcribe/components/transcribe_progress_component.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/gpu_status_component.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/clip_analysis_component.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/transcribe_progress_component.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

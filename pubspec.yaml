@@ -1,5 +1,5 @@
-name: app_template
-description: "A new Flutter project."
+name: music_transcriber
+description: "Turns a recording into sheet music you can play back and edit, using local AI models (see server/)."
 
 publish_to: 'none'
 

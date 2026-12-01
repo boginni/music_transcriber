@@ -45,7 +45,6 @@ WORKING_SET_GB = {
     "muscriptor": 5.0,
     "separator": 3.0,  # Demucs
     "piano": 2.0,
-    "yourmt3": 2.0,  # its own process: ~1.1 GB peak plus a CUDA context
 }
 
 
@@ -56,7 +55,6 @@ MODEL_NAMES = {
     "muscriptor": "MuScriptor",
     "separator": "Demucs",
     "piano": "piano model",
-    "yourmt3": "YourMT3",
 }
 
 # Idle this long after a request, every model is unloaded (VRAM back to other
@@ -103,8 +101,7 @@ class _Models:
         """Frees the VRAM of every model; returns which were loaded."""
         with self._lock:
             names = list(self._loaded)
-            for name in names:
-                self._drop(name)
+            self._loaded.clear()
         gc.collect()
         free_cache()
         if names:
@@ -146,7 +143,7 @@ class _Models:
             ):
                 victim = others.pop(0)
                 print(f"Unloading {victim} to make room for {', '.join(names)}")
-                self._drop(victim)
+                del self._loaded[victim]
                 gc.collect()
                 free_cache()
             gc.collect()
@@ -159,13 +156,6 @@ class _Models:
                     "Close other apps using the GPU (games, browsers with video) and retry."
                 )
             return available
-
-    def _drop(self, name: str) -> None:
-        """Forgets a model; one running in its own process is ended."""
-        model = self._loaded[name]
-        del self._loaded[name]
-        if close := getattr(model, "close", None):
-            close()
 
     def loaded(self) -> list[str]:
         return list(self._loaded)
@@ -189,12 +179,6 @@ class _Models:
     def isolator(self):
         """SAM Audio (Meta 2025): (model, processor), text-prompted separation."""
         return self._get("isolator", _load_isolator)
-
-    def yourmt3(self):
-        """YourMT3+ (2024): multi-instrument, broad classes; a subprocess."""
-        from .yourmt3 import Worker
-
-        return self._get("yourmt3", Worker.start)
 
 
 models = _Models()

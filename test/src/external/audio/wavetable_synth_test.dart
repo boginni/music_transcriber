@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:app_template/src/external/audio/wavetable_synth.dart';
+import 'package:music_transcriber/src/external/audio/wavetable_synth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

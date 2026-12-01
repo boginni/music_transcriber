@@ -5,8 +5,4 @@ enum TranscriptionEngine {
 
   /// ByteDance piano model (2020): everything it hears becomes piano.
   piano,
-
-  /// YourMT3+ (2024): any instruments in 13 broad classes ("strings",
-  /// "guitar"...), light and fast; named instruments refine the classes.
-  yourmt3,
 }

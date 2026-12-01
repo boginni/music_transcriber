@@ -553,5 +553,5 @@ def _peaks(mix: np.ndarray, n: int = PEAKS) -> list[float]:
 
 def _hints_apply(options: Options) -> bool:
     return options.separation == "instruments" or (
-        options.engine in ("muscriptor", "yourmt3") and options.separation == "none"
+        options.engine == "muscriptor" and options.separation == "none"
     )

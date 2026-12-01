@@ -1,8 +1,8 @@
-import 'package:app_template/src/domain/dto/entities/transcription/sheet_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/transcription_job_entity.dart';
-import 'package:app_template/src/domain/dto/params/transcription/transcription_params_entity.dart';
-import 'package:app_template/src/external/datasources/transcription_datasource.dart';
-import 'package:app_template/src/external/repositories/transcription_repository_impl.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
+import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/external/datasources/transcription_datasource.dart';
+import 'package:music_transcriber/src/external/repositories/transcription_repository_impl.dart';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';

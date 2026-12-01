@@ -1,8 +1,8 @@
-import 'package:app_template/src/domain/dto/entities/transcription/score_entity.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
-import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:app_template/src/external/dto/models/transcription/transcription_job_model.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/transcription_job_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../fixtures/sheet_fixture.dart';

@@ -187,7 +187,6 @@ class TranscribeProgressComponent extends StatelessWidget {
           options.fast ? 15 : 35,
         ),
         TranscriptionEngine.piano => l10n.step_piano,
-        TranscriptionEngine.yourmt3 => l10n.step_yourmt3,
       },
     ].join(l10n.steps_then);
   }

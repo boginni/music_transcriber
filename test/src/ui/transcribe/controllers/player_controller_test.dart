@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:app_template/src/domain/dto/params/transcription/transcription_params_entity.dart';
-import 'package:app_template/src/domain/repositories/audio_repository.dart';
-import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:app_template/src/ui/transcribe/controllers/mixer.dart';
-import 'package:app_template/src/ui/transcribe/controllers/player_controller.dart';
-import 'package:app_template/src/ui/transcribe/controllers/player_store.dart';
+import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/domain/repositories/audio_repository.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/mixer.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_controller.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_store.dart';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';

@@ -1,5 +1,5 @@
-import 'package:app_template/src/domain/dto/entities/transcription/history_entity.dart';
-import 'package:app_template/src/ui/transcribe/components/edit_history_bar_component.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/history_entity.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/edit_history_bar_component.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

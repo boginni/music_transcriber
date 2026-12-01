@@ -1,6 +1,6 @@
-import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
-import 'package:app_template/src/external/dto/params/transcription/transcription_params_model.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/external/dto/params/transcription/transcription_params_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

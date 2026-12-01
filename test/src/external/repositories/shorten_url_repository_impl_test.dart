@@ -1,10 +1,10 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
-import 'package:app_template/src/domain/dto/entities/shortened_url_entity.dart';
-import 'package:app_template/src/domain/dto/params/shorten_url_params_entity.dart';
-import 'package:app_template/src/external/datasources/shorten_url_datasource.dart';
-import 'package:app_template/src/external/repositories/shorten_url_repository_impl.dart';
+import 'package:music_transcriber/src/domain/dto/entities/shortened_url_entity.dart';
+import 'package:music_transcriber/src/domain/dto/params/shorten_url_params_entity.dart';
+import 'package:music_transcriber/src/external/datasources/shorten_url_datasource.dart';
+import 'package:music_transcriber/src/external/repositories/shorten_url_repository_impl.dart';
 
 class MockShortenUrlDatasource extends Mock implements ShortenUrlDatasource {}
 

@@ -1,4 +1,4 @@
-import 'package:app_template/src/domain/dto/entities/transcription/score_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ScoreStaffEntity _staff(String part) => ScoreStaffEntity(

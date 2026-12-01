@@ -48,7 +48,7 @@ class _AppWidgetState extends State<AppWidget> {
       valueListenable: widget.controller.store,
       builder: (context, value, child) {
         return MaterialApp.router(
-          title: 'App Template',
+          title: 'Music Transcriber',
           locale: value.locale,
           theme: lightTheme,
           darkTheme: darkTheme,

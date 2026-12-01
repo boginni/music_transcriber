@@ -1,7 +1,7 @@
-import 'package:app_template/src/domain/dto/entities/transcription/score_entity.dart';
-import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:app_template/src/ui/transcribe/components/score/score_layout.dart';
-import 'package:app_template/src/ui/transcribe/components/score/system_painter.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/score/score_layout.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/score/system_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../fixtures/sheet_fixture.dart';

@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:app_template/src/ui/transcribe/controllers/mixer.dart';
-import 'package:app_template/src/ui/transcribe/controllers/player_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/mixer.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
