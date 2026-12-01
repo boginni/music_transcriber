@@ -28,7 +28,7 @@ class TranscribeProgressComponent extends StatelessWidget {
   /// The transcription's (outlines its steps until the server reports).
   final TranscriptionOptionsEntity? options;
 
-  /// Finding the instruments rather than transcribing.
+  /// Analyzing the part rather than transcribing.
   final bool detecting;
 
   /// Uploading and decoding the recording (no AI, no live progress).
@@ -65,7 +65,7 @@ class TranscribeProgressComponent extends StatelessWidget {
             children: [
               Text(
                 detecting
-                    ? l10n.detecting_x(title)
+                    ? l10n.analyzing_x(title)
                     : l10n.transcribing_x(title),
                 style: context.textTheme.titleMedium,
                 textAlign: .center,

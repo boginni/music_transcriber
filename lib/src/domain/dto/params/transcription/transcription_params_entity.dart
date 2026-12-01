@@ -59,11 +59,14 @@ class OpenRecordingParamsEntity {
 }
 
 /// Find the instruments playing in a part of an opened recording.
-class DetectClipParamsEntity {
+class AnalyzeClipParamsEntity {
   final String recordingId;
   final ClipEntity clip;
 
-  const DetectClipParamsEntity({required this.recordingId, required this.clip});
+  const AnalyzeClipParamsEntity({
+    required this.recordingId,
+    required this.clip,
+  });
 }
 
 /// Transcribe a part of an opened recording. With

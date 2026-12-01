@@ -8,9 +8,10 @@ The app works in drafts: a recording is opened first (`open_*`: decoded,
 no AI), the user picks the part of it to transcribe, then
 `transcribe_draft` makes it a job. Isolating instruments is the slow part
 (SAM Audio: ~1/5 of the clip's length per instrument), so with
-separation="instruments" the app asks which instruments play in the clip
-first (`detect_draft`: seconds) and isolates only the ones the user
-chooses.
+separation="instruments" only the instruments the user chooses are
+isolated. Before transcribing, the app analyzes the clip (`analyze_draft`:
+seconds): which instruments play, what style it is, and a recommended
+separation and instruments the user confirms or changes.
 """
 
 import time
@@ -24,10 +25,16 @@ import torch
 
 from .audio import instruments as instrument_detection
 from .audio import pipeline
-from .audio.instruments import PROMPTS, Detection
+from .audio.instruments import PROMPTS, Analysis
 from .audio.io import load_mix
 from .audio.models import NotEnoughGpuMemory, gpu_lock, models
-from .audio.pipeline import Options, Transcription, estimate_seconds
+from .audio.pipeline import (
+    Options,
+    Transcription,
+    estimate_raw_seconds,
+    estimate_seconds,
+    estimate_stems_seconds,
+)
 from .audio.timing import Timing, detect_timing
 from .config import SR
 from .jobs import (
@@ -74,7 +81,7 @@ MIN_CLIP_S = 2.0
 PEAKS = 1000  # waveform resolution sent to the app
 
 DetectTiming = Callable[[np.ndarray], Timing]
-DetectInstruments = Callable[[np.ndarray], list[Detection]]
+Analyze = Callable[[np.ndarray], Analysis]
 
 
 class _Timer:
@@ -95,13 +102,13 @@ class TranscriberService:
         store: JobStore,
         transcribe: Callable[..., Transcription] = pipeline.transcribe,
         detect_timing: DetectTiming = detect_timing,
-        detect_instruments: DetectInstruments = instrument_detection.detect,
+        analyze: Analyze = instrument_detection.analyze,
         unload_when_idle: Callable[[], None] = models.unload_when_idle,
     ):
         self.store = store
         self._transcribe = transcribe
         self._detect_timing = detect_timing
-        self._detect_instruments = detect_instruments
+        self._analyze = analyze
         self._unload_when_idle = unload_when_idle
 
     # ------------------------------------------------------- transcribing
@@ -282,9 +289,10 @@ class TranscriberService:
         clip = mix[:, round(start * SR): round(end * SR)]
         return clip, None if whole else [round(start, 2), round(end, 2)]
 
-    def detect_draft(self, job_id: str, start: float | None = None, end: float | None = None) -> dict:
-        """Which instruments play in a draft's clip (seconds), for the user
-        to choose what to isolate (separation="instruments")."""
+    def analyze_draft(self, job_id: str, start: float | None = None, end: float | None = None) -> dict:
+        """Which instruments play in a draft's clip and what style it is
+        (seconds), and how to transcribe it: the user confirms or changes
+        that before the slow part."""
         draft = self.store.load_draft(job_id)
         mix, clip = self._clip(job_id, draft, start, end)
         progress.begin(draft["title"], [Step("detect", None, 1.0)])
@@ -292,7 +300,7 @@ class TranscriberService:
             progress.step("detect")
             with gpu_lock:
                 try:
-                    found = self._detect_instruments(mix)
+                    analysis = self._analyze(mix)
                 except torch.OutOfMemoryError as e:
                     raise NotEnoughGpuMemory(
                         "Ran out of GPU memory. Close other apps using the GPU and retry."
@@ -300,10 +308,19 @@ class TranscriberService:
         finally:
             progress.end()
             self._unload_when_idle()
+        found = analysis.instruments
+        rec = instrument_detection.recommend(analysis)
         draft["detection"] = {
             "clip": clip,
             "detected": [d.to_json() for d in found],
             "suggested": instrument_detection.suggested(found),
+            "styles": analysis.styles,
+            "style": analysis.style,
+            "recommended": {
+                "separation": rec.separation,
+                "instruments": rec.instruments,
+                "reason": rec.reason,
+            },
         }
         self.store.save_draft(job_id, draft)
         return self._detection_response(job_id, draft["title"], mix.shape[1] / SR, draft["detection"])
@@ -326,9 +343,13 @@ class TranscriberService:
                 }
                 for d in detection["detected"]
             ],
-            # Seconds for the chosen ones: fixed + per isolation + per
-            # transcription (one pitched instrument is transcribed once,
-            # from the recording; drums are isolated, not transcribed).
+            "style": detection.get("style"),
+            "styles": detection.get("styles", {}),
+            "recommended": detection.get("recommended"),
+            # Seconds. Isolating: fixed + per isolation + per transcription
+            # (one pitched instrument is transcribed once, from the
+            # recording; drums are isolated, not transcribed). raw / stems:
+            # the whole run in those modes.
             "estimate": {
                 "fixed": round(fixed, 1),
                 "isolate": round(estimate_seconds(duration, 0, True) - fixed, 1),
@@ -336,6 +357,10 @@ class TranscriberService:
                 "transcribe_fast": round(
                     estimate_seconds(duration, 1, False, fast=True) - estimate_seconds(duration, 0, True), 1
                 ),
+                "raw": round(estimate_raw_seconds(duration), 1),
+                "raw_fast": round(estimate_raw_seconds(duration, fast=True), 1),
+                "stems": round(estimate_stems_seconds(duration), 1),
+                "stems_fast": round(estimate_stems_seconds(duration, fast=True), 1),
             },
         }
 
@@ -352,6 +377,12 @@ class TranscriberService:
         from its detection: exactly those are isolated. On failure the draft
         stays, so it can be retried."""
         draft = self.store.load_draft(job_id)
+        if options.separation != "instruments" and "drums" in options.hints:
+            # Drums are only isolated (for playback), never named to MuScriptor.
+            options = Options(
+                engine=options.engine, separation=options.separation, fast=options.fast,
+                hints=tuple(h for h in options.hints if h != "drums"),
+            )
         self.validate_hints(options)
         detected = None
         if options.separation == "instruments":

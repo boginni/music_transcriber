@@ -94,11 +94,11 @@ class TranscriptionDatasource {
     );
   }
 
-  Future<InstrumentDetectionEntity> detectClip(
-    DetectClipParamsEntity params,
+  Future<InstrumentDetectionEntity> analyzeClip(
+    AnalyzeClipParamsEntity params,
   ) async {
     final response = await dio.post(
-      '/drafts/${params.recordingId}/detect',
+      '/drafts/${params.recordingId}/analyze',
       data: FormData.fromMap(ClipModel.toForm(params.clip)),
       options: _transcribing,
     );

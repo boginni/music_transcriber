@@ -2,7 +2,8 @@ import 'package:app_template/src/domain/dto/entities/transcription/detected_inst
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:app_template/src/ui/transcribe/components/gpu_status_component.dart';
-import 'package:app_template/src/ui/transcribe/components/instrument_choice_component.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:app_template/src/ui/transcribe/components/clip_analysis_component.dart';
 import 'package:app_template/src/ui/transcribe/components/transcribe_progress_component.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,13 @@ const _detection = InstrumentDetectionEntity(
     isolate: Duration(seconds: 80),
     transcribe: Duration(seconds: 50),
     transcribeFast: Duration(seconds: 20),
+    raw: Duration(seconds: 70),
+  ),
+  style: MusicStyle.electronic,
+  recommended: RecommendationEntity(
+    separation: SeparationMode.none,
+    instruments: ['acoustic_piano'],
+    reason: RecommendationReason.electronic,
   ),
 );
 
@@ -51,27 +59,34 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 
 void main() {
   testWidgets(
-    'given detected instruments '
-    'when the choice changes '
+    'given an electronic part analyzed '
+    'when isolating is picked instead and instruments ticked '
     'then the estimate follows and drums alone cannot be transcribed',
     (tester) async {
-      Set<String>? sent;
+      (Set<String>, SeparationMode)? sent;
       await _pump(
         tester,
-        InstrumentChoiceComponent(
+        ClipAnalysisComponent(
           detection: _detection,
-          initial: _detection.suggested,
+          separation: _detection.recommended!.separation,
+          initial: _detection.recommended!.instruments.toSet(),
           fast: false,
           status: null,
-          onTranscribe: (chosen) => sent = chosen,
+          onTranscribe: (chosen, mode) => sent = (chosen, mode),
           onBack: () {},
           onCancel: () {},
         ),
       );
 
-      // piano: 60 + 80 + 50
-      expect(find.text('Estimated time: 3:10'), findsOneWidget);
+      expect(find.text('Sounds like electronic music'), findsOneWidget);
+      expect(find.textContaining('Synths blur'), findsOneWidget);
+      // Raw recording: drums aren't offered, the whole run is one estimate.
+      expect(find.text('Drums'), findsNothing);
+      expect(find.text('Estimated time: 1:10'), findsOneWidget);
 
+      await tester.tap(find.text('Each instrument isolated'));
+      await tester.pump();
+      expect(find.text('Estimated time: 3:10'), findsOneWidget); // 60+80+50
       await tester.tap(find.text('Drums'));
       await tester.pump();
       expect(find.text('Estimated time: 4:30'), findsOneWidget);
@@ -82,13 +97,14 @@ void main() {
         find.text('Choose at least one instrument besides drums'),
         findsOneWidget,
       );
-      await tester.tap(find.text('Transcribe (1)'));
+      await tester.tap(find.text('Transcribe'));
       expect(sent, isNull);
 
       await tester.tap(find.text('Piano'));
       await tester.pump();
-      await tester.tap(find.text('Transcribe (2)'));
-      expect(sent, {'acoustic_piano', 'drums'});
+      await tester.tap(find.text('Transcribe'));
+      expect(sent!.$1, {'acoustic_piano', 'drums'});
+      expect(sent!.$2, SeparationMode.instruments);
     },
   );
 

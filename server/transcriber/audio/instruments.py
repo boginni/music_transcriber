@@ -64,6 +64,20 @@ PROMPTS: dict[str, str] = {
     "drums": "drums",
 }
 
+# Styles, scored like instruments (share of the clip): the style decides
+# which separation suits the song (see recommend). Checked on two songs: a
+# solo piano piece scored solo_piano 0.9-1.0 and electronic 0.0; an
+# electronic track electronic 1.0 (and orchestral 0.4-0.8: it has
+# orchestral layers).
+STYLES: dict[str, str] = {
+    "electronic": "electronic music",
+    "rock_pop": "pop rock band with electric guitars and drums",
+    "jazz": "jazz band",
+    "orchestral": "orchestral music",
+    "solo_piano": "solo piano music",
+}
+STYLE_MIN_SHARE = 0.3  # below this for every style: unknown
+
 # Instruments the detector can't tell apart well: piano music scores ~0.95 for
 # "electric piano" too. In each frame only the most likely one of a family
 # counts, so a solo piano doesn't also come out as an electric piano (two
@@ -132,7 +146,7 @@ def shares(audio: np.ndarray, labels: list[str]) -> dict[str, tuple[float, float
     mono = resample(torch.from_numpy(audio).mean(0), SR, sr)
 
     with autocast():
-        text = transform(text=[PROMPTS[x] for x in labels]).to(DEVICE)
+        text = transform(text=[PROMPTS.get(x) or STYLES[x] for x in labels]).to(DEVICE)
         text_out = model._get_text_output(text["input_ids"], text["attention_mask"])
         text_embeds = model.text_head(text_out.pooler_output)  # (labels, D)
 
@@ -171,12 +185,58 @@ def shares(audio: np.ndarray, labels: list[str]) -> dict[str, tuple[float, float
 def detect(mix: np.ndarray, candidates: list[str] | None = None) -> list[Detection]:
     """Instruments heard in `mix` (stereo SR), most present first.
     `candidates` limits which ones are looked for (default: all)."""
+    return analyze(mix, candidates).instruments
+
+
+@dataclass
+class Analysis:
+    instruments: list[Detection]  # most present first
+    styles: dict[str, float]  # style -> share of the clip
+
+    @property
+    def style(self) -> str | None:
+        """The most present style, or None if none is clear."""
+        best = max(self.styles, key=self.styles.__getitem__, default=None)
+        return best if best and self.styles[best] >= STYLE_MIN_SHARE else None
+
+
+def analyze(mix: np.ndarray, candidates: list[str] | None = None) -> Analysis:
+    """Instruments and style of `mix` (stereo SR), in one pass of the detector."""
+    labels = candidates or list(PROMPTS)
+    scores = shares(mix, labels + list(STYLES))
     found = []
-    for label, (share, seconds, peak) in shares(mix, candidates or list(PROMPTS)).items():
+    for label in labels:
+        share, seconds, peak = scores[label]
         print(f"    {label:28s} share {share:5.1%}  peak {peak:.2f}")
         if share >= MIN_SHARE or seconds >= MIN_SECONDS:
             found.append(Detection(label, share, seconds, peak))
-    return sorted(found, key=lambda d: d.share, reverse=True)
+    styles = {s: round(scores[s][0], 3) for s in STYLES}
+    print(f"    styles: {styles}")
+    return Analysis(sorted(found, key=lambda d: d.share, reverse=True), styles)
+
+
+@dataclass
+class Recommendation:
+    separation: str  # none | instruments
+    instruments: list[str]  # to name (raw) or isolate (instruments)
+    reason: str  # electronic | solo | ensemble
+
+
+def recommend(analysis: Analysis) -> Recommendation:
+    """How to transcribe a clip, from its analysis (the user can change it).
+
+    Electronic music: MuScriptor on the raw mix, told the instruments.
+    Isolating synths blurs them (SAM Audio can't tell two synths apart) and
+    on one electronic song the raw mix matched a reference transcription
+    much better. A single instrument: the raw recording too (isolating only
+    loses detail). Otherwise, each instrument isolated."""
+    chosen = suggested(analysis.instruments)
+    pitched = [i for i in chosen if i != "drums"]
+    if analysis.styles.get("electronic", 0) >= 0.5:
+        return Recommendation("none", pitched, "electronic")
+    if len(pitched) <= 1:
+        return Recommendation("none", pitched, "solo")
+    return Recommendation("instruments", chosen, "ensemble")
 
 
 def suggested(found: list[Detection]) -> list[str]:

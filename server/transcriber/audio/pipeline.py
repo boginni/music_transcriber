@@ -56,6 +56,20 @@ RATE = {
 MODEL_LOAD_S = {"detector": 15.0, "isolator": 30.0, "muscriptor": 10.0}
 
 
+def estimate_raw_seconds(duration: float, fast: bool = False) -> float:
+    """Transcribing the raw recording (separation="none", MuScriptor)."""
+    rate = 0.06 if fast else RATE["transcribe"]
+    return MODEL_LOAD_S["muscriptor"] + duration * (RATE["beats"] + rate)
+
+
+def estimate_stems_seconds(duration: float, fast: bool = False) -> float:
+    """Demucs, then up to five stems transcribed (MuScriptor)."""
+    rate = 0.06 if fast else RATE["transcribe"]
+    return 5 + MODEL_LOAD_S["muscriptor"] + duration * (
+        RATE["beats"] + RATE["separate"] + 5 * rate
+    )
+
+
 def estimate_seconds(duration: float, pitched: int, drums: bool, fast: bool = False) -> float:
     """How long isolating and transcribing these instruments takes
     (separation="instruments", MuScriptor): shown before the user confirms."""
@@ -126,7 +140,10 @@ def transcribe(mix: np.ndarray, options: Options, log: Log = print) -> Transcrip
         if len(result.parts[p]) < MIN_PART_NOTES:
             result.skipped.append(Skipped(p, "too few notes"))
             del result.parts[p]
-    if options.separation == "instruments":
+    # Phantom instruments repeat a real one's notes; the ones the user chose
+    # are kept even when they double another part (a piano and a synth often
+    # play the same chords).
+    if options.separation == "instruments" and not options.hints:
         for part, of in find_doubles(result.parts).items():
             log(f"{part} repeats {of}: dropped")
             result.skipped.append(Skipped(part, f"repeats {of}"))

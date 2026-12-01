@@ -1,7 +1,16 @@
 import '../../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 
-/// `POST /detect` and `POST /jobs/{id}/detect`.
+const _styles = {
+  'electronic': MusicStyle.electronic,
+  'rock_pop': MusicStyle.rockPop,
+  'jazz': MusicStyle.jazz,
+  'orchestral': MusicStyle.orchestral,
+  'solo_piano': MusicStyle.soloPiano,
+};
+
+/// `POST /drafts/{id}/analyze`.
 class InstrumentDetectionModel extends InstrumentDetectionEntity {
   const InstrumentDetectionModel({
     required super.id,
@@ -9,6 +18,8 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
     required super.duration,
     required super.instruments,
     required super.estimate,
+    super.style,
+    super.recommended,
   });
 
   factory InstrumentDetectionModel.fromJson(Map<String, dynamic> json) {
@@ -34,7 +45,26 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
         isolate: seconds(estimate['isolate']),
         transcribe: seconds(estimate['transcribe']),
         transcribeFast: seconds(estimate['transcribe_fast']),
+        raw: seconds(estimate['raw'] ?? 0),
+        rawFast: seconds(estimate['raw_fast'] ?? 0),
+        stems: seconds(estimate['stems'] ?? 0),
+        stemsFast: seconds(estimate['stems_fast'] ?? 0),
       ),
+      style: _styles[json['style']],
+      recommended: switch (json['recommended']) {
+        {
+          'separation': final String separation,
+          'instruments': final List<dynamic> instruments,
+          'reason': final String reason,
+        }
+            when RecommendationReason.values.asNameMap()[reason] != null =>
+          RecommendationEntity(
+            separation: SeparationMode.fromJson(separation, separated: false),
+            instruments: instruments.cast<String>(),
+            reason: RecommendationReason.values.byName(reason),
+          ),
+        _ => null,
+      },
     );
   }
 }

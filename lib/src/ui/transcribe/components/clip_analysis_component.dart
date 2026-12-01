@@ -1,0 +1,199 @@
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/server_status_entity.dart';
+import '../../app/extensions/context_extensions.dart';
+import 'gpu_status_component.dart';
+import 'separation_mode_l10n.dart';
+import 'task_progress_l10n.dart';
+
+/// An analyzed part: its style, the recommended way to transcribe it, and
+/// the instruments found. The user confirms or changes the mode and the
+/// instruments (isolated, or named to the engine on the raw recording),
+/// seeing how long it will take.
+class ClipAnalysisComponent extends StatefulWidget {
+  const ClipAnalysisComponent({
+    super.key,
+    required this.detection,
+    required this.separation,
+    required this.initial,
+    required this.fast,
+    required this.status,
+    required this.onTranscribe,
+    required this.onBack,
+    required this.onCancel,
+  });
+
+  final InstrumentDetectionEntity detection;
+  final SeparationMode separation;
+  final Set<String> initial;
+
+  /// MuScriptor's fast mode (shortens the estimate).
+  final bool fast;
+  final ServerStatusEntity? status;
+  final void Function(Set<String> chosen, SeparationMode separation)
+  onTranscribe;
+
+  /// To choosing the part of the recording.
+  final VoidCallback onBack;
+  final VoidCallback onCancel;
+
+  @override
+  State<ClipAnalysisComponent> createState() => _ClipAnalysisComponentState();
+}
+
+class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
+  late final Set<String> _chosen = {...widget.initial};
+  late SeparationMode _separation = widget.separation;
+
+  bool get _isolating => _separation == SeparationMode.instruments;
+
+  /// What's sent: drums only matter when isolating (for playback).
+  Set<String> get _sent =>
+      _isolating ? _chosen : _chosen.where((id) => id != 'drums').toSet();
+
+  bool get _canTranscribe => !_isolating || _chosen.any((id) => id != 'drums');
+
+  String _style(BuildContext context) {
+    final l10n = context.l10n;
+    return switch (widget.detection.style) {
+      null => l10n.style_unclear,
+      final style => l10n.sounds_like(switch (style) {
+        MusicStyle.electronic => l10n.style_electronic,
+        MusicStyle.rockPop => l10n.style_rock_pop,
+        MusicStyle.jazz => l10n.style_jazz,
+        MusicStyle.orchestral => l10n.style_orchestral,
+        MusicStyle.soloPiano => l10n.style_solo_piano,
+      }),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final detection = widget.detection;
+    final recommended = detection.recommended;
+    final estimate = detection.estimate.forMode(
+      _separation,
+      _sent,
+      fast: widget.fast,
+    );
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 680),
+        child: ListView(
+          padding: const .all(24),
+          children: [
+            Text(
+              l10n.analysis_title(detection.title),
+              style: context.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 8),
+            Text(_style(context), style: context.textTheme.titleMedium),
+            if (recommended != null)
+              Text(switch (recommended.reason) {
+                RecommendationReason.electronic => l10n.reason_electronic,
+                RecommendationReason.solo => l10n.reason_solo,
+                RecommendationReason.ensemble => l10n.reason_ensemble,
+              }),
+            const SizedBox(height: 16),
+            SegmentedButton<SeparationMode>(
+              showSelectedIcon: false,
+              segments: [
+                for (final mode in SeparationMode.values)
+                  ButtonSegment(
+                    value: mode,
+                    label: Text(mode.label(context)),
+                    icon: mode == recommended?.separation
+                        ? const Icon(Icons.star, size: 16)
+                        : null,
+                    tooltip: mode == recommended?.separation
+                        ? l10n.recommended
+                        : null,
+                  ),
+              ],
+              selected: {_separation},
+              onSelectionChanged: (s) => setState(() => _separation = s.first),
+            ),
+            const SizedBox(height: 16),
+            if (_separation == SeparationMode.stems)
+              Text(l10n.stems_fixed)
+            else ...[
+              Text(
+                _isolating
+                    ? l10n.instruments_to_isolate(
+                        formatDuration(detection.estimate.isolate),
+                      )
+                    : l10n.instruments_to_name,
+                style: context.textTheme.titleSmall,
+              ),
+              Text(
+                l10n.detector_overhears,
+                style: context.textTheme.bodySmall,
+              ),
+              for (final i in detection.instruments)
+                if (_isolating || !i.isDrums)
+                  CheckboxListTile(
+                    key: ValueKey('instrument-${i.id}'),
+                    value: _chosen.contains(i.id),
+                    onChanged: (v) => setState(
+                      () =>
+                          v ?? false ? _chosen.add(i.id) : _chosen.remove(i.id),
+                    ),
+                    title: Text(i.name),
+                    subtitle: Text(
+                      [
+                        if (i.share > 0)
+                          l10n.instrument_share((i.share * 100).round()),
+                        if (i.isDrums) l10n.drums_playback_only,
+                      ].join(' · '),
+                    ),
+                    secondary: SizedBox(
+                      width: 48,
+                      child: LinearProgressIndicator(
+                        value: i.share,
+                        minHeight: 4,
+                      ),
+                    ),
+                  ),
+            ],
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _canTranscribe
+                        ? l10n.estimated_time(formatDuration(estimate))
+                        : l10n.choose_needs_pitched,
+                    style: _canTranscribe
+                        ? null
+                        : TextStyle(color: context.colorScheme.error),
+                  ),
+                ),
+                TextButton(
+                  onPressed: widget.onCancel,
+                  child: Text(l10n.cancel),
+                ),
+                OutlinedButton(
+                  onPressed: widget.onBack,
+                  child: Text(l10n.back),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _canTranscribe
+                      ? () => widget.onTranscribe(_sent, _separation)
+                      : null,
+                  child: Text(l10n.start_transcription),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Center(child: GpuStatusComponent(status: widget.status)),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -73,11 +73,11 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   }
 
   @override
-  Future<Result<InstrumentDetectionEntity>> detectClip(
-    DetectClipParamsEntity params,
+  Future<Result<InstrumentDetectionEntity>> analyzeClip(
+    AnalyzeClipParamsEntity params,
   ) async {
     try {
-      return Result.success(await datasource.detectClip(params));
+      return Result.success(await datasource.analyzeClip(params));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }

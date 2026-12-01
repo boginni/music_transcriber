@@ -61,12 +61,21 @@ def test_given_a_too_short_part_then_it_is_refused(client):
     assert r.status_code == 400
 
 
-def test_given_a_part_when_detected_then_its_instruments_are_offered(client, pipeline):
+def test_given_a_part_when_analyzed_then_instruments_style_and_a_plan_are_offered(
+    client, pipeline
+):
     rec = _open(client)
 
-    r = client.post(f"/drafts/{rec['id']}/detect", data={"start": "0", "end": "4"})
+    r = client.post(f"/drafts/{rec['id']}/analyze", data={"start": "0", "end": "4"})
 
     d = r.json()
+    assert d["style"] == "rock_pop"
+    assert d["recommended"] == {
+        "separation": "instruments",
+        "instruments": ["acoustic_piano", "electric_bass", "drums"],
+        "reason": "ensemble",
+    }
+    assert d["estimate"]["raw"] > 0 and d["estimate"]["stems"] > d["estimate"]["raw"]
     assert [i["id"] for i in d["instruments"]] == [
         "acoustic_piano", "drums", "electric_bass", "cello",
     ]
@@ -81,7 +90,7 @@ def test_given_a_part_when_detected_then_its_instruments_are_offered(client, pip
 
 def test_given_instruments_chosen_then_exactly_those_are_isolated(client, pipeline):
     rec = _open(client)
-    client.post(f"/drafts/{rec['id']}/detect")
+    client.post(f"/drafts/{rec['id']}/analyze")
 
     r = client.post(
         f"/drafts/{rec['id']}/transcribe",
@@ -149,3 +158,15 @@ def test_status_socket_reports_the_task(client):
         msg = ws.receive_json()
     assert set(msg) == {"gpu", "task"}
     assert msg["task"] is None
+
+
+def test_given_raw_mode_then_drums_are_not_named_to_the_engine(client, pipeline):
+    rec = _open(client)
+
+    r = client.post(
+        f"/drafts/{rec['id']}/transcribe",
+        data={"separation": "none", "instruments": "acoustic_piano,drums"},
+    )
+
+    assert r.status_code == 200, r.text
+    assert pipeline.calls[-1].hints == ("acoustic_piano",)

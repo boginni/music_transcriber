@@ -143,10 +143,10 @@ class TranscribeController {
     }
   }
 
-  /// Transcribes [clip] of the recording being clipped. With
-  /// [SeparationMode.instruments] its instruments are found first, for the
-  /// user to choose ([transcribeChosen]).
-  Future<void> transcribeClip(ClipEntity clip) async {
+  /// Analyzes [clip] of the recording being clipped (seconds): its
+  /// instruments, style and the recommended way to transcribe it, for the
+  /// user to confirm ([transcribeChosen]).
+  Future<void> analyzeClip(ClipEntity clip) async {
     final state = store.state;
     if (state is! TranscribeClippingState) {
       return;
@@ -156,18 +156,10 @@ class TranscribeController {
       clip,
       previous: state.choice.previous,
     );
-    final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
-    if (options.separation == SeparationMode.instruments) {
-      return _detect(choice);
-    }
-    await _transcribeClip(choice, options);
-  }
-
-  Future<void> _detect(ClipChoice choice) async {
     playerController.pause();
     store.state = TranscribeState.detecting(choice.recording.title);
-    final result = await repository.detectClip(
-      DetectClipParamsEntity(
+    final result = await repository.analyzeClip(
+      AnalyzeClipParamsEntity(
         recordingId: choice.recording.id,
         clip: choice.clip,
       ),
@@ -177,14 +169,16 @@ class TranscribeController {
       result.failure.throwError();
     }
     final detection = _withHints(result.success);
+    final recommended = detection.recommended;
     final hints = optionsStore.hintsApply ? optionsStore.hints : <String>{};
     store.state = TranscribeState.choosing(
       choice,
       detection,
-      // Instruments the user named win over the detector's suggestion.
+      separation: recommended?.separation ?? optionsStore.separation,
+      // Instruments the user named win over the recommendation.
       initial: hints.isNotEmpty
           ? {...hints, ...detection.suggested.where((id) => id == 'drums')}
-          : detection.suggested,
+          : recommended?.instruments.toSet() ?? detection.suggested,
     );
   }
 
@@ -209,24 +203,40 @@ class TranscribeController {
       duration: detection.duration,
       instruments: [...detection.instruments, ...missed],
       estimate: detection.estimate,
+      style: detection.style,
+      recommended: detection.recommended,
     );
   }
 
-  /// Isolates and transcribes the [chosen] instruments of the detection
-  /// being chosen from.
-  Future<void> transcribeChosen(Set<String> chosen) async {
+  /// Transcribes the analyzed part with [separation]: the [chosen]
+  /// instruments are isolated, or named to the engine on the raw recording.
+  /// [separation] becomes the options bar's too.
+  Future<void> transcribeChosen(
+    Set<String> chosen,
+    SeparationMode separation,
+  ) async {
     final state = store.state;
     if (state is! TranscribeChoosingState) {
       return;
     }
+    optionsStore.separation = separation;
     final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
     await _transcribeClip(
       state.choice,
-      options.withHints([
-        for (final i in state.detection.instruments)
-          if (chosen.contains(i.id)) i.id,
-      ]),
+      options.withHints(_inDetectionOrder(chosen, state.detection)),
     );
+  }
+
+  /// [chosen] most present first (as detected), then any not detected.
+  static List<String> _inDetectionOrder(
+    Set<String> chosen,
+    InstrumentDetectionEntity detection,
+  ) {
+    final detected = [
+      for (final i in detection.instruments)
+        if (chosen.contains(i.id)) i.id,
+    ];
+    return [...detected, ...chosen.where((id) => !detected.contains(id))];
   }
 
   /// Back from choosing instruments to choosing the part.

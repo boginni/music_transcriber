@@ -17,13 +17,12 @@ class RecordingClipComponent extends StatefulWidget {
     required this.recording,
     required this.initial,
     required this.player,
-    required this.findsInstruments,
     required this.onTogglePlay,
     required this.onStop,
     required this.onSkip,
     required this.onSeek,
     required this.onPlayClip,
-    required this.onTranscribe,
+    required this.onAnalyze,
     required this.onCancel,
   });
 
@@ -31,14 +30,12 @@ class RecordingClipComponent extends StatefulWidget {
   final ClipEntity initial;
   final PlayerStore player;
 
-  /// The next step finds the instruments (rather than transcribing).
-  final bool findsInstruments;
   final VoidCallback onTogglePlay;
   final VoidCallback onStop;
   final ValueChanged<Duration> onSkip;
   final ValueChanged<Duration> onSeek;
   final ValueChanged<ClipEntity> onPlayClip;
-  final ValueChanged<ClipEntity> onTranscribe;
+  final ValueChanged<ClipEntity> onAnalyze;
   final VoidCallback onCancel;
 
   /// Shorter parts are refused by the server.
@@ -203,15 +200,9 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
                   child: Text(l10n.cancel),
                 ),
                 FilledButton.icon(
-                  onPressed: () => widget.onTranscribe(_clip),
-                  icon: Icon(
-                    widget.findsInstruments ? Icons.search : Icons.music_note,
-                  ),
-                  label: Text(
-                    widget.findsInstruments
-                        ? l10n.find_instruments_part
-                        : l10n.transcribe_part,
-                  ),
+                  onPressed: () => widget.onAnalyze(_clip),
+                  icon: const Icon(Icons.search),
+                  label: Text(l10n.analyze_part),
                 ),
               ],
             ),

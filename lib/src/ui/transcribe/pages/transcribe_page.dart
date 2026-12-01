@@ -3,12 +3,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../components/gpu_status_component.dart';
-import '../components/instrument_choice_component.dart';
+import '../components/clip_analysis_component.dart';
 import '../components/library_list_component.dart';
 import '../components/player_panel_component.dart';
 import '../components/recording_clip_component.dart';
@@ -287,14 +286,12 @@ class _TranscribePageState extends State<TranscribePage> {
           recording: choice.recording,
           initial: choice.clip,
           player: player.store,
-          findsInstruments:
-              controller.optionsStore.separation == SeparationMode.instruments,
           onTogglePlay: player.togglePlay,
           onStop: player.stop,
           onSkip: player.skip,
           onSeek: player.seek,
           onPlayClip: (clip) => player.playRange(clip.start, clip.end),
-          onTranscribe: controller.transcribeClip,
+          onAnalyze: controller.analyzeClip,
           onCancel: controller.cancel,
         ),
       ),
@@ -308,9 +305,10 @@ class _TranscribePageState extends State<TranscribePage> {
       ),
       final TranscribeChoosingState state => ListenableBuilder(
         listenable: statusStore,
-        builder: (context, child) => InstrumentChoiceComponent(
+        builder: (context, child) => ClipAnalysisComponent(
           key: ValueKey(state.detection.id),
           detection: state.detection,
+          separation: state.separation,
           initial: state.initial,
           fast: controller.optionsStore.fast,
           status: statusStore.status,

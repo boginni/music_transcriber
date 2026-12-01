@@ -32,8 +32,8 @@ abstract interface class TranscriptionRepository {
 
   /// Which instruments play in a part of a recording (seconds), to choose
   /// which of them to isolate.
-  Future<Result<InstrumentDetectionEntity>> detectClip(
-    DetectClipParamsEntity params,
+  Future<Result<InstrumentDetectionEntity>> analyzeClip(
+    AnalyzeClipParamsEntity params,
   );
 
   /// Runs the AI models on a part of a recording: minutes, most of it

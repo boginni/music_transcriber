@@ -7,7 +7,8 @@ POST   /jobs/{id}/transcribe  the same, reusing a saved job's recording
 POST   /recordings            upload a recording: decoded into a draft, with
                               its waveform, to choose the part to transcribe
 POST   /jobs/{id}/recording   a saved job's recording as a new draft
-POST   /drafts/{id}/detect    the instruments in a part of it (seconds)
+POST   /drafts/{id}/analyze   a part of it: instruments, style, and the
+                              recommended way to transcribe it (seconds)
 POST   /drafts/{id}/transcribe  transcribe a part of it: becomes a job
 POST   /jobs/{id}/score       rebuild the sheet with other parts / simplify
                               (seconds, no AI)
@@ -135,14 +136,14 @@ def open_job_recording(job_id: str, s: TranscriberService = Depends(service)):
     return s.open_job_recording(job_id)
 
 
-@app.post("/drafts/{job_id}/detect")
-def detect(
+@app.post("/drafts/{job_id}/analyze")
+def analyze(
     job_id: str,
     start: float | None = Form(None),
     end: float | None = Form(None),
     s: TranscriberService = Depends(service),
 ):
-    return s.detect_draft(job_id, start, end)
+    return s.analyze_draft(job_id, start, end)
 
 
 @app.post("/drafts/{job_id}/transcribe")

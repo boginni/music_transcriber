@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -54,6 +55,7 @@ sealed class TranscribeState {
   factory TranscribeState.choosing(
     ClipChoice choice,
     InstrumentDetectionEntity detection, {
+    required SeparationMode separation,
     required Set<String> initial,
   }) = TranscribeChoosingState;
 
@@ -101,25 +103,30 @@ class TranscribeClippingState extends TranscribeState {
   final ClipChoice choice;
 }
 
-/// Finding which instruments play in the chosen part (seconds).
+/// Analyzing the chosen part (seconds).
 class TranscribeDetectingState extends TranscribeState {
   const TranscribeDetectingState(this.title);
 
   final String title;
 }
 
-/// The user chooses which detected instruments to isolate and transcribe.
+/// The part is analyzed: the user confirms or changes how to transcribe it
+/// (separation and instruments).
 class TranscribeChoosingState extends TranscribeState {
   const TranscribeChoosingState(
     this.choice,
     this.detection, {
+    required this.separation,
     required this.initial,
   });
 
   final ClipChoice choice;
   final InstrumentDetectionEntity detection;
 
-  /// Ticked to begin with.
+  /// Selected to begin with (the recommendation's).
+  final SeparationMode separation;
+
+  /// Instruments ticked to begin with.
   final Set<String> initial;
 }
 

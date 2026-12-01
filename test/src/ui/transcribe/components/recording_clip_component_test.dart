@@ -34,13 +34,12 @@ void main() {
               recording: _recording,
               initial: _recording.whole,
               player: player,
-              findsInstruments: false,
               onTogglePlay: () {},
               onStop: () {},
               onSkip: (_) {},
               onSeek: (_) {},
               onPlayClip: (clip) => played = clip,
-              onTranscribe: (clip) => transcribed = clip,
+              onAnalyze: (clip) => transcribed = clip,
               onCancel: () {},
             ),
           ),
@@ -82,7 +81,7 @@ void main() {
       expect(find.text('0:20.0 – 1:20.0 (1:00.0)'), findsOneWidget);
 
       await tester.tap(find.text('Play the part'));
-      await tester.tap(find.text('Transcribe this part'));
+      await tester.tap(find.text('Analyze this part'));
       const part = ClipEntity(
         start: Duration(seconds: 20),
         end: Duration(seconds: 80),
@@ -110,7 +109,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Transcribe this part'));
+      await tester.tap(find.text('Analyze this part'));
       expect(transcribed!.start.inSeconds, 50);
       expect(transcribed!.end.inSeconds, closeTo(75, 1));
     },

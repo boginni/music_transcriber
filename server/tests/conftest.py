@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from transcriber.api import app, service
-from transcriber.audio.instruments import Detection
+from transcriber.audio.instruments import Analysis, Detection
 from transcriber.audio.pipeline import Options, Skipped, Transcription
 from transcriber.audio.timing import Timing
 from transcriber.jobs import JobStore
@@ -95,13 +95,16 @@ DETECTED = [
 ]
 
 
+STYLES = {"electronic": 0.0, "rock_pop": 0.6, "jazz": 0.0, "orchestral": 0.1, "solo_piano": 0.0}
+
+
 @pytest.fixture
 def svc(store, pipeline) -> TranscriberService:
     return TranscriberService(
         store,
         transcribe=pipeline,
         detect_timing=lambda mix: TIMING,
-        detect_instruments=lambda mix: list(DETECTED),
+        analyze=lambda mix: Analysis(list(DETECTED), dict(STYLES)),
         unload_when_idle=lambda: None,
     )
 

@@ -239,30 +239,6 @@
             }
         }
     },
-    "detecting_x": "Finding the instruments in {title}...",
-    "@detecting_x": {
-        "placeholders": {
-            "title": {
-                "type": "String"
-            }
-        }
-    },
-    "choose_instruments_title": "Instruments found in {title}",
-    "@choose_instruments_title": {
-        "placeholders": {
-            "title": {
-                "type": "String"
-            }
-        }
-    },
-    "choose_instruments_text": "Choose which ones to isolate and transcribe. Isolating takes about {time} per instrument on your GPU, and the detector also hears instruments that aren't there, so leave those out.",
-    "@choose_instruments_text": {
-        "placeholders": {
-            "time": {
-                "type": "String"
-            }
-        }
-    },
     "instrument_share": "Heard in {percent}% of the song",
     "@instrument_share": {
         "placeholders": {
@@ -277,14 +253,6 @@
         "placeholders": {
             "time": {
                 "type": "String"
-            }
-        }
-    },
-    "transcribe_chosen": "Transcribe ({count})",
-    "@transcribe_chosen": {
-        "placeholders": {
-            "count": {
-                "type": "int"
             }
         }
     },
@@ -361,8 +329,6 @@
     "clip_end_here": "End here",
     "clip_whole": "Whole recording",
     "play_part": "Play the part",
-    "transcribe_part": "Transcribe this part",
-    "find_instruments_part": "Find the instruments in this part",
     "back": "Back",
     "stop": "Stop",
     "skip_back": "Back {seconds} s (←)",
@@ -426,5 +392,52 @@
     "free_gpu_tooltip": "Unload the AI models now (they also unload after a minute idle; the next transcription loads them again)",
     "note_names": "Note names",
     "note_names_tooltip": "Write each note's name above its staff",
-    "note_letters": "C,D,E,F,G,A,B"
+    "note_letters": "C,D,E,F,G,A,B",
+    "analyze_part": "Analyze this part",
+    "analyzing_x": "Analyzing {title}...",
+    "@analyzing_x": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "analysis_title": "How to transcribe {title}",
+    "@analysis_title": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "sounds_like": "Sounds like {style}",
+    "@sounds_like": {
+        "placeholders": {
+            "style": {
+                "type": "String"
+            }
+        }
+    },
+    "style_unclear": "Style unclear",
+    "style_electronic": "electronic music",
+    "style_rock_pop": "pop / rock",
+    "style_jazz": "jazz",
+    "style_orchestral": "orchestral music",
+    "style_solo_piano": "solo piano",
+    "reason_electronic": "Recommended: the raw recording with the instruments named. Synths blur when cut out of the mix.",
+    "reason_solo": "Recommended: the raw recording. With one instrument, cutting it out only loses detail.",
+    "reason_ensemble": "Recommended: each instrument isolated, then transcribed on its own.",
+    "recommended": "Recommended",
+    "instruments_to_name": "Instruments to tell the transcriber about (none ticked: it decides)",
+    "instruments_to_isolate": "Instruments to isolate: about {time} each on your GPU",
+    "@instruments_to_isolate": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "stems_fixed": "Demucs splits the recording into fixed stems (vocals, drums, bass, guitar, piano, other): no instruments to choose.",
+    "detector_overhears": "The detector also hears instruments that aren't there: leave those out.",
+    "start_transcription": "Transcribe"
 }
