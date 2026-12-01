@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/picked_file_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -12,7 +13,7 @@ class TranscribeOptionsStore extends ChangeNotifier
   TranscribeOptionsStore get value => this;
 
   TranscriptionEngine _engine = TranscriptionEngine.muscriptor;
-  bool _separate = false;
+  SeparationMode _separation = SeparationMode.instruments;
   bool _fast = false;
   final Set<String> _hints = {};
   List<InstrumentHintEntity> _availableHints = const [];
@@ -20,11 +21,11 @@ class TranscribeOptionsStore extends ChangeNotifier
 
   TranscriptionEngine get engine => _engine;
 
-  bool get separate => _separate;
+  SeparationMode get separation => _separation;
 
   bool get fast => _fast;
 
-  /// Instrument ids MuScriptor is told to look for (empty = any).
+  /// Instrument ids the song contains (empty = detect them).
   Set<String> get hints => Set.unmodifiable(_hints);
 
   /// Instruments MuScriptor knows, from the server (empty while unknown).
@@ -33,19 +34,17 @@ class TranscribeOptionsStore extends ChangeNotifier
   /// The recording last picked on this device.
   PickedFileEntity? get file => _file;
 
-  /// Hints only apply to MuScriptor hearing the raw recording.
+  /// Whether the options use hints (see [optionsUseHints]).
   bool get hintsApply =>
-      _engine == TranscriptionEngine.muscriptor &&
-      !_separate &&
-      _availableHints.isNotEmpty;
+      _availableHints.isNotEmpty && optionsUseHints(_engine, _separation);
 
   set engine(TranscriptionEngine value) {
     _engine = value;
     notifyListeners();
   }
 
-  set separate(bool value) {
-    _separate = value;
+  set separation(SeparationMode value) {
+    _separation = value;
     notifyListeners();
   }
 
@@ -77,7 +76,7 @@ class TranscribeOptionsStore extends ChangeNotifier
   TranscriptionOptionsEntity options({required bool simplify}) {
     return TranscriptionOptionsEntity(
       engine: _engine,
-      separate: _separate,
+      separation: _separation,
       simplify: simplify,
       fast: _engine == TranscriptionEngine.muscriptor && _fast,
       hints: hintsApply ? _hints.toList() : const [],

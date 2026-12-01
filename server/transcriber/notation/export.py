@@ -24,7 +24,7 @@ from pathlib import Path
 import mido
 from music21 import chord, clef, note, stream
 
-from .engines import Timing
+from ..audio.timing import Timing
 
 _STEPS = "CDEFGAB"
 _ACCIDENTALS = {

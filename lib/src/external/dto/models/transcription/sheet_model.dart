@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import '../../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import 'score_model.dart';
@@ -10,7 +12,8 @@ class SheetModel extends SheetEntity {
     required super.id,
     required super.title,
     required super.engine,
-    required super.separated,
+    required super.separation,
+    required super.detected,
     required super.simplify,
     required super.timing,
     required super.key,
@@ -34,7 +37,20 @@ class SheetModel extends SheetEntity {
       id: json['id'] as String,
       title: json['title'] as String,
       engine: TranscriptionEngine.values.byName(json['engine'] as String),
-      separated: json['separated'] as bool,
+      separation: SeparationMode.fromJson(
+        json['separation'],
+        separated: json['separated'] as bool,
+      ),
+      detected: [
+        for (final d
+            in (json['detected'] as List? ?? const [])
+                .cast<Map<String, dynamic>>())
+          DetectedInstrumentEntity(
+            id: d['id'] as String,
+            name: d['name'] as String,
+            share: (d['share'] as num).toDouble(),
+          ),
+      ],
       simplify: json['simplify'] as bool,
       timing: TimingModel.fromJson(json['timing'] as Map<String, dynamic>),
       key: json['key'] as String,

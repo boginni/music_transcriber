@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
 /// Title, how it was transcribed, tempo/meter/key, exports, skipped parts.
@@ -30,9 +31,20 @@ class SheetHeaderComponent extends StatelessWidget {
         Text(
           [
             sheet.engine.label(context),
-            if (sheet.separated) l10n.mode_separated else l10n.mode_raw,
+            sheet.separation.shortLabel(context),
           ].join(', '),
         ),
+        if (sheet.detected.isNotEmpty)
+          Text(
+            l10n.detected_instruments(
+              [
+                for (final d in sheet.detected)
+                  d.share > 0
+                      ? '${d.name} ${(d.share * 100).round()}%'
+                      : d.name,
+              ].join(', '),
+            ),
+          ),
         Text(
           l10n.sheet_summary(
                 timing.bpm.toStringAsFixed(1),

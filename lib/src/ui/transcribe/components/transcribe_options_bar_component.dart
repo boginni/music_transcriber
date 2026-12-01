@@ -1,11 +1,13 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../controllers/transcribe_options_store.dart';
+import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
-/// How the next transcription runs: engine, separation, instrument hints,
+/// How the next transcription runs: engine, what it hears, instrument hints,
 /// fast mode, and re-running with them.
 class TranscribeOptionsBarComponent extends StatelessWidget {
   const TranscribeOptionsBarComponent({
@@ -57,14 +59,19 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
           ),
           const SizedBox(width: 16),
           Tooltip(
-            message: context.l10n.separate_instruments_tooltip,
+            message: context.l10n.separation_tooltip,
             child: Row(
               mainAxisSize: .min,
+              spacing: 8,
               children: [
-                Text(context.l10n.separate_instruments),
-                Switch(
-                  value: store.separate,
-                  onChanged: enabled ? (v) => store.separate = v : null,
+                Text(context.l10n.separation_label),
+                DropdownButton<SeparationMode>(
+                  value: store.separation,
+                  onChanged: enabled ? (v) => store.separation = v! : null,
+                  items: [
+                    for (final s in SeparationMode.values)
+                      DropdownMenuItem(value: s, child: Text(s.label(context))),
+                  ],
                 ),
               ],
             ),

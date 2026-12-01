@@ -41,6 +41,11 @@ Map<String, dynamic> sheetJson({int bars = 8, String id = 'abcdef012345'}) {
     'title': 'Song',
     'engine': 'muscriptor',
     'separated': true,
+    'separation': 'instruments',
+    'detected': [
+      {'id': 'acoustic_piano', 'name': 'Piano', 'share': 0.81},
+      {'id': 'drums', 'name': 'Drums', 'share': 0.6},
+    ],
     'simplify': true,
     'timing': {'bpm': 120, 'beatsPerBar': 4, 'lead': 0.5, 'steady': true},
     'key': 'D minor',

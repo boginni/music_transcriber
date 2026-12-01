@@ -1,0 +1,296 @@
+"""Recording -> notes per part: the whole AI pipeline for one transcription.
+
+  separation="none"         the engine hears the raw recording
+  separation="stems"        Demucs' six fixed stems, each transcribed alone
+  separation="instruments"  detect -> isolate -> transcribe each instrument
+                            (see instruments.py); with `hints`, exactly
+                            those are isolated (the user chose them from a
+                            detection, see service.detect_*)
+
+A part is a Demucs stem ("vocals", "piano", ...) or a MuScriptor instrument
+label ("acoustic_piano", "flutes", ...); see notation/parts.py.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Literal
+
+import numpy as np
+
+from ..config import SR
+from ..notation.parts import spec_for
+from ..progress import Step, progress
+from . import engines, instruments, stems
+from .engines import NoteEvent
+from .instruments import Detection
+from .io import rms
+from .models import free_cache, gpu_lock
+from .timing import Timing, detect_timing
+
+Engine = Literal["muscriptor", "piano"]
+Separation = Literal["none", "stems", "instruments"]
+
+MIN_PART_NOTES = 12  # fewer than this is noise, not a part
+MIN_STEM_RMS_RATIO = 0.06  # separated audio quieter than this vs. the mix is bleed
+
+# Doubling check (separation="instruments"), after the cut check in
+# instruments.sounds_like: a phantom instrument's part repeats another part's
+# notes: when this share of its notes start within
+# DOUBLE_ONSET_S of a note of the same pitch in a bigger part, it's dropped.
+# (Separated tracks shift onsets by up to ~0.1 s: a phantom cello cut from a
+# solo piano repeated 32% of the piano's notes within 0.05 s, 66% within 0.1.)
+DOUBLE_SHARE = 0.6
+DOUBLE_ONSET_S = 0.1
+
+# Roughly how long each step takes per second of audio on an RTX 5070 Ti
+# (measured on a 151 s song), for the progress bar's weights and estimates.
+RATE = {
+    "beats": 0.02,
+    "detect": 0.02,
+    "isolate": 0.22,  # SAM Audio large, per instrument
+    "verify": 0.03,
+    "separate": 0.1,  # Demucs, all stems at once
+    "transcribe": 0.15,  # MuScriptor, per part (fast: ~0.06)
+    "piano": 0.03,
+}
+MODEL_LOAD_S = {"detector": 15.0, "isolator": 30.0, "muscriptor": 10.0}
+
+
+def estimate_seconds(duration: float, pitched: int, drums: bool, fast: bool = False) -> float:
+    """How long isolating and transcribing these instruments takes
+    (separation="instruments", MuScriptor): shown before the user confirms."""
+    isolations = pitched + int(drums)
+    transcriptions = 1 if pitched == 1 else pitched  # one: from the recording
+    rate = 0.06 if fast else RATE["transcribe"]
+    return (
+        sum(MODEL_LOAD_S.values())
+        + duration * (RATE["beats"] + isolations * RATE["isolate"] + transcriptions * rate)
+    )
+
+
+@dataclass(frozen=True)
+class Options:
+    engine: Engine = "muscriptor"
+    separation: Separation = "none"
+    fast: bool = False  # MuScriptor: batch chunks, ~2.5x faster
+    # MuScriptor labels the song has: looked for on the raw recording, or
+    # cut out instead of detected with separation="instruments".
+    hints: tuple[str, ...] = ()
+
+
+@dataclass
+class Skipped:
+    id: str
+    reason: str
+
+
+@dataclass
+class Transcription:
+    timing: Timing
+    parts: dict[str, list[NoteEvent]]
+    # The separated audio of each part (also skipped ones), by part id.
+    audio: dict[str, np.ndarray] = field(default_factory=dict)
+    drums: np.ndarray | None = None  # separated drums, for playback only
+    skipped: list[Skipped] = field(default_factory=list)
+    detected: list[Detection] = field(default_factory=list)
+
+
+Log = Callable[[str], None]
+
+
+class NoNotesFound(Exception):
+    pass
+
+
+def transcribe(mix: np.ndarray, options: Options, log: Log = print) -> Transcription:
+    """Runs the models on `mix` (stereo SR). Holds the GPU for the duration.
+    Reports its steps to `progress` (the caller begins and ends the task)."""
+    with gpu_lock:
+        try:
+            progress.plan(_plan(mix.shape[1] / SR, options))
+            progress.step("beats")
+            timing = detect_timing(mix)
+            log(f"beats: {timing.bpm:.1f} BPM, {timing.beats_per_bar}/4")
+            result = Transcription(timing, {})
+            match options.separation:
+                case "instruments":
+                    _by_instrument(mix, options, result, log)
+                case "stems":
+                    _by_stem(mix, options, result, log)
+                case _:
+                    _raw(mix, options, result, log)
+        finally:
+            free_cache()
+
+    for p in list(result.parts):
+        if len(result.parts[p]) < MIN_PART_NOTES:
+            result.skipped.append(Skipped(p, "too few notes"))
+            del result.parts[p]
+    if options.separation == "instruments":
+        for part, of in find_doubles(result.parts).items():
+            log(f"{part} repeats {of}: dropped")
+            result.skipped.append(Skipped(part, f"repeats {of}"))
+            del result.parts[part]
+    if not result.parts:
+        raise NoNotesFound("No notes found in this recording")
+    return result
+
+
+def _plan(duration: float, options: Options) -> list[Step]:
+    """The steps the progress bar starts with (refined as parts are known)."""
+    w = {k: v * duration for k, v in RATE.items()}
+    engine = "piano" if options.engine == "piano" else "transcribe"
+    steps = [Step("beats", None, w["beats"])]
+    match options.separation:
+        case "instruments" if options.hints:
+            steps += [Step("isolate", h, w["isolate"]) for h in options.hints]
+            pitched = [h for h in options.hints if h != "drums"]
+            if len(pitched) == 1 and options.engine == "muscriptor":
+                steps.append(Step("transcribe", pitched[0], w[engine]))
+            else:
+                steps += [Step("transcribe", h, w[engine]) for h in pitched]
+        case "instruments":
+            steps.append(Step("detect", None, w["detect"]))
+        case "stems":
+            steps.append(Step("separate", None, w["separate"]))
+        case _:
+            steps.append(Step("transcribe", None, w[engine]))
+    return steps
+
+
+def _transcribe_part(audio: np.ndarray, options: Options, part: str | None) -> list[NoteEvent]:
+    """Everything the engine hears in a separated part is that part. Told
+    which instrument it is (`part`), MuScriptor labels every note as it
+    instead of guessing between similar ones."""
+    if options.engine == "piano":
+        return engines.piano_notes(audio)
+    found = engines.muscriptor_notes(audio, options.fast, [part] if part else None)
+    return [e for evs in found.values() for e in evs]
+
+
+def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
+    progress.step("transcribe")
+    if options.engine == "piano":
+        result.parts["piano"] = engines.piano_notes(mix)
+    else:
+        result.parts = engines.muscriptor_notes(mix, options.fast, list(options.hints) or None)
+    log(f"transcribe ({options.engine}, raw): {sorted(result.parts)}")
+
+
+def _by_stem(mix, options: Options, result: Transcription, log: Log) -> None:
+    progress.step("separate")
+    separated = stems.separate(mix)
+    log("demucs separation")
+    result.drums = separated.pop("drums")
+    mix_rms = rms(mix)
+    duration = mix.shape[1] / SR
+    progress.plan([Step("transcribe", s, RATE["transcribe"] * duration) for s in separated])
+    for stem, audio in separated.items():
+        result.audio[stem] = audio
+        if rms(audio) / (mix_rms + 1e-8) < MIN_STEM_RMS_RATIO:
+            result.skipped.append(Skipped(stem, "nearly silent"))
+            continue
+        progress.step("transcribe", stem)
+        result.parts[stem] = _transcribe_part(audio, options, None)
+        log(f"transcribe {stem}: {len(result.parts[stem])} notes")
+
+
+def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> None:
+    duration = mix.shape[1] / SR
+    hints = list(options.hints)
+    if hints:
+        # Chosen by the user (from a detection, or named): exactly these,
+        # trusted, so no detection and no check of the cuts.
+        found = [Detection(h, 0.0, 0.0, 0.0) for h in hints]
+    else:
+        progress.step("detect")
+        found = instruments.detect(mix)
+        progress.plan(
+            [Step("isolate", d.id, RATE["isolate"] * duration) for d in found]
+            + [Step("verify", d.id, RATE["verify"] * duration) for d in found if d.id != "drums"]
+        )
+    result.detected = found
+    log(f"instruments: {[d.id for d in found]}")
+
+    # All cuts first, then all transcriptions: SAM Audio and MuScriptor
+    # don't fit in VRAM together, so each loads once per request.
+    mix_rms = rms(mix)
+    for d in found:
+        progress.step("isolate", d.id)
+        audio = instruments.isolate(mix, d.id)
+        log(f"isolate {d.id}")
+        if d.id == "drums":
+            result.drums = audio
+            continue
+        result.audio[d.id] = audio
+        if rms(audio) / (mix_rms + 1e-8) < MIN_STEM_RMS_RATIO:
+            result.skipped.append(Skipped(d.id, "nearly silent"))
+
+    # Each detected cut must sound like its instrument.
+    pitched = [d.id for d in found if d.id != "drums"]
+    for part in pitched:
+        if hints or part in {s.id for s in result.skipped}:
+            continue
+        progress.step("verify", part)
+        heard = instruments.sounds_like(result.audio[part], part, pitched)
+        if heard != part:
+            log(f"{part} cut sounds like {heard}: dropped")
+            result.skipped.append(Skipped(part, f"sounds like {spec_for(heard).name}"))
+    skipped = {s.id for s in result.skipped}
+    kept = [p for p in result.audio if p not in skipped]
+    weight = RATE["transcribe"] * duration
+    if len(kept) == 1 and options.engine == "muscriptor":
+        # One instrument after all: cutting it out only loses detail (a solo
+        # piano kept 358 of 389 notes). Transcribe the recording, still telling
+        # MuScriptor what it is.
+        progress.plan([Step("transcribe", kept[0], weight)])
+        progress.step("transcribe", kept[0])
+        result.parts[kept[0]] = _transcribe_part(mix, options, kept[0])
+        log(f"only {kept[0]}: transcribed from the recording, {len(result.parts[kept[0]])} notes")
+        return
+    progress.plan([Step("transcribe", p, weight) for p in kept])
+    for part in kept:
+        progress.step("transcribe", part)
+        result.parts[part] = _transcribe_part(result.audio[part], options, part)
+        log(f"transcribe {part}: {len(result.parts[part])} notes")
+
+
+def find_doubles(parts: dict[str, list[NoteEvent]]) -> dict[str, str]:
+    """Parts that mostly repeat a bigger part's notes: {part: the part it
+    repeats}. Exact pitches only: a bass an octave under the piano's left hand
+    is a real part."""
+    order = sorted(parts, key=lambda p: len(parts[p]), reverse=True)
+    onsets = {
+        p: _onsets_by_pitch(parts[p]) for p in order
+    }
+    doubles: dict[str, str] = {}
+    for i, small in enumerate(order):
+        notes = parts[small]
+        if not notes:
+            continue
+        for big in order[:i]:
+            if big in doubles:
+                continue
+            index = onsets[big]
+            repeated = sum(
+                _has_onset_near(index.get(n["midi_note"]), n["onset_time"]) for n in notes
+            )
+            if repeated / len(notes) >= DOUBLE_SHARE:
+                doubles[small] = big
+                break
+    return doubles
+
+
+def _onsets_by_pitch(notes: list[NoteEvent]) -> dict[int, np.ndarray]:
+    by_pitch: dict[int, list[float]] = {}
+    for n in notes:
+        by_pitch.setdefault(n["midi_note"], []).append(n["onset_time"])
+    return {p: np.sort(np.array(t)) for p, t in by_pitch.items()}
+
+
+def _has_onset_near(onsets: np.ndarray | None, t: float) -> bool:
+    if onsets is None:
+        return False
+    i = int(np.searchsorted(onsets, t))
+    near = onsets[max(0, i - 1): i + 1]
+    return bool(near.size and np.min(np.abs(near - t)) <= DOUBLE_ONSET_S)

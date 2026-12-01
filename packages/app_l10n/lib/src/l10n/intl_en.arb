@@ -22,8 +22,11 @@
     "engine_piano": "Piano model (2020, piano only)",
     "engine_muscriptor_short": "MuScriptor",
     "engine_piano_short": "Piano model",
-    "separate_instruments": "Separate instruments first",
-    "separate_instruments_tooltip": "Off: the engine hears the raw recording.\nOn: Demucs splits it into vocals/guitar/piano/bass/other first and each is transcribed on its own.",
+    "separation_label": "Hear:",
+    "separation_none": "Raw recording",
+    "separation_stems": "Demucs stems",
+    "separation_instruments": "Each instrument isolated",
+    "separation_tooltip": "Raw recording: the engine hears the mix as it is (best for solo pieces).\nDemucs stems: split into vocals/guitar/piano/bass/other first, each transcribed on its own.\nEach instrument isolated: an AI finds which instruments play, another cuts each one out of the mix, and each is transcribed knowing what it is. Slowest, cleanest parts.",
     "instruments_auto": "Instruments: auto-detect",
     "instruments_named": "Instruments: {names}",
     "@instruments_named": {
@@ -34,7 +37,7 @@
         }
     },
     "instruments_auto_option": "Auto-detect (any instrument)",
-    "instruments_tooltip": "Tell MuScriptor which instruments the song has. It often hears a part but labels it inconsistently (a synth as strings, guitar or bass); naming the instruments puts those notes on the right staff.",
+    "instruments_tooltip": "Name the instruments the song has. MuScriptor on the raw recording often hears a part but labels it inconsistently; naming them puts those notes on the right staff. When isolating instruments, the named ones are cut out instead of detecting them.",
     "fast_mode": "Fast mode",
     "fast_mode_tooltip": "Transcribes 4 chunks at once: ~2.5x faster, slightly worse where the 5-second chunks meet.",
     "transcribe_again": "Transcribe again",
@@ -57,7 +60,9 @@
             }
         }
     },
-    "step_separating": "separating instruments",
+    "step_separating": "separating stems",
+    "step_detecting": "finding the instruments",
+    "step_isolating": "isolating each one (about a minute per instrument per minute of music)",
     "step_muscriptor": "MuScriptor: about {seconds} s per minute of busy music",
     "@step_muscriptor": {
         "placeholders": {
@@ -69,9 +74,18 @@
     "step_piano": "piano model: a few seconds",
     "steps_then": ", then ",
     "loading_sheet": "Loading the sheet...",
-    "welcome_text": "Choose an engine above, then pick a recording.\nLeave \"Separate instruments first\" off to give the engine the raw recording (best for solo pieces).",
+    "welcome_text": "Choose an engine and what it hears above, then pick a recording.\n\"Each instrument isolated\" gives the cleanest parts; \"Raw recording\" is fastest and best for solo pieces.",
     "reopen_saved": "Or reopen a saved score",
-    "mode_separated": "separated",
+    "mode_stems": "stems",
+    "mode_instruments": "isolated",
+    "detected_instruments": "Found: {names}",
+    "@detected_instruments": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
     "mode_raw": "raw",
     "mode_fast": "fast",
     "sheet_summary": "~{bpm} BPM, {beats}/4, {key}",
@@ -163,5 +177,153 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "stage_decode": "Reading the recording",
+    "stage_beats": "Finding the beat",
+    "stage_detect": "Finding the instruments",
+    "stage_isolate": "Isolating {name}",
+    "@stage_isolate": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "stage_verify": "Checking the {name} cut",
+    "@stage_verify": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "stage_separate": "Separating stems",
+    "stage_transcribe": "Transcribing {name}",
+    "@stage_transcribe": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "stage_transcribe_all": "Transcribing",
+    "stage_sheet": "Writing the sheet",
+    "stage_working": "Working",
+    "step_x_of_y": "Step {step} of {steps}",
+    "@step_x_of_y": {
+        "placeholders": {
+            "step": {
+                "type": "int"
+            },
+            "steps": {
+                "type": "int"
+            }
+        }
+    },
+    "time_elapsed_remaining": "{elapsed} elapsed · about {remaining} left",
+    "@time_elapsed_remaining": {
+        "placeholders": {
+            "elapsed": {
+                "type": "String"
+            },
+            "remaining": {
+                "type": "String"
+            }
+        }
+    },
+    "time_elapsed": "{elapsed} elapsed",
+    "@time_elapsed": {
+        "placeholders": {
+            "elapsed": {
+                "type": "String"
+            }
+        }
+    },
+    "detecting_x": "Finding the instruments in {title}...",
+    "@detecting_x": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "choose_instruments_title": "Instruments found in {title}",
+    "@choose_instruments_title": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "choose_instruments_text": "Choose which ones to isolate and transcribe. Isolating takes about {time} per instrument on your GPU, and the detector also hears instruments that aren't there, so leave those out.",
+    "@choose_instruments_text": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "instrument_share": "Heard in {percent}% of the song",
+    "@instrument_share": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "drums_playback_only": "For playback only: drums aren't written on the sheet",
+    "estimated_time": "Estimated time: {time}",
+    "@estimated_time": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "transcribe_chosen": "Transcribe ({count})",
+    "@transcribe_chosen": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "choose_needs_pitched": "Choose at least one instrument besides drums",
+    "gpu_memory": "{used} / {total} GB",
+    "@gpu_memory": {
+        "placeholders": {
+            "used": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "gpu_tooltip": "{name}: {used} of {total} GB in use ({server} GB by the transcriber), {util}% load.\nModels loaded: {models}",
+    "@gpu_tooltip": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "used": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            },
+            "server": {
+                "type": "String"
+            },
+            "util": {
+                "type": "int"
+            },
+            "models": {
+                "type": "String"
+            }
+        }
+    },
+    "gpu_no_models": "none",
+    "server_offline": "Server offline",
+    "server_offline_tooltip": "The transcription server isn't running. Start it in server/: uv run uvicorn transcriber.api:app --port 8765"
 }

@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
@@ -16,6 +19,8 @@ import 'package:app_template/src/ui/transcribe/controllers/library_controller.da
 import 'package:app_template/src/ui/transcribe/controllers/library_store.dart';
 import 'package:app_template/src/ui/transcribe/controllers/player_controller.dart';
 import 'package:app_template/src/ui/transcribe/controllers/player_store.dart';
+import 'package:app_template/src/ui/transcribe/controllers/server_status_controller.dart';
+import 'package:app_template/src/ui/transcribe/controllers/server_status_store.dart';
 import 'package:app_template/src/ui/transcribe/controllers/sheet_options_store.dart';
 import 'package:app_template/src/ui/transcribe/controllers/transcribe_controller.dart';
 import 'package:app_template/src/ui/transcribe/controllers/transcribe_options_store.dart';
@@ -43,6 +48,7 @@ void main() {
   late MockTranscriptionRepository repository;
   late MockAudioRepository audio;
   late TranscribeController controller;
+  late StreamController<ServerStatusEntity> status;
 
   setUpAll(() => registerFallbackValue(FakeSynthesizeParams()));
 
@@ -62,7 +68,7 @@ void main() {
           created: DateTime(2026, 11, 30, 20),
           duration: const Duration(seconds: 95),
           engine: TranscriptionEngine.muscriptor,
-          separated: false,
+          separation: SeparationMode.instruments,
           fast: true,
           hints: const ['Voice'],
           parts: const ['Piano', 'Bass'],
@@ -81,6 +87,8 @@ void main() {
     when(() => audio.synthesize(any())).thenAnswer(
       (_) async => Result.success(Int16List(44100 * 4)),
     );
+    status = StreamController<ServerStatusEntity>();
+    when(repository.watchStatus).thenAnswer((_) => status.stream);
     controller = TranscribeController(
       repository,
       MockDeviceRuntimeRepository(),
@@ -89,6 +97,10 @@ void main() {
       sheetOptionsStore: SheetOptionsStore(),
       libraryController: LibraryController(repository, store: LibraryStore()),
       playerController: PlayerController(audio, store: PlayerStore()),
+      statusController: ServerStatusController(
+        repository,
+        store: ServerStatusStore(),
+      ),
     );
   });
 

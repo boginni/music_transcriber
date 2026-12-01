@@ -1,0 +1,37 @@
+from transcriber.progress import Progress, Step
+
+
+def test_given_weighted_steps_then_progress_counts_their_weight():
+    p = Progress()
+    p.begin("song", [Step("isolate", "piano", 3.0), Step("transcribe", "piano", 1.0)])
+
+    p.step("isolate", "piano")
+    p.update(0.5)
+    snap = p.snapshot()
+    assert snap["stage"] == "isolate" and snap["part"] == "piano"
+    assert snap["fraction"] == 0.375  # 1.5 of 4
+    assert (snap["step"], snap["steps"]) == (1, 2)
+
+    p.step("transcribe", "piano")
+    assert p.snapshot()["fraction"] == 0.75
+
+
+def test_given_a_new_plan_then_only_steps_not_started_are_replaced():
+    p = Progress()
+    p.begin("song", [Step("detect"), Step("isolate", "a")])
+    p.step("detect")
+    p.plan([Step("isolate", "b"), Step("isolate", "c")])
+
+    assert p.snapshot()["steps"] == 3
+    p.step("isolate", "c")
+    assert p.snapshot()["step"] == 3
+
+
+def test_given_an_unplanned_step_then_it_is_added():
+    p = Progress()
+    p.begin("song", [Step("decode")])
+    p.step("decode")
+    p.step("sheet")
+    assert (p.snapshot()["stage"], p.snapshot()["steps"]) == ("sheet", 2)
+    p.end()
+    assert p.snapshot() is None

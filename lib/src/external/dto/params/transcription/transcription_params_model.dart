@@ -1,10 +1,9 @@
-import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
 class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
   const TranscriptionOptionsModel({
     super.engine,
-    super.separate,
+    super.separation,
     super.simplify,
     super.fast,
     super.hints,
@@ -15,7 +14,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
   ) {
     return TranscriptionOptionsModel(
       engine: entity.engine,
-      separate: entity.separate,
+      separation: entity.separation,
       simplify: entity.simplify,
       fast: entity.fast,
       hints: entity.hints,
@@ -26,12 +25,38 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
   Map<String, dynamic> toJson() {
     return {
       'engine': engine.name,
-      'separate': separate.toString(),
+      'separation': separation.name,
       'simplify': simplify.toString(),
       'fast': fast.toString(),
-      // Hints only apply to MuScriptor hearing the raw recording.
-      if (engine == TranscriptionEngine.muscriptor && !separate)
-        'instruments': hints.join(','),
+      if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
+    };
+  }
+}
+
+class TranscribeDetectionParamsModel extends TranscribeDetectionParamsEntity {
+  const TranscribeDetectionParamsModel({
+    required super.detectionId,
+    required super.instruments,
+    required super.options,
+  });
+
+  factory TranscribeDetectionParamsModel.fromEntity(
+    TranscribeDetectionParamsEntity entity,
+  ) {
+    return TranscribeDetectionParamsModel(
+      detectionId: entity.detectionId,
+      instruments: entity.instruments,
+      options: entity.options,
+    );
+  }
+
+  /// Form fields of `POST /drafts/{id}/transcribe`.
+  Map<String, dynamic> toJson() {
+    return {
+      'instruments': instruments.join(','),
+      'engine': options.engine.name,
+      'fast': options.fast.toString(),
+      'simplify': options.simplify.toString(),
     };
   }
 }

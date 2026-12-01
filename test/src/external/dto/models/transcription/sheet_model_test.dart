@@ -1,4 +1,5 @@
 import 'package:app_template/src/domain/dto/entities/transcription/score_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
 import 'package:app_template/src/external/dto/models/transcription/transcription_job_model.dart';
@@ -17,6 +18,8 @@ void main() {
       final sheet = SheetModel.fromJson(sheetJson(), baseUrl: base);
 
       expect(sheet.engine, TranscriptionEngine.muscriptor);
+      expect(sheet.separation, SeparationMode.instruments);
+      expect(sheet.detected.map((d) => d.name), ['Piano', 'Drums']);
       expect(sheet.timing.bpm, 120);
       expect(sheet.timing.secondsAt(0), -0.5);
       expect(sheet.mixUrl, '$base/files/abcdef012345/mix.wav');
@@ -72,6 +75,8 @@ void main() {
       });
 
       expect(job.created.millisecondsSinceEpoch, 1700000000500);
+      // Saved before separation modes: only says whether it was separated.
+      expect(job.separation, SeparationMode.none);
       expect(job.duration, const Duration(milliseconds: 95500));
       expect(job.engine, TranscriptionEngine.piano);
       expect(job.fast, isFalse);

@@ -1,3 +1,4 @@
+import 'separation_mode.dart';
 import 'transcription_engine.dart';
 
 /// A saved transcription, as listed in the library.
@@ -9,10 +10,10 @@ class TranscriptionJobEntity {
   /// Recording length.
   final Duration? duration;
   final TranscriptionEngine engine;
-  final bool separated;
+  final SeparationMode separation;
   final bool fast;
 
-  /// Instruments MuScriptor was told to look for (names).
+  /// Instruments the user named (names).
   final List<String> hints;
 
   /// Parts found (names).
@@ -24,7 +25,7 @@ class TranscriptionJobEntity {
     required this.created,
     required this.duration,
     required this.engine,
-    required this.separated,
+    required this.separation,
     required this.fast,
     required this.hints,
     required this.parts,

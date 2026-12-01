@@ -19,18 +19,64 @@ dependencies = [
     "demucs>=4.0.1",
     "torchaudio>=2.11.0",
     "muscriptor>=0.4",
+    "sam-audio",
+    "torchvision>=0.26.0",
+    "mslk>=1.1.1",
+    "xformers>=0.0.36",
+    "torchcodec>=0.11.1",
 ]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI declares parameters this way.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Form", "fastapi.File"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# The suite runs without a GPU or model downloads: the pipeline is faked.
+addopts = "-q"
 
 [tool.uv.sources]
 torch = { index = "pytorch-cu128" }
 torchaudio = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+mslk = { index = "pytorch-cu128" }
+xformers = { index = "pytorch-cu128" }
+torchcodec = { index = "pytorch-cpu" }  # audio decoding only; the CUDA build needs NPP
+sam-audio = { git = "https://github.com/facebookresearch/sam-audio" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
 explicit = true
 
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
 [tool.uv]
 package = false
 # Only ever runs on the Linux/NVIDIA box; avoids resolving for other platforms.
 environments = ["sys_platform == 'linux'"]
+# SAM Audio's rerankers (CLAP pins numpy<2, ImageBind is for video prompts) are
+# imported lazily and never used here; leave them out so MuScriptor keeps numpy 2.
+override-dependencies = [
+    "laion-clap; sys_platform == 'never'",
+    "imagebind; sys_platform == 'never'",
+    # perception_models' video decoder: unused, and its 2021 wheel makes uv
+    # reinstall it on every run.
+    "decord; sys_platform == 'never'",
+]

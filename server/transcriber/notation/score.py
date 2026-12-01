@@ -1,11 +1,4 @@
-"""Note events -> a readable multi-staff score (music21).
-
-A "part" is either a Demucs stem ("vocals", "piano", ...) or a MuScriptor
-instrument label ("acoustic_piano", "flutes", ...). Each gets a PartSpec that
-says how to notate it: one line or chords, which clef, which octave.
-"""
-
-from dataclasses import dataclass
+"""Note events -> a readable multi-staff score (music21)."""
 
 import numpy as np
 from music21 import (
@@ -22,7 +15,9 @@ from music21 import (
     stream,
 )
 
-from .engines import Timing
+from ..audio.engines import NoteEvent
+from ..audio.timing import Timing
+from .parts import PartSpec, score_order, spec_for
 
 GRID = 4  # quantize to 16th notes (4 per quarter)
 SPLIT_PITCH = 60  # grand staff: middle C and up goes to the right hand
@@ -32,110 +27,12 @@ MIN_NOTE_SEC = 0.06  # shorter detections are mostly artifacts
 ONSET_CLUSTER_SEC = 0.05  # notes starting this close count as "together"
 MERGE_GAP_SEC = 0.12  # single lines: same pitch re-struck this soon = one held note
 
-MIN_PART_NOTES = 12  # fewer than this is noise, not a part
-
-
-@dataclass(frozen=True)
-class PartSpec:
-    name: str
-    abbrev: str
-    program: int  # default General MIDI instrument for playback
-    # "top": keep only the highest note (melody); "bottom": lowest (bass line);
-    # None: keep chords (thinned to max_notes when simplifying).
-    mono: str | None = None
-    max_notes: int = 3
-    # Only for separated stems: notes outside this range are mostly other
-    # instruments leaking into the stem.
-    min_pitch: int = 0
-    max_pitch: int = 127
-    grand_staff: bool = False
-    # Basses are conventionally written an octave above how they sound.
-    written_octave_up: bool = False
-
-
-# Demucs stems, in score order.
-STEM_SPECS: dict[str, PartSpec] = {
-    "vocals": PartSpec(
-        "Vocals (melody)", "Voc.", 73, mono="top", min_pitch=45,
-        max_pitch=84,  # C6: above that it's vocal chops/effects, not singing
-    ),
-    "other": PartSpec("Synth / Other", "Syn.", 81, min_pitch=48),
-    "guitar": PartSpec("Guitar", "Gtr.", 27, min_pitch=40),
-    "piano": PartSpec("Piano", "Pno.", 0, grand_staff=True),
-    "bass": PartSpec(
-        "Bass", "Bass", 38, mono="bottom",
-        max_pitch=55,  # G3: higher detections are overtones / kick bleed
-        written_octave_up=True,
-    ),
-}
-
-
-def _mono(name, abbrev, program, **kw):
-    return PartSpec(name, abbrev, program, mono="top", **kw)
-
-
-def _bass(name, abbrev, program):
-    return PartSpec(name, abbrev, program, mono="bottom", written_octave_up=True)
-
-
-# MuScriptor instrument labels, in (roughly orchestral) score order.
-INSTRUMENT_SPECS: dict[str, PartSpec] = {
-    "voice": _mono("Voice (melody)", "Voc.", 73),
-    "flutes": _mono("Flute", "Fl.", 73),
-    "oboe": _mono("Oboe", "Ob.", 68),
-    "english_horn": _mono("English Horn", "E.H.", 69),
-    "clarinet": _mono("Clarinet", "Cl.", 71),
-    "bassoon": _mono("Bassoon", "Bsn.", 70),
-    "soprano_and_alto_sax": _mono("Alto Sax", "A.Sx.", 65),
-    "tenor_sax": _mono("Tenor Sax", "T.Sx.", 66),
-    "baritone_sax": _mono("Baritone Sax", "B.Sx.", 67),
-    "french_horn": _mono("Horn", "Hn.", 60),
-    "trumpet": _mono("Trumpet", "Tpt.", 56),
-    "trombone": _mono("Trombone", "Tbn.", 57),
-    "tuba": _mono("Tuba", "Tba.", 58),
-    "brass_section": PartSpec("Brass", "Brass", 61),
-    "synth_lead": _mono("Synth Lead", "Lead", 81),
-    "synth_pad": PartSpec("Synth Pad", "Pad", 89),
-    "orchestra_hit": PartSpec("Orchestra Hit", "Hit", 55),
-    "chromatic_percussion": PartSpec("Mallets / Bells", "Mal.", 9),
-    "timpani": PartSpec("Timpani", "Timp.", 47, mono="bottom"),
-    "acoustic_guitar": PartSpec("Acoustic Guitar", "A.Gtr.", 25),
-    "clean_electric_guitar": PartSpec("Electric Guitar", "E.Gtr.", 27),
-    "distorted_electric_guitar": PartSpec("Distorted Guitar", "D.Gtr.", 30),
-    "acoustic_piano": PartSpec("Piano", "Pno.", 0, grand_staff=True),
-    "electric_piano": PartSpec("Electric Piano", "E.Pno.", 4, grand_staff=True),
-    "organ": PartSpec("Organ", "Org.", 19, grand_staff=True),
-    "orchestral_harp": PartSpec("Harp", "Hp.", 46, grand_staff=True),
-    "violin": _mono("Violin", "Vln.", 40),
-    "viola": _mono("Viola", "Vla.", 41),
-    "cello": _mono("Cello", "Vc.", 42),
-    "string_ensemble": PartSpec("Strings", "Str.", 48),
-    "synth_strings": PartSpec("Synth Strings", "S.Str.", 50),
-    "contrabass": _bass("Contrabass", "Cb.", 43),
-    "acoustic_bass": _bass("Acoustic Bass", "A.Bass", 32),
-    "electric_bass": _bass("Bass", "Bass", 33),
-}
-
-_ORDER = list(STEM_SPECS) + list(INSTRUMENT_SPECS)
-
-
-def spec_for(part: str) -> PartSpec:
-    if part in STEM_SPECS:
-        return STEM_SPECS[part]
-    if part in INSTRUMENT_SPECS:
-        return INSTRUMENT_SPECS[part]
-    return PartSpec(part.replace("_", " ").title(), part[:4] + ".", 0)
-
-
-def score_order(parts) -> list[str]:
-    return sorted(parts, key=lambda p: _ORDER.index(p) if p in _ORDER else len(_ORDER))
-
 
 # ------------------------------------------------------------- note cleanup
 
 
-def _cluster_by_onset(events: list[dict]) -> list[list[dict]]:
-    clusters: list[list[dict]] = []
+def _cluster_by_onset(events: list[NoteEvent]) -> list[list[NoteEvent]]:
+    clusters: list[list[NoteEvent]] = []
     for ev in sorted(events, key=lambda e: e["onset_time"]):
         if clusters and ev["onset_time"] - clusters[-1][0]["onset_time"] < ONSET_CLUSTER_SEC:
             clusters[-1].append(ev)
@@ -144,18 +41,18 @@ def _cluster_by_onset(events: list[dict]) -> list[list[dict]]:
     return clusters
 
 
-def _monophonic(events: list[dict], keep: str) -> list[dict]:
+def _monophonic(events: list[NoteEvent], keep: str) -> list[NoteEvent]:
     """Reduce to a single line: the top note (melody) or bottom note (bass) of
     each onset, each note cut off where the next one starts."""
     pick = max if keep == "top" else min
     line = [dict(pick(c, key=lambda e: e["midi_note"])) for c in _cluster_by_onset(events)]
-    for cur, nxt in zip(line, line[1:]):
+    for cur, nxt in zip(line, line[1:], strict=False):
         cur["offset_time"] = min(cur["offset_time"], nxt["onset_time"])
     line = [e for e in line if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC / 2]
 
     # A sustained sung/bass note often gets re-detected as many short repeats
     # (vibrato, syllables); fold those back into one held note.
-    merged: list[dict] = []
+    merged: list[NoteEvent] = []
     for ev in line:
         prev = merged[-1] if merged else None
         if (
@@ -169,7 +66,7 @@ def _monophonic(events: list[dict], keep: str) -> list[dict]:
     return merged
 
 
-def clean(events: list[dict], spec: PartSpec, simplify: bool) -> list[dict]:
+def clean(events: list[NoteEvent], spec: PartSpec, simplify: bool) -> list[NoteEvent]:
     events = [e for e in events if spec.min_pitch <= e["midi_note"] <= spec.max_pitch]
     if simplify:
         events = [e for e in events if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC]
@@ -189,7 +86,7 @@ def _spell(midi: int, flats: bool) -> pitch.Pitch:
 
 
 def _build_staff(
-    events: list[dict],
+    events: list[NoteEvent],
     timing: Timing,
     k: key.Key,
     *,
@@ -236,13 +133,13 @@ def _build_staff(
     return staff
 
 
-def _auto_clef(events: list[dict]) -> clef.Clef:
+def _auto_clef(events: list[NoteEvent]) -> clef.Clef:
     """Treble or bass, whichever fits where this instrument actually plays."""
     median = float(np.median([e["midi_note"] for e in events]))
     return clef.TrebleClef() if median >= 57 else clef.BassClef()
 
 
-def _detect_key(events: list[dict]) -> key.Key:
+def _detect_key(events: list[NoteEvent]) -> key.Key:
     """Krumhansl key-finding over all detected pitches, weighted by duration."""
     s = stream.Stream()
     for ev in events:
@@ -254,7 +151,7 @@ def _detect_key(events: list[dict]) -> key.Key:
 
 
 def build_score(
-    part_events: dict[str, list[dict]],
+    part_events: dict[str, list[NoteEvent]],
     timing: Timing,
     title: str,
     simplify: bool,

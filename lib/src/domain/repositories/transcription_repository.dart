@@ -1,6 +1,8 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../dto/entities/transcription/instrument_detection_entity.dart';
 import '../dto/entities/transcription/instrument_hint_entity.dart';
+import '../dto/entities/transcription/server_status_entity.dart';
 import '../dto/entities/transcription/sheet_entity.dart';
 import '../dto/entities/transcription/transcription_job_entity.dart';
 import '../dto/params/transcription/transcription_params_entity.dart';
@@ -24,6 +26,25 @@ abstract interface class TranscriptionRepository {
   Future<Result<SheetEntity>> transcribeAgain(
     TranscribeAgainParamsEntity params,
   );
+
+  /// Which instruments a recording has (seconds), to choose which of them
+  /// to isolate.
+  Future<Result<InstrumentDetectionEntity>> detectFile(
+    DetectFileParamsEntity params,
+  );
+
+  /// The same for a saved job's recording.
+  Future<Result<InstrumentDetectionEntity>> detectAgain(String jobId);
+
+  /// Isolates and transcribes the chosen instruments: minutes, mostly
+  /// isolating (about a fifth of the song's length per instrument).
+  Future<Result<SheetEntity>> transcribeDetection(
+    TranscribeDetectionParamsEntity params,
+  );
+
+  /// The server's GPU and progress, live. Ends or errors when the
+  /// connection drops (the server isn't running).
+  Stream<ServerStatusEntity> watchStatus();
 
   /// Seconds: no AI, just the sheet rebuilt from saved notes.
   Future<Result<SheetEntity>> rescore(RescoreParamsEntity params);

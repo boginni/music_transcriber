@@ -1,6 +1,7 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -28,6 +29,7 @@ class TranscribeStore extends ChangeNotifier
 
   bool get isBusy =>
       _state is TranscribeTranscribingState ||
+      _state is TranscribeDetectingState ||
       _state is TranscribeLoadingSheetState;
 }
 
@@ -40,6 +42,14 @@ sealed class TranscribeState {
     String title,
     TranscriptionOptionsEntity options,
   ) = TranscribeTranscribingState;
+
+  factory TranscribeState.detecting(String title) = TranscribeDetectingState;
+
+  factory TranscribeState.choosing(
+    InstrumentDetectionEntity detection, {
+    required Set<String> initial,
+    SheetEntity? previous,
+  }) = TranscribeChoosingState;
 
   factory TranscribeState.loadingSheet() = TranscribeLoadingSheetState;
 
@@ -58,6 +68,30 @@ class TranscribeTranscribingState extends TranscribeState {
 
   final String title;
   final TranscriptionOptionsEntity options;
+}
+
+/// Finding which instruments a recording has (seconds).
+class TranscribeDetectingState extends TranscribeState {
+  const TranscribeDetectingState(this.title);
+
+  final String title;
+}
+
+/// The user chooses which detected instruments to isolate and transcribe.
+class TranscribeChoosingState extends TranscribeState {
+  const TranscribeChoosingState(
+    this.detection, {
+    required this.initial,
+    this.previous,
+  });
+
+  final InstrumentDetectionEntity detection;
+
+  /// Ticked to begin with.
+  final Set<String> initial;
+
+  /// The sheet shown before, back on cancel.
+  final SheetEntity? previous;
 }
 
 /// Reopening or re-scoring: no AI, seconds.

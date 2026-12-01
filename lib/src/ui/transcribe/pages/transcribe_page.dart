@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import '../components/gpu_status_component.dart';
+import '../components/instrument_choice_component.dart';
 import '../components/library_list_component.dart';
 import '../components/player_panel_component.dart';
 import '../components/score/score_view_component.dart';
@@ -15,6 +17,7 @@ import '../components/transcribe_progress_component.dart';
 import '../components/transcribe_welcome_component.dart';
 import '../controllers/library_store.dart';
 import '../controllers/player_controller.dart';
+import '../controllers/server_status_store.dart';
 import '../controllers/transcribe_controller.dart';
 import '../controllers/transcribe_store.dart';
 
@@ -39,6 +42,8 @@ class _TranscribePageState extends State<TranscribePage> {
   PlayerController get player => controller.playerController;
 
   LibraryStore get libraryStore => controller.libraryController.store;
+
+  ServerStatusStore get statusStore => controller.statusController.store;
 
   @override
   void initState() {
@@ -118,6 +123,12 @@ class _TranscribePageState extends State<TranscribePage> {
           appBar: AppBar(
             title: Text(context.l10n.transcribe_title),
             actions: [
+              ListenableBuilder(
+                listenable: statusStore,
+                builder: (context, child) =>
+                    GpuStatusComponent(status: statusStore.status),
+              ),
+              const SizedBox(width: 16),
               Padding(
                 padding: const .only(right: 12),
                 child: FilledButton.icon(
@@ -196,8 +207,33 @@ class _TranscribePageState extends State<TranscribePage> {
   Widget body() {
     return switch (store.state) {
       TranscribeIdleState() => TranscribeWelcomeComponent(library: library()),
-      final TranscribeTranscribingState state => TranscribeProgressComponent(
-        transcribing: state,
+      final TranscribeTranscribingState state => ListenableBuilder(
+        listenable: statusStore,
+        builder: (context, child) => TranscribeProgressComponent(
+          title: state.title,
+          options: state.options,
+          status: statusStore.status,
+        ),
+      ),
+      TranscribeDetectingState(:final title) => ListenableBuilder(
+        listenable: statusStore,
+        builder: (context, child) => TranscribeProgressComponent(
+          title: title,
+          detecting: true,
+          status: statusStore.status,
+        ),
+      ),
+      final TranscribeChoosingState state => ListenableBuilder(
+        listenable: statusStore,
+        builder: (context, child) => InstrumentChoiceComponent(
+          key: ValueKey(state.detection.id),
+          detection: state.detection,
+          initial: state.initial,
+          fast: controller.optionsStore.fast,
+          status: statusStore.status,
+          onTranscribe: controller.transcribeChosen,
+          onCancel: controller.cancelChoice,
+        ),
       ),
       TranscribeLoadingSheetState() => const TranscribeProgressComponent(),
       TranscribeFailureState(:final failure) => TranscribeFailureComponent(

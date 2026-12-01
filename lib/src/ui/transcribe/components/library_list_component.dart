@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../controllers/library_store.dart';
+import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
 /// Saved transcriptions, newest first: tap to reopen, bin to delete.
@@ -81,7 +82,7 @@ class TranscriptionJobTileComponent extends StatelessWidget {
     return [
       [
         job.engine.shortLabel(context),
-        if (job.separated) l10n.mode_separated else l10n.mode_raw,
+        job.separation.shortLabel(context),
         if (job.fast) l10n.mode_fast,
       ].join(', '),
       [

@@ -6,6 +6,8 @@ import 'controllers/library_controller.dart';
 import 'controllers/library_store.dart';
 import 'controllers/player_controller.dart';
 import 'controllers/player_store.dart';
+import 'controllers/server_status_controller.dart';
+import 'controllers/server_status_store.dart';
 import 'controllers/sheet_options_store.dart';
 import 'controllers/transcribe_controller.dart';
 import 'controllers/transcribe_options_store.dart';
@@ -50,6 +52,10 @@ class TranscribeRoute extends AppRoute {
     playerController: PlayerController(
       AppDependencies.get(),
       store: PlayerStore(),
+    ),
+    statusController: ServerStatusController(
+      AppDependencies.get(),
+      store: ServerStatusStore(),
     ),
   );
 

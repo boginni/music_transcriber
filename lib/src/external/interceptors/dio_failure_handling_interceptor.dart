@@ -14,6 +14,10 @@ class DioFailureHandlingInterceptor extends Interceptor {
   /// How long the server may take to answer.
   final Duration receiveTimeout;
 
+  /// `RequestOptions.extra` key: a [Duration] overriding [receiveTimeout]
+  /// for one request (e.g. a transcription that runs for an hour).
+  static const receiveTimeoutKey = 'receive_timeout';
+
   bool validateStatus(int? status) {
     return status != null && (status >= 200 && status < 300);
   }
@@ -24,7 +28,8 @@ class DioFailureHandlingInterceptor extends Interceptor {
       options.copyWith(
         baseUrl: baseUrl,
         connectTimeout: const Duration(seconds: 5),
-        receiveTimeout: receiveTimeout,
+        receiveTimeout:
+            options.extra[receiveTimeoutKey] as Duration? ?? receiveTimeout,
         sendTimeout: const Duration(seconds: 5),
       ),
       handler,

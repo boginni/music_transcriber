@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
+import 'detected_instrument_entity.dart';
 import 'score_entity.dart';
+import 'separation_mode.dart';
 import 'timing_entity.dart';
 import 'transcription_engine.dart';
 
@@ -12,8 +14,12 @@ class SheetEntity {
   final String title;
   final TranscriptionEngine engine;
 
-  /// Whether instruments were separated (Demucs) before transcribing.
-  final bool separated;
+  /// What the engine heard.
+  final SeparationMode separation;
+
+  /// Instruments found and cut out ([SeparationMode.instruments]), most
+  /// present first; otherwise empty.
+  final List<DetectedInstrumentEntity> detected;
   final bool simplify;
   final TimingEntity timing;
 
@@ -33,7 +39,8 @@ class SheetEntity {
     required this.id,
     required this.title,
     required this.engine,
-    required this.separated,
+    required this.separation,
+    required this.detected,
     required this.simplify,
     required this.timing,
     required this.key,
