@@ -20,7 +20,15 @@ class TranscribeProgressComponent extends StatelessWidget {
     this.detecting = false,
     this.opening = false,
     this.status,
+    this.onCancel,
+    this.cancelling = false,
   });
+
+  /// Stops the analysis / transcription; null: it can't be stopped.
+  final VoidCallback? onCancel;
+
+  /// Asked to stop, waiting for the server to.
+  final bool cancelling;
 
   /// The recording's; null: just loading a sheet.
   final String? title;
@@ -78,6 +86,17 @@ class TranscribeProgressComponent extends StatelessWidget {
                 ..._task(context, task),
               const SizedBox(height: 8),
               GpuStatusComponent(status: status),
+              if (onCancel != null)
+                OutlinedButton.icon(
+                  onPressed: cancelling ? null : onCancel,
+                  icon: cancelling
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.close),
+                  label: Text(cancelling ? l10n.cancelling : l10n.cancel),
+                ),
             ],
           ),
         ),

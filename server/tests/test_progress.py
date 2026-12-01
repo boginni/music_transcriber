@@ -58,3 +58,26 @@ def test_given_isolations_and_transcriptions_then_each_phase_has_its_own_progres
     assert snap["loading"] == "SAM Audio"
     p.loading(None)
     assert p.snapshot()["loading"] is None
+
+
+def test_given_a_cancel_then_the_task_stops_at_its_next_step_or_update():
+    import pytest
+
+    from transcriber.progress import Cancelled
+
+    p = Progress()
+    assert not p.cancel()  # nothing running
+    p.begin("song", [Step("isolate", "piano"), Step("transcribe", "piano")])
+    p.step("isolate", "piano")
+    p.update(0.3)
+
+    assert p.cancel()
+    assert p.snapshot()["cancelling"]
+    with pytest.raises(Cancelled):
+        p.update(0.4)
+    with pytest.raises(Cancelled):
+        p.step("transcribe", "piano")
+
+    p.begin("next song", [Step("decode")])  # the next task starts clean
+    p.step("decode")
+    p.update(0.5)

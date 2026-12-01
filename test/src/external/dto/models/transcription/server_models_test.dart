@@ -1,6 +1,8 @@
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/instrument_detection_model.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/server_status_model.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/transcription_job_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -87,4 +89,24 @@ void main() {
     expect(status.gpu, isNull);
     expect(status.task, isNull);
   });
+
+  test(
+    'given a saved job from an engine the app no longer has '
+    'then it still opens (as MuScriptor) instead of breaking the library',
+    () {
+      final job = TranscriptionJobModel.fromJson({
+        'id': 'abcdef012345',
+        'title': 'Song',
+        'created': 1796150748.0,
+        'duration': 51.4,
+        'engine': 'yourmt3',
+        'separation': 'none',
+        'separated': false,
+        'parts': ['acoustic_piano'],
+      });
+
+      expect(job.engine, TranscriptionEngine.muscriptor);
+      expect(job.parts, ['acoustic_piano']);
+    },
+  );
 }

@@ -338,6 +338,8 @@ class _TranscribePageState extends State<TranscribePage> {
           title: state.title,
           options: state.options,
           status: statusStore.status,
+          onCancel: controller.cancelWork,
+          cancelling: controller.store.cancelling,
         ),
       ),
       TranscribeOpeningState(:final title) => ListenableBuilder(
@@ -371,6 +373,8 @@ class _TranscribePageState extends State<TranscribePage> {
           title: title,
           detecting: true,
           status: statusStore.status,
+          onCancel: controller.cancelWork,
+          cancelling: controller.store.cancelling,
         ),
       ),
       final TranscribeChoosingState state => ListenableBuilder(
@@ -378,6 +382,15 @@ class _TranscribePageState extends State<TranscribePage> {
         builder: (context, child) => ClipAnalysisComponent(
           key: ValueKey(state.detection.id),
           detection: state.detection,
+          recording: state.choice.recording,
+          clip: state.choice.clip,
+          player: player.store,
+          onPlay: () => player.playRange(
+            state.choice.clip.start,
+            state.choice.clip.end,
+          ),
+          onPause: player.pause,
+          onSeek: player.seek,
           separation: state.separation,
           initial: state.initial,
           fast: controller.optionsStore.fast,

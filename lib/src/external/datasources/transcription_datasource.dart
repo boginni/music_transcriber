@@ -143,6 +143,10 @@ class TranscriptionDatasource {
     await dio.post('/gpu/unload');
   }
 
+  Future<void> cancelTask() async {
+    await dio.post('/task/cancel');
+  }
+
   /// The server's GPU and progress, every half second while connected. Ends
   /// (or errors) when the connection drops.
   Stream<ServerStatusEntity> watchStatus() async* {

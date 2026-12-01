@@ -142,6 +142,7 @@
     "retry": "Retry",
     "delete": "Delete",
     "cancel": "Cancel",
+    "cancelling": "Cancelling…",
     "delete_score_title": "Delete this score?",
     "delete_score_content": "\"{title}\" and its audio will be removed from the server.",
     "@delete_score_content": {
@@ -429,6 +430,14 @@
     "reason_electronic": "Recommended: the raw recording with the instruments named. Synths blur when cut out of the mix.",
     "reason_solo": "Recommended: the raw recording. With one instrument, cutting it out only loses detail.",
     "reason_ensemble": "Recommended: each instrument isolated, then transcribed on its own.",
+    "raw_instruments_named": "The transcriber is told about: {names}",
+    "@raw_instruments_named": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
     "recommended": "Recommended",
     "instruments_to_name": "Instruments to tell the transcriber about (none ticked: it decides)",
     "instruments_to_isolate": "Instruments to isolate: about {time} each on your GPU",

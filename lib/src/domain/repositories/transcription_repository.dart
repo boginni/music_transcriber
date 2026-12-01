@@ -54,6 +54,10 @@ abstract interface class TranscriptionRepository {
   /// Unloads the AI models from the GPU now.
   Future<Result<void>> unloadModels();
 
+  /// Stops the running analysis / transcription (within seconds): its
+  /// request then fails and nothing is saved.
+  Future<Result<void>> cancelTask();
+
   /// The server's GPU and progress, live. Ends or errors when the
   /// connection drops (the server isn't running).
   Stream<ServerStatusEntity> watchStatus();

@@ -49,7 +49,7 @@ from .audio.pipeline import Engine, NoNotesFound, Options, Separation
 from .config import MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
 from .notation.parts import spec_for
-from .progress import progress
+from .progress import Cancelled, progress
 from .service import Busy, InvalidRequest, TranscriberService
 from .sheet import NothingSelected
 
@@ -76,6 +76,7 @@ app.add_exception_handler(NoNotesFound, _error(422))
 app.add_exception_handler(NotEnoughGpuMemory, _error(503))
 app.add_exception_handler(GpuUnavailable, _error(503))
 app.add_exception_handler(Busy, _error(409))
+app.add_exception_handler(Cancelled, _error(409))
 
 
 def _options(
@@ -160,6 +161,14 @@ def transcribe_draft(
     s: TranscriberService = Depends(service),
 ):
     return s.transcribe_draft(job_id, options, simplify, start, end)
+
+
+@app.post("/task/cancel")
+def cancel_task():
+    """Stops the running analysis / transcription within seconds; its
+    request then fails with 409 and nothing is saved (a draft stays, to
+    retry)."""
+    return {"cancelled": progress.cancel()}
 
 
 @app.post("/gpu/unload")

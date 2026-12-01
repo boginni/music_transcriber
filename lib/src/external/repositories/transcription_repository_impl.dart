@@ -136,6 +136,16 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   }
 
   @override
+  Future<Result<void>> cancelTask() async {
+    try {
+      await datasource.cancelTask();
+      return const Result.success();
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
   Stream<ServerStatusEntity> watchStatus() => datasource.watchStatus();
 
   @override

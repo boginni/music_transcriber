@@ -411,6 +411,85 @@ void main() {
     );
 
     test(
+      'given a part being analyzed '
+      'when cancelled '
+      'then the server is told to stop and the part is shown again',
+      () async {
+        final analysis = Completer<Result<InstrumentDetectionEntity>>();
+        when(
+          () => repository.analyzeClip(any()),
+        ).thenAnswer((_) => analysis.future);
+        when(
+          repository.cancelTask,
+        ).thenAnswer((_) async => const Result.success());
+        await controller.pickRecording('Audio');
+
+        final analyzing = controller.analyzeClip(_clip);
+        expect(controller.store.state, isA<TranscribeDetectingState>());
+        await controller.cancelWork();
+        expect(controller.store.cancelling, isTrue);
+        verify(repository.cancelTask).called(1);
+
+        analysis.complete(const Result.failure(TestFailure()));
+        await analyzing;
+        final state = controller.store.state as TranscribeClippingState;
+        expect(state.choice.clip, _clip);
+        expect(controller.store.cancelling, isFalse);
+      },
+    );
+
+    test(
+      'given a transcription '
+      'when cancelled '
+      'then the choice it was started from is shown again, nothing opened',
+      () async {
+        final transcription = Completer<Result<SheetEntity>>();
+        when(
+          () => repository.transcribeClip(any()),
+        ).thenAnswer((_) => transcription.future);
+        when(
+          repository.cancelTask,
+        ).thenAnswer((_) async => const Result.success());
+        await controller.pickRecording('Audio');
+        await controller.analyzeClip(_clip);
+
+        final transcribing = controller.transcribeChosen({
+          'acoustic_piano',
+        }, SeparationMode.instruments);
+        expect(controller.store.state, isA<TranscribeTranscribingState>());
+        await controller.cancelWork();
+        transcription.complete(const Result.failure(TestFailure()));
+        await transcribing;
+
+        expect(controller.store.state, isA<TranscribeChoosingState>());
+        expect(controller.store.sheet, isNull);
+      },
+    );
+
+    test(
+      'given a transcription that finished before the cancel reached it '
+      'then its sheet is shown anyway',
+      () async {
+        final transcription = Completer<Result<SheetEntity>>();
+        when(
+          () => repository.transcribeClip(any()),
+        ).thenAnswer((_) => transcription.future);
+        when(
+          repository.cancelTask,
+        ).thenAnswer((_) async => const Result.success());
+        await controller.pickRecording('Audio');
+
+        final transcribing = controller.transcribeRaw(_clip);
+        await controller.cancelWork();
+        transcription.complete(Result.success(_sheet(id: _detection.id)));
+        await transcribing;
+
+        expect(controller.store.state, isA<TranscribeReadyState>());
+        expect(controller.store.cancelling, isFalse);
+      },
+    );
+
+    test(
       'given a part chosen '
       'when transcribed raw '
       'then there is no analysis and the engine hears the mix with the named instruments',
@@ -539,7 +618,8 @@ void main() {
         await controller.analyzeClip(_clip);
 
         final choosing = controller.store.state as TranscribeChoosingState;
-        expect(choosing.separation, SeparationMode.none);
+        // Opens on isolating; the recommendation is starred in the choice.
+        expect(choosing.separation, SeparationMode.instruments);
         expect(choosing.initial, {'synth_lead', 'electric_bass'});
 
         await controller.transcribeChosen(const {

@@ -5,11 +5,19 @@ One task runs at a time (the GPU is serialized by models.gpu_lock). A task
 is a plan of steps, each weighted by roughly how long it takes; the pipeline
 moves through them with `step(...)` and reports progress inside the current
 one with `update(fraction)`. Readers take a `snapshot()` from another thread.
+
+`cancel()` (from another thread) stops the task at its next `step` or
+`update`, which raise `Cancelled`: the work unwinds, the GPU is freed, and
+nothing is saved.
 """
 
 import threading
 import time
 from dataclasses import dataclass, field
+
+
+class Cancelled(Exception):
+    pass
 
 
 @dataclass
@@ -34,6 +42,7 @@ class _Task:
     current: int = -1
     fraction: float = 0.0  # of the current step
     loading: str | None = None  # the model being loaded, if any
+    cancelled: bool = False
 
 
 class Progress:
@@ -59,6 +68,8 @@ class Progress:
             t = self._task
             if t is None:
                 return
+            if t.cancelled:
+                raise Cancelled(f"{t.title}: cancelled")
             for i in range(t.current + 1, len(t.steps)):
                 if t.steps[i].stage == stage and t.steps[i].part == part:
                     t.current, t.fraction = i, 0.0
@@ -75,8 +86,20 @@ class Progress:
 
     def update(self, fraction: float) -> None:
         with self._lock:
-            if self._task:
-                self._task.fraction = min(max(fraction, 0.0), 1.0)
+            if t := self._task:
+                if t.cancelled:
+                    raise Cancelled(f"{t.title}: cancelled")
+                t.fraction = min(max(fraction, 0.0), 1.0)
+
+    def cancel(self) -> bool:
+        """Asks the running task to stop (it does at its next step or
+        update; a model being loaded finishes loading first). False when
+        nothing runs."""
+        with self._lock:
+            if self._task is None:
+                return False
+            self._task.cancelled = True
+            return True
 
     def end(self) -> None:
         with self._lock:
@@ -111,6 +134,7 @@ class Progress:
             return {
                 "title": t.title,
                 "loading": t.loading,
+                "cancelling": t.cancelled,
                 "phases": phases,
                 "stage": step.stage if step else None,
                 "part": step.part if step else None,

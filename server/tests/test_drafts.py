@@ -170,3 +170,24 @@ def test_given_raw_mode_then_drums_are_not_named_to_the_engine(client, pipeline)
 
     assert r.status_code == 200, r.text
     assert pipeline.calls[-1].hints == ("acoustic_piano",)
+
+
+def test_given_a_transcription_cancelled_then_409_nothing_saved_and_the_draft_stays(client, svc):
+    from transcriber.progress import progress
+
+    rec = _open(client)
+    real = svc._transcribe
+
+    def cancelled_midway(mix, options, log):
+        progress.step("transcribe")
+        assert client.post("/task/cancel").json() == {"cancelled": True}
+        progress.update(0.5)  # the pipeline's next report stops it
+
+    svc._transcribe = cancelled_midway
+    r = client.post(f"/drafts/{rec['id']}/transcribe", data={"separation": "none"})
+    assert r.status_code == 409 and "cancelled" in r.json()["detail"]
+    assert client.get("/jobs").json() == []
+    assert client.post("/task/cancel").json() == {"cancelled": False}  # nothing runs
+
+    svc._transcribe = real
+    assert client.post(f"/drafts/{rec['id']}/transcribe", data={}).status_code == 200

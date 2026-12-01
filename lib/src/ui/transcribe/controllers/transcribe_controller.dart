@@ -189,6 +189,35 @@ class TranscribeController {
     }
   }
 
+  /// Stops the analysis / transcription running on the server; once its
+  /// request comes back, the step it was started from is shown again.
+  Future<void> cancelWork() async {
+    final state = store.state;
+    if (state is! TranscribeDetectingState &&
+        state is! TranscribeTranscribingState) {
+      return;
+    }
+    store.cancelling = true;
+    final result = await repository.cancelTask();
+    if (result.isFailure) {
+      store.cancelling = false; // not stopped: its result still comes
+    }
+  }
+
+  /// When the work came back after [cancelWork]: shows [before] again and
+  /// says so. Work that finished before the cancel reached it is kept.
+  bool _cancelled(Result<Object?> result, {required TranscribeState before}) {
+    if (!store.cancelling) {
+      return false;
+    }
+    store.cancelling = false;
+    if (result.isSuccess) {
+      return false;
+    }
+    store.state = before;
+    return true;
+  }
+
   /// Analyzes [clip] of the recording being clipped (seconds): its
   /// instruments, style and the recommended way to transcribe it, for the
   /// user to confirm ([transcribeChosen]).
@@ -210,6 +239,9 @@ class TranscribeController {
         clip: choice.clip,
       ),
     );
+    if (_cancelled(result, before: TranscribeState.clipping(choice))) {
+      return;
+    }
     if (result.isFailure) {
       store.state = TranscribeState.failure(result.failure);
       result.failure.throwError();
@@ -220,7 +252,8 @@ class TranscribeController {
     store.state = TranscribeState.choosing(
       choice,
       detection,
-      separation: recommended?.separation ?? optionsStore.separation,
+      // Isolating first: the recommendation is starred, one tap away.
+      separation: SeparationMode.instruments,
       // Instruments the user named win over the recommendation.
       initial: hints.isNotEmpty
           ? {...hints, ...detection.suggested.where((id) => id == 'drums')}
@@ -312,6 +345,7 @@ class TranscribeController {
     ClipChoice choice,
     TranscriptionOptionsEntity options,
   ) async {
+    final before = store.state; // choosing, or the part (raw)
     playerController.pause();
     store.state = TranscribeState.transcribing(
       choice.recording.title,
@@ -324,6 +358,9 @@ class TranscribeController {
         options: options,
       ),
     );
+    if (_cancelled(result, before: before)) {
+      return;
+    }
     if (result.isSuccess) {
       unawaited(libraryController.load()); // it's in the library now
     }

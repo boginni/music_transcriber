@@ -116,7 +116,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
                   child: SizedBox(
                     height: 140,
                     child: CustomPaint(
-                      painter: _WaveformPainter(
+                      painter: WaveformPainter(
                         peaks: recording.peaks,
                         start: _s(_clip.start) / _total,
                         end: _s(_clip.end) / _total,
@@ -234,8 +234,10 @@ String formatClipTime(Duration d) {
   return '$minutes:${seconds.toStringAsFixed(1).padLeft(4, '0')}';
 }
 
-class _WaveformPainter extends CustomPainter {
-  _WaveformPainter({
+/// A recording's waveform ([peaks], 0..1), the part from [start] to [end]
+/// highlighted and a playhead at [position] (fractions of the recording).
+class WaveformPainter extends CustomPainter {
+  WaveformPainter({
     required this.peaks,
     required this.start,
     required this.end,
@@ -294,7 +296,7 @@ class _WaveformPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WaveformPainter old) =>
+  bool shouldRepaint(WaveformPainter old) =>
       old.peaks != peaks ||
       old.start != start ||
       old.end != end ||

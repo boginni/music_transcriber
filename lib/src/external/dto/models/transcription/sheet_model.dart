@@ -3,11 +3,11 @@ import 'dart:typed_data';
 import '../../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
-import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import 'history_model.dart';
 import 'recording_model.dart';
 import 'score_model.dart';
 import 'timing_model.dart';
+import 'transcription_engine_model.dart';
 
 class SheetModel extends SheetEntity {
   const SheetModel({
@@ -40,7 +40,7 @@ class SheetModel extends SheetEntity {
     return SheetModel(
       id: json['id'] as String,
       title: json['title'] as String,
-      engine: TranscriptionEngine.values.byName(json['engine'] as String),
+      engine: transcriptionEngineFromJson(json['engine']),
       separation: SeparationMode.fromJson(
         json['separation'],
         separated: json['separated'] as bool,

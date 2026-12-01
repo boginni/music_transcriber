@@ -2,21 +2,30 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import '../controllers/player_store.dart';
+import 'clip_preview_component.dart';
 import 'gpu_status_component.dart';
 import 'separation_mode_l10n.dart';
 import 'task_progress_l10n.dart';
 
-/// An analyzed part: its style, the recommended way to transcribe it, and
-/// the instruments found. The user confirms or changes the mode and the
-/// instruments (isolated, or named to the engine on the raw recording),
-/// seeing how long it will take.
+/// An analyzed part: its style, the recommended way to transcribe it
+/// (starred), and how long it will take. Isolating lists the instruments
+/// found to tick; the raw recording shows the part, playable (the
+/// recommended instruments are still named to the engine).
 class ClipAnalysisComponent extends StatefulWidget {
   const ClipAnalysisComponent({
     super.key,
     required this.detection,
+    required this.recording,
+    required this.clip,
+    required this.player,
+    required this.onPlay,
+    required this.onPause,
+    required this.onSeek,
     required this.separation,
     required this.initial,
     required this.fast,
@@ -27,6 +36,14 @@ class ClipAnalysisComponent extends StatefulWidget {
   });
 
   final InstrumentDetectionEntity detection;
+
+  /// The part analyzed, previewed when transcribing the raw recording.
+  final RecordingEntity recording;
+  final ClipEntity clip;
+  final PlayerStore player;
+  final VoidCallback onPlay;
+  final VoidCallback onPause;
+  final ValueChanged<Duration> onSeek;
   final SeparationMode separation;
   final Set<String> initial;
 
@@ -105,60 +122,19 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
                 for (final mode in SeparationMode.values)
                   ButtonSegment(
                     value: mode,
-                    label: Text(mode.label(context)),
+                    label: Text(
+                      mode == recommended?.separation
+                          ? '${mode.label(context)} · ${l10n.recommended}'
+                          : mode.label(context),
+                    ),
                     icon: mode == recommended?.separation
                         ? const Icon(Icons.star, size: 16)
-                        : null,
-                    tooltip: mode == recommended?.separation
-                        ? l10n.recommended
                         : null,
                   ),
               ],
               selected: {_separation},
               onSelectionChanged: (s) => setState(() => _separation = s.first),
             ),
-            const SizedBox(height: 16),
-            if (_separation == SeparationMode.stems)
-              Text(l10n.stems_fixed)
-            else ...[
-              Text(
-                _isolating
-                    ? l10n.instruments_to_isolate(
-                        formatDuration(detection.estimate.isolate),
-                      )
-                    : l10n.instruments_to_name,
-                style: context.textTheme.titleSmall,
-              ),
-              Text(
-                l10n.detector_overhears,
-                style: context.textTheme.bodySmall,
-              ),
-              for (final i in detection.instruments)
-                if (_isolating || !i.isDrums)
-                  CheckboxListTile(
-                    key: ValueKey('instrument-${i.id}'),
-                    value: _chosen.contains(i.id),
-                    onChanged: (v) => setState(
-                      () =>
-                          v ?? false ? _chosen.add(i.id) : _chosen.remove(i.id),
-                    ),
-                    title: Text(i.name),
-                    subtitle: Text(
-                      [
-                        if (i.share > 0)
-                          l10n.instrument_share((i.share * 100).round()),
-                        if (i.isDrums) l10n.drums_playback_only,
-                      ].join(' · '),
-                    ),
-                    secondary: SizedBox(
-                      width: 48,
-                      child: LinearProgressIndicator(
-                        value: i.share,
-                        minHeight: 4,
-                      ),
-                    ),
-                  ),
-            ],
             const SizedBox(height: 16),
             Row(
               children: [
@@ -189,6 +165,67 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            if (_separation == SeparationMode.stems)
+              Text(l10n.stems_fixed)
+            else if (_separation == SeparationMode.none) ...[
+              ClipPreviewComponent(
+                recording: widget.recording,
+                clip: widget.clip,
+                player: widget.player,
+                onPlay: widget.onPlay,
+                onPause: widget.onPause,
+                onSeek: widget.onSeek,
+              ),
+              if (_sent.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l10n.raw_instruments_named(
+                    [
+                      for (final i in detection.instruments)
+                        if (_sent.contains(i.id)) i.name,
+                    ].join(', '),
+                  ),
+                  style: context.textTheme.bodySmall,
+                ),
+              ],
+            ] else ...[
+              Text(
+                _isolating
+                    ? l10n.instruments_to_isolate(
+                        formatDuration(detection.estimate.isolate),
+                      )
+                    : l10n.instruments_to_name,
+                style: context.textTheme.titleSmall,
+              ),
+              Text(
+                l10n.detector_overhears,
+                style: context.textTheme.bodySmall,
+              ),
+              for (final i in detection.instruments)
+                CheckboxListTile(
+                  key: ValueKey('instrument-${i.id}'),
+                  value: _chosen.contains(i.id),
+                  onChanged: (v) => setState(
+                    () => v ?? false ? _chosen.add(i.id) : _chosen.remove(i.id),
+                  ),
+                  title: Text(i.name),
+                  subtitle: Text(
+                    [
+                      if (i.share > 0)
+                        l10n.instrument_share((i.share * 100).round()),
+                      if (i.isDrums) l10n.drums_playback_only,
+                    ].join(' · '),
+                  ),
+                  secondary: SizedBox(
+                    width: 48,
+                    child: LinearProgressIndicator(
+                      value: i.share,
+                      minHeight: 4,
+                    ),
+                  ),
+                ),
+            ],
             const SizedBox(height: 16),
             Center(child: GpuStatusComponent(status: widget.status)),
           ],

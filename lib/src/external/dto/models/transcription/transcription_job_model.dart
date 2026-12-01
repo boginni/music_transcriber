@@ -1,8 +1,8 @@
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
-import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 
 import 'recording_model.dart';
+import 'transcription_engine_model.dart';
 
 class TranscriptionJobModel extends TranscriptionJobEntity {
   const TranscriptionJobModel({
@@ -29,7 +29,7 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
       duration: duration == null
           ? null
           : Duration(milliseconds: (duration * 1000).round()),
-      engine: TranscriptionEngine.values.byName(json['engine'] as String),
+      engine: transcriptionEngineFromJson(json['engine']),
       separation: SeparationMode.fromJson(
         json['separation'],
         separated: json['separated'] as bool,

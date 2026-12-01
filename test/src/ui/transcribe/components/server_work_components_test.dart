@@ -1,6 +1,8 @@
 import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/player_store.dart';
 import 'package:music_transcriber/src/ui/transcribe/components/gpu_status_component.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/ui/transcribe/components/clip_analysis_component.dart';
@@ -47,6 +49,19 @@ const _detection = InstrumentDetectionEntity(
   ),
 );
 
+const _recording = RecordingEntity(
+  id: 'fedcba987654',
+  title: 'song',
+  duration: Duration(minutes: 6),
+  peaks: [0.1, 0.5, 1, 0.5, 0.1, 0.3],
+  url: 'http://s/recording.wav',
+);
+
+const _clip = ClipEntity(
+  start: Duration(seconds: 30),
+  end: Duration(seconds: 50),
+);
+
 Future<void> _pump(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1200, 1000);
   tester.view.devicePixelRatio = 1;
@@ -60,15 +75,23 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 void main() {
   testWidgets(
     'given an electronic part analyzed '
-    'when isolating is picked instead and instruments ticked '
-    'then the estimate follows and drums alone cannot be transcribed',
+    'when it opens on isolating and the starred raw recording is picked '
+    'then the instruments list gives way to the playable part',
     (tester) async {
       (Set<String>, SeparationMode)? sent;
+      var played = false;
+      Duration? seeked;
       await _pump(
         tester,
         ClipAnalysisComponent(
           detection: _detection,
-          separation: _detection.recommended!.separation,
+          recording: _recording,
+          clip: _clip,
+          player: PlayerStore(),
+          onPlay: () => played = true,
+          onPause: () {},
+          onSeek: (to) => seeked = to,
+          separation: SeparationMode.instruments,
           initial: _detection.recommended!.instruments.toSet(),
           fast: false,
           status: null,
@@ -80,12 +103,10 @@ void main() {
 
       expect(find.text('Sounds like electronic music'), findsOneWidget);
       expect(find.textContaining('Synths blur'), findsOneWidget);
-      // Raw recording: drums aren't offered, the whole run is one estimate.
-      expect(find.text('Drums'), findsNothing);
-      expect(find.text('Estimated time: 1:10'), findsOneWidget);
-
-      await tester.tap(find.text('Each instrument isolated'));
-      await tester.pump();
+      // Isolating first; the recommended mode is starred.
+      expect(find.text('Raw recording · Recommended'), findsOneWidget);
+      expect(find.text('Drums'), findsOneWidget);
+      expect(find.byKey(const ValueKey('clip-preview')), findsNothing);
       expect(find.text('Estimated time: 3:10'), findsOneWidget); // 60+80+50
       await tester.tap(find.text('Drums'));
       await tester.pump();
@@ -99,12 +120,24 @@ void main() {
       );
       await tester.tap(find.text('Transcribe'));
       expect(sent, isNull);
-
       await tester.tap(find.text('Piano'));
       await tester.pump();
+
+      // Raw recording: no list, the part to listen to, one estimate.
+      await tester.tap(find.text('Raw recording · Recommended'));
+      await tester.pump();
+      expect(find.byType(CheckboxListTile), findsNothing);
+      final preview = find.byKey(const ValueKey('clip-preview'));
+      expect(preview, findsOneWidget);
+      expect(find.text('The transcriber is told about: Piano'), findsOneWidget);
+      expect(find.text('Estimated time: 1:10'), findsOneWidget);
+      await tester.tapAt(tester.getCenter(preview));
+      expect(seeked, const Duration(seconds: 40)); // the middle of 0:30-0:50
+      expect(played, isFalse);
+
       await tester.tap(find.text('Transcribe'));
-      expect(sent!.$1, {'acoustic_piano', 'drums'});
-      expect(sent!.$2, SeparationMode.instruments);
+      expect(sent!.$1, {'acoustic_piano'});
+      expect(sent!.$2, SeparationMode.none);
     },
   );
 

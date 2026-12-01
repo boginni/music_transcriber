@@ -23,6 +23,16 @@ class TranscribeStore extends ChangeNotifier
   @override
   TranscribeState get value => _state;
 
+  bool _cancelling = false;
+
+  /// The running analysis / transcription was asked to stop.
+  bool get cancelling => _cancelling;
+
+  set cancelling(bool value) {
+    _cancelling = value;
+    notifyListeners();
+  }
+
   /// The sheet on screen, if any.
   SheetEntity? get sheet => switch (_state) {
     TranscribeReadyState(:final sheet) => sheet,
