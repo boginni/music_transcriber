@@ -23,6 +23,7 @@ class RecordingClipComponent extends StatefulWidget {
     required this.onSeek,
     required this.onPlayClip,
     required this.onAnalyze,
+    required this.onTranscribeRaw,
     required this.onCancel,
   });
 
@@ -36,6 +37,10 @@ class RecordingClipComponent extends StatefulWidget {
   final ValueChanged<Duration> onSeek;
   final ValueChanged<ClipEntity> onPlayClip;
   final ValueChanged<ClipEntity> onAnalyze;
+
+  /// Transcribes the part straight away, the engine hearing the raw mix (no
+  /// analysis: the user already knows the song works that way).
+  final ValueChanged<ClipEntity> onTranscribeRaw;
   final VoidCallback onCancel;
 
   /// Shorter parts are refused by the server.
@@ -198,6 +203,14 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
                 TextButton(
                   onPressed: widget.onCancel,
                   child: Text(l10n.cancel),
+                ),
+                Tooltip(
+                  message: l10n.transcribe_raw_tooltip,
+                  child: OutlinedButton.icon(
+                    onPressed: () => widget.onTranscribeRaw(_clip),
+                    icon: const Icon(Icons.graphic_eq),
+                    label: Text(l10n.transcribe_raw),
+                  ),
                 ),
                 FilledButton.icon(
                   onPressed: () => widget.onAnalyze(_clip),

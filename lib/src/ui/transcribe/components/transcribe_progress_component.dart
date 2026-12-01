@@ -182,10 +182,13 @@ class TranscribeProgressComponent extends StatelessWidget {
         SeparationMode.stems => [l10n.step_separating],
         SeparationMode.instruments => [l10n.step_isolating],
       },
-      if (options.engine == TranscriptionEngine.muscriptor)
-        l10n.step_muscriptor(options.fast ? 15 : 35)
-      else
-        l10n.step_piano,
+      switch (options.engine) {
+        TranscriptionEngine.muscriptor => l10n.step_muscriptor(
+          options.fast ? 15 : 35,
+        ),
+        TranscriptionEngine.piano => l10n.step_piano,
+        TranscriptionEngine.yourmt3 => l10n.step_yourmt3,
+      },
     ].join(l10n.steps_then);
   }
 }

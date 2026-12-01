@@ -74,3 +74,23 @@ def test_given_a_lower_need_then_it_runs_in_less_vram():
     models.available_gb = lambda: 10.0
 
     assert models.use("isolator", need_gb=8.6) == 10.0
+
+
+def test_given_a_model_in_its_own_process_when_unloaded_then_the_process_is_ended():
+    class Worker:
+        closed = False
+
+        def close(self):
+            self.closed = True
+
+    models = _Models()
+    models.budget_gb = 15.0
+    models.available_gb = lambda: 15.0
+    worker = models._get("yourmt3", Worker)
+
+    models.use("isolator")  # 11 + 2 fit: it stays
+    assert not worker.closed
+    models._get("isolator", object)
+    models.use("muscriptor")  # 5 + 11 + 2 don't fit: both go, oldest first
+    assert worker.closed
+    assert models.loaded() == []

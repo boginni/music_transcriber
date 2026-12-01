@@ -27,7 +27,7 @@ from .io import rms
 from .models import free_cache, gpu_lock
 from .timing import Timing, detect_timing
 
-Engine = Literal["muscriptor", "piano"]
+Engine = Literal["muscriptor", "piano", "yourmt3"]
 Separation = Literal["none", "stems", "instruments"]
 
 MIN_PART_NOTES = 12  # fewer than this is noise, not a part
@@ -52,6 +52,7 @@ RATE = {
     "separate": 0.1,  # Demucs, all stems at once
     "transcribe": 0.15,  # MuScriptor, per part (fast: ~0.06)
     "piano": 0.03,
+    "yourmt3": 0.1,  # 0.04 (solo piano) to 0.16 (dense rock)
 }
 MODEL_LOAD_S = {"detector": 15.0, "isolator": 30.0, "muscriptor": 10.0}
 
@@ -156,7 +157,7 @@ def transcribe(mix: np.ndarray, options: Options, log: Log = print) -> Transcrip
 def _plan(duration: float, options: Options) -> list[Step]:
     """The steps the progress bar starts with (refined as parts are known)."""
     w = {k: v * duration for k, v in RATE.items()}
-    engine = "piano" if options.engine == "piano" else "transcribe"
+    engine = {"piano": "piano", "yourmt3": "yourmt3"}.get(options.engine, "transcribe")
     steps = [Step("beats", None, w["beats"])]
     match options.separation:
         case "instruments" if options.hints:
@@ -177,7 +178,10 @@ def _transcribe_part(audio: np.ndarray, options: Options, part: str | None) -> l
     instead of guessing between similar ones."""
     if options.engine == "piano":
         return engines.piano_notes(audio)
-    found = engines.muscriptor_notes(audio, options.fast, [part] if part else None)
+    if options.engine == "yourmt3":
+        found = engines.yourmt3_notes(audio)
+    else:
+        found = engines.muscriptor_notes(audio, options.fast, [part] if part else None)
     return [e for evs in found.values() for e in evs]
 
 
@@ -185,6 +189,8 @@ def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
     progress.step("transcribe")
     if options.engine == "piano":
         result.parts["piano"] = engines.piano_notes(mix)
+    elif options.engine == "yourmt3":
+        result.parts = engines.yourmt3_notes(mix, list(options.hints) or None)
     else:
         result.parts = engines.muscriptor_notes(mix, options.fast, list(options.hints) or None)
     log(f"transcribe ({options.engine}, raw): {sorted(result.parts)}")

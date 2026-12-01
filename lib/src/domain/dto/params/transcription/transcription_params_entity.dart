@@ -6,12 +6,13 @@ import '../../entities/transcription/separation_mode.dart';
 import '../../entities/transcription/transcription_engine.dart';
 
 /// Whether instrument hints mean anything for these options: MuScriptor
-/// hearing the raw recording looks for them, and instrument separation cuts
-/// them out. Demucs stems are fixed.
+/// hearing the raw recording looks for them (YourMT3 names its broad classes
+/// after them), and instrument separation cuts them out. Demucs stems are
+/// fixed.
 bool optionsUseHints(TranscriptionEngine engine, SeparationMode separation) {
   return switch (separation) {
     SeparationMode.instruments => true,
-    SeparationMode.none => engine == TranscriptionEngine.muscriptor,
+    SeparationMode.none => engine != TranscriptionEngine.piano,
     SeparationMode.stems => false,
   };
 }

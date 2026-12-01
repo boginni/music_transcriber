@@ -59,9 +59,10 @@ The pipeline (`audio/`):
 | `stems.py` | `separation=stems`: six fixed stems | **Demucs** htdemucs_6s |
 | `instruments.py` | `separation=instruments`: which instruments play, then each one cut out of the mix | **PE-A-Frame** (Meta 2025) detects, **SAM Audio** (Meta 2025) isolates |
 | `cleanup.py` | after transcribing: merges re-struck notes that have no new attack in the audio; finds notes two parts double (hidden from the smaller part on the sheet, an option) | |
-| `engines.py` | audio → notes | **MuScriptor** (Kyutai/Mirelo 2026) or the **ByteDance piano model** (2020) |
+| `engines.py` | audio → notes | **MuScriptor** (Kyutai/Mirelo 2026), **YourMT3+** (2024) or the **ByteDance piano model** (2020) |
+| `yourmt3.py` | runs YourMT3+ in its own environment (`workers/yourmt3`, it pins older transformers/numpy) as a subprocess; maps its 13 broad classes to instrument labels, preferring the ones named | **YourMT3+** |
 
-Options per transcription: `engine` (`muscriptor` | `piano`), `separation` (`none`: the raw
+Options per transcription: `engine` (`muscriptor` | `yourmt3` | `piano`), `separation` (`none`: the raw
 recording; `stems`: Demucs' stems; `instruments`: detect → isolate → transcribe each, told
 which instrument it is), `instruments=a,b` (name the instruments instead of detecting
 them), `fast` (MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk
@@ -80,6 +81,10 @@ second and pin the JSON the app's models parse.
   browsers use it too), the request fails with 503 and says how much is needed.
 - MuScriptor large needs ~5 GB while working. `MUSCRIPTOR_MODEL=small|medium|large`
   (default `large`).
+- YourMT3 needs ~1-2 GB. Its first use creates `workers/yourmt3/.venv` and downloads its
+  code and weights (~560 MB) from the authors' Hugging Face Space into `models/yourmt3`;
+  to do that ahead of time: `uv sync --project workers/yourmt3`. Check its license before
+  redistributing (the Space says Apache-2.0, the GitHub repo GPL-3.0).
 - `separation=instruments` adds PE-A-Frame (~6 GB while detecting) and SAM Audio large
   (~11 GB while isolating). They don't fit on a 16 GB card together with MuScriptor, so
   each step unloads what it doesn't need (reloading takes 10-30 s).

@@ -228,6 +228,21 @@ class TranscribeController {
     );
   }
 
+  /// Transcribes [clip] right away with the engine hearing the raw mix: no
+  /// analysis, the instruments named in the options bar (if any) are used.
+  /// The raw recording becomes the options bar's choice too.
+  Future<void> transcribeRaw(ClipEntity clip) async {
+    final state = store.state;
+    if (state is! TranscribeClippingState) {
+      return;
+    }
+    optionsStore.separation = SeparationMode.none;
+    await _transcribeClip(
+      ClipChoice(state.choice.recording, clip, previous: state.choice.previous),
+      optionsStore.options(simplify: sheetOptionsStore.simplify),
+    );
+  }
+
   /// The detection plus the instruments the user named that it missed, so
   /// they can still be chosen.
   InstrumentDetectionEntity _withHints(InstrumentDetectionEntity detection) {

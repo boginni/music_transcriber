@@ -4,6 +4,8 @@
               note with its instrument. Weights are CC BY-NC 4.0.
   piano       ByteDance high-resolution piano transcription (2020): piano only,
               everything it hears becomes piano notes.
+  yourmt3     YourMT3+ (2024): multi-instrument in 13 broad classes, light and
+              fast; runs in its own process (see yourmt3.py).
 """
 
 import os
@@ -79,6 +81,29 @@ def muscriptor_notes(
                 onset_time=float(start.start_time),
                 offset_time=float(max(ev.end_time, start.start_time + 0.03)),
                 midi_note=int(start.pitch),
+            )
+        )
+    return dict(by_instrument)
+
+
+def yourmt3_notes(
+    audio: np.ndarray, instruments: list[str] | None = None
+) -> dict[str, list[NoteEvent]]:
+    """YourMT3+ on stereo SR audio, grouped by instrument label. Its classes
+    are broad: each becomes the label the user named in it (`instruments`),
+    else a default ("strings" -> string_ensemble). Drums are left out."""
+    from .yourmt3 import label
+
+    models.use("yourmt3")
+    by_instrument: dict[str, list[NoteEvent]] = defaultdict(list)
+    for n in models.yourmt3().transcribe(audio, progress.update):
+        if n["drum"]:
+            continue
+        by_instrument[label(n["program"], instruments)].append(
+            NoteEvent(
+                onset_time=float(n["onset"]),
+                offset_time=float(max(n["offset"], n["onset"] + 0.03)),
+                midi_note=int(n["pitch"]),
             )
         )
     return dict(by_instrument)

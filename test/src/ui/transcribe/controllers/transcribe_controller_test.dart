@@ -7,6 +7,7 @@ import 'package:app_template/src/domain/dto/entities/transcription/instrument_de
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/sheet_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/transcription_job_entity.dart';
@@ -406,6 +407,36 @@ void main() {
         expect(choosing.initial, {'acoustic_piano', 'drums'});
         expect(controller.store.isBusy, isFalse);
         verifyNever(() => repository.transcribeClip(any()));
+      },
+    );
+
+    test(
+      'given a part chosen '
+      'when transcribed raw '
+      'then there is no analysis and the engine hears the mix with the named instruments',
+      () async {
+        controller.optionsStore
+          ..availableHints = const [
+            InstrumentHintEntity(id: 'synth_lead', name: 'Synth lead'),
+          ]
+          ..engine = TranscriptionEngine.yourmt3
+          ..setHint('synth_lead', selected: true);
+        await controller.pickRecording('Audio');
+
+        await controller.transcribeRaw(_clip);
+
+        verifyNever(() => repository.analyzeClip(any()));
+        final params =
+            verify(
+                  () => repository.transcribeClip(captureAny()),
+                ).captured.single
+                as TranscribeClipParamsEntity;
+        expect(params.clip, _clip);
+        expect(params.options.engine, TranscriptionEngine.yourmt3);
+        expect(params.options.separation, SeparationMode.none);
+        expect(params.options.hints, ['synth_lead']);
+        expect(controller.optionsStore.separation, SeparationMode.none);
+        expect(controller.store.state, isA<TranscribeReadyState>());
       },
     );
 

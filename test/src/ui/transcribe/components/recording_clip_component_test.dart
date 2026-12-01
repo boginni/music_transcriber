@@ -20,6 +20,7 @@ void main() {
   late PlayerStore player;
   ClipEntity? transcribed;
   ClipEntity? played;
+  ClipEntity? raw;
 
   Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 900);
@@ -40,6 +41,7 @@ void main() {
               onSeek: (_) {},
               onPlayClip: (clip) => played = clip,
               onAnalyze: (clip) => transcribed = clip,
+              onTranscribeRaw: (clip) => raw = clip,
               onCancel: () {},
             ),
           ),
@@ -52,6 +54,7 @@ void main() {
   setUp(() {
     transcribed = null;
     played = null;
+    raw = null;
     player = PlayerStore()
       ..tracks = [
         MixTrack(
@@ -88,6 +91,11 @@ void main() {
       );
       expect(played, part);
       expect(transcribed, part);
+      expect(raw, isNull);
+
+      // Or straight away, the engine hearing the raw mix.
+      await tester.tap(find.text('Transcribe raw'));
+      expect(raw, part);
 
       await tester.tap(find.text('Whole recording'));
       await tester.pump();

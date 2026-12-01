@@ -22,6 +22,8 @@
     "engine_piano": "Piano model (2020, piano only)",
     "engine_muscriptor_short": "MuScriptor",
     "engine_piano_short": "Piano model",
+    "engine_yourmt3": "YourMT3 (2024, broad instrument classes, fast)",
+    "engine_yourmt3_short": "YourMT3",
     "separation_label": "Hear:",
     "separation_none": "Raw recording",
     "separation_stems": "Demucs stems",
@@ -72,6 +74,7 @@
         }
     },
     "step_piano": "piano model: a few seconds",
+    "step_yourmt3": "YourMT3: about 6 s per minute",
     "steps_then": ", then ",
     "loading_sheet": "Loading the sheet...",
     "welcome_text": "Pick a recording to start: you'll choose the part to transcribe and how it's transcribed.",
@@ -394,6 +397,8 @@
     "note_names_tooltip": "Write each note's name above its staff",
     "note_letters": "C,D,E,F,G,A,B",
     "analyze_part": "Analyze this part",
+    "transcribe_raw": "Transcribe raw",
+    "transcribe_raw_tooltip": "Skip the analysis: the engine hears the whole mix as it is (instruments named in the options are still used)",
     "analyzing_x": "Analyzing {title}...",
     "@analyzing_x": {
         "placeholders": {

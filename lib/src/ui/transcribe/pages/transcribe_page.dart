@@ -361,6 +361,7 @@ class _TranscribePageState extends State<TranscribePage> {
           onSeek: player.seek,
           onPlayClip: (clip) => player.playRange(clip.start, clip.end),
           onAnalyze: controller.analyzeClip,
+          onTranscribeRaw: controller.transcribeRaw,
           onCancel: controller.cancel,
         ),
       ),
