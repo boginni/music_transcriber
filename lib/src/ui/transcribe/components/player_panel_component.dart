@@ -1,0 +1,198 @@
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
+import '../../../domain/dto/entities/transcription/timing_entity.dart';
+import '../../app/extensions/context_extensions.dart';
+import '../controllers/player_store.dart';
+
+/// Transport (play, seek, bar counter) plus one mixer strip per track.
+class PlayerPanelComponent extends StatelessWidget {
+  const PlayerPanelComponent({
+    super.key,
+    required this.store,
+    required this.timing,
+    required this.instruments,
+    required this.onTogglePlay,
+    required this.onSeek,
+    required this.onSource,
+    required this.onVolume,
+    required this.onInstrument,
+  });
+
+  final PlayerStore store;
+  final TimingEntity timing;
+  final List<SynthInstrumentEntity> instruments;
+  final VoidCallback onTogglePlay;
+  final ValueChanged<Duration> onSeek;
+  final void Function(MixTrack track, TrackSource source) onSource;
+  final void Function(MixTrack track, double volume) onVolume;
+  final void Function(MixTrack track, int program) onInstrument;
+
+  static String _format(Duration d) =>
+      '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final length = store.length;
+    final position = store.position;
+    final empty = length == Duration.zero;
+    return Padding(
+      padding: const .fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: .stretch,
+        children: [
+          Row(
+            children: [
+              IconButton.filled(
+                iconSize: 32,
+                tooltip: store.playing ? context.l10n.pause : context.l10n.play,
+                onPressed: empty ? null : onTogglePlay,
+                icon: Icon(store.playing ? Icons.pause : Icons.play_arrow),
+              ),
+              const SizedBox(width: 12),
+              Text('${_format(position)} / ${_format(length)}'),
+              Expanded(
+                child: Slider(
+                  value: position.inMilliseconds
+                      .clamp(0, length.inMilliseconds)
+                      .toDouble(),
+                  max: length.inMilliseconds.toDouble().clamp(
+                    1,
+                    double.infinity,
+                  ),
+                  onChanged: empty
+                      ? null
+                      : (v) => onSeek(Duration(milliseconds: v.round())),
+                ),
+              ),
+              SizedBox(
+                width: 110,
+                child: Text(
+                  context.l10n.bar_x(timing.barAt(store.audibleSeconds)),
+                  style: context.textTheme.titleMedium,
+                ),
+              ),
+              if (store.loading)
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final t in store.tracks)
+                TrackStripComponent(
+                  track: t,
+                  instruments: instruments,
+                  onSource: (s) => onSource(t, s),
+                  onVolume: (v) => onVolume(t, v),
+                  onInstrument: (p) => onInstrument(t, p),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One track: what it plays, with which instrument, how loud.
+class TrackStripComponent extends StatelessWidget {
+  const TrackStripComponent({
+    super.key,
+    required this.track,
+    required this.instruments,
+    required this.onSource,
+    required this.onVolume,
+    required this.onInstrument,
+  });
+
+  final MixTrack track;
+  final List<SynthInstrumentEntity> instruments;
+  final ValueChanged<TrackSource> onSource;
+  final ValueChanged<double> onVolume;
+  final ValueChanged<int> onInstrument;
+
+  String _name(BuildContext context) => switch (track.id) {
+    MixTrack.mixId when !track.hasSynth => context.l10n.full_recording,
+    MixTrack.drumsId when !track.hasSynth => context.l10n.drums,
+    _ => track.name,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSynth = track.hasSynth;
+    final known = instruments.any((i) => i.program == track.program);
+    return Card.outlined(
+      margin: .zero,
+      child: Padding(
+        padding: const .all(8),
+        child: SizedBox(
+          width: 290,
+          child: Column(
+            crossAxisAlignment: .start,
+            spacing: 4,
+            children: [
+              Text(_name(context), style: context.textTheme.titleSmall),
+              SegmentedButton<TrackSource>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: [
+                  ButtonSegment(
+                    value: TrackSource.off,
+                    label: Text(context.l10n.source_off),
+                  ),
+                  if (hasSynth)
+                    ButtonSegment(
+                      value: TrackSource.synth,
+                      label: Text(context.l10n.source_synth),
+                      tooltip: context.l10n.source_synth_tooltip,
+                    ),
+                  if (track.originalUrl != null)
+                    ButtonSegment(
+                      value: TrackSource.original,
+                      label: Text(context.l10n.source_original),
+                      tooltip: context.l10n.source_original_tooltip,
+                    ),
+                ],
+                selected: {track.source},
+                onSelectionChanged: (s) => onSource(s.first),
+              ),
+              if (hasSynth)
+                DropdownButton<int>(
+                  isExpanded: true,
+                  isDense: true,
+                  value: known ? track.program : null,
+                  hint: Text(context.l10n.instrument),
+                  onChanged: track.loading
+                      ? null
+                      : (p) {
+                          if (p != null && p != track.program) {
+                            onInstrument(p);
+                          }
+                        },
+                  items: [
+                    for (final i in instruments)
+                      DropdownMenuItem(value: i.program, child: Text(i.name)),
+                  ],
+                ),
+              Row(
+                children: [
+                  const Icon(Icons.volume_up, size: 18),
+                  Expanded(
+                    child: Slider(value: track.volume, onChanged: onVolume),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

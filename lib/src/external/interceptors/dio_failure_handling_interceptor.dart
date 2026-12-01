@@ -4,7 +4,15 @@ import '../../domain/environment.dart';
 import '../architecture/data_failures.dart';
 
 class DioFailureHandlingInterceptor extends Interceptor {
-  DioFailureHandlingInterceptor();
+  DioFailureHandlingInterceptor({
+    this.baseUrl = Environment.baseUrl,
+    this.receiveTimeout = const Duration(seconds: 7),
+  });
+
+  final String baseUrl;
+
+  /// How long the server may take to answer.
+  final Duration receiveTimeout;
 
   bool validateStatus(int? status) {
     return status != null && (status >= 200 && status < 300);
@@ -14,9 +22,9 @@ class DioFailureHandlingInterceptor extends Interceptor {
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     super.onRequest(
       options.copyWith(
-        baseUrl: Environment.baseUrl,
+        baseUrl: baseUrl,
         connectTimeout: const Duration(seconds: 5),
-        receiveTimeout: const Duration(seconds: 7),
+        receiveTimeout: receiveTimeout,
         sendTimeout: const Duration(seconds: 5),
       ),
       handler,

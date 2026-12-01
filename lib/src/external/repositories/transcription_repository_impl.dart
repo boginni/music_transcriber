@@ -1,0 +1,92 @@
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+
+import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../domain/dto/entities/transcription/sheet_entity.dart';
+import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
+import '../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../domain/repositories/transcription_repository.dart';
+import '../datasources/transcription_datasource.dart';
+
+class TranscriptionRepositoryImpl implements TranscriptionRepository {
+  final TranscriptionDatasource datasource;
+
+  const TranscriptionRepositoryImpl(this.datasource);
+
+  @override
+  Future<Result<List<InstrumentHintEntity>>> getInstrumentHints() async {
+    try {
+      return Result.success(await datasource.getInstrumentHints());
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<List<TranscriptionJobEntity>>> getJobs() async {
+    try {
+      return Result.success(await datasource.getJobs());
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> openJob(String jobId) async {
+    try {
+      return Result.success(await datasource.openJob(jobId));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteJob(String jobId) async {
+    try {
+      await datasource.deleteJob(jobId);
+      return const Result.success();
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> transcribeFile(
+    TranscribeFileParamsEntity params,
+  ) async {
+    try {
+      return Result.success(await datasource.transcribeFile(params));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> transcribeAgain(
+    TranscribeAgainParamsEntity params,
+  ) async {
+    try {
+      return Result.success(await datasource.transcribeAgain(params));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> rescore(RescoreParamsEntity params) async {
+    try {
+      return Result.success(await datasource.rescore(params));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<void>> setInstrument(SetInstrumentParamsEntity params) async {
+    try {
+      await datasource.setInstrument(params);
+      return const Result.success();
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+}

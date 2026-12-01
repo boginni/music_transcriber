@@ -1,0 +1,96 @@
+import 'dart:typed_data';
+
+import 'score_entity.dart';
+import 'timing_entity.dart';
+import 'transcription_engine.dart';
+
+/// A transcription ready to read and play: the server's answer to
+/// transcribing, re-scoring or reopening a job.
+class SheetEntity {
+  /// The job id: reopens, re-scores or re-transcribes this one.
+  final String id;
+  final String title;
+  final TranscriptionEngine engine;
+
+  /// Whether instruments were separated (Demucs) before transcribing.
+  final bool separated;
+  final bool simplify;
+  final TimingEntity timing;
+
+  /// Detected key, e.g. "A minor".
+  final String key;
+
+  /// Every part found, in score order (also the ones not on the sheet).
+  final List<SheetPartEntity> parts;
+  final List<SkippedPartEntity> skipped;
+  final String mixUrl;
+  final String? drumsUrl;
+  final String midiUrl;
+  final String musicXmlUrl;
+  final ScoreEntity score;
+
+  const SheetEntity({
+    required this.id,
+    required this.title,
+    required this.engine,
+    required this.separated,
+    required this.simplify,
+    required this.timing,
+    required this.key,
+    required this.parts,
+    required this.skipped,
+    required this.mixUrl,
+    required this.drumsUrl,
+    required this.midiUrl,
+    required this.musicXmlUrl,
+    required this.score,
+  });
+
+  Iterable<SheetPartEntity> get includedParts => parts.where((p) => p.included);
+}
+
+class SheetPartEntity {
+  final String id;
+  final String name;
+
+  /// Notes detected for this part.
+  final int noteCount;
+
+  /// Whether it is on the sheet.
+  final bool included;
+
+  /// The separated recording of this part, if instruments were separated.
+  final String? originalUrl;
+
+  /// General MIDI program it is played with.
+  final int program;
+
+  /// What it sounds like, flat: start_s, end_s, midi, start_s, ...
+  /// Empty when it is not on the sheet.
+  final Float64List playNotes;
+
+  const SheetPartEntity({
+    required this.id,
+    required this.name,
+    required this.noteCount,
+    required this.included,
+    required this.originalUrl,
+    required this.program,
+    required this.playNotes,
+  });
+}
+
+/// A part that was found but left out (nearly silent, too few notes).
+class SkippedPartEntity {
+  final String id;
+  final String name;
+  final String reason;
+  final String? originalUrl;
+
+  const SkippedPartEntity({
+    required this.id,
+    required this.name,
+    required this.reason,
+    required this.originalUrl,
+  });
+}

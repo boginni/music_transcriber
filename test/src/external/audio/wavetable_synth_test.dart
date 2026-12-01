@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:app_template/src/ui/transcribe/synth.dart';
+import 'package:app_template/src/external/audio/wavetable_synth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,7 +10,11 @@ void main() {
     expect(frames, greaterThan(1.5 * sampleRate));
     int peak(double from, double to) {
       var m = 0;
-      for (var i = (from * sampleRate).round(); i < (to * sampleRate).round(); i++) {
+      for (
+        var i = (from * sampleRate).round();
+        i < (to * sampleRate).round();
+        i++
+      ) {
         m = m < pcm[i * 2].abs() ? pcm[i * 2].abs() : m;
       }
       return m;
@@ -38,7 +42,5 @@ void main() {
     final sw = Stopwatch()..start();
     synthesize(Float64List.fromList(notes), 48);
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
-    // ignore: avoid_print
-    print('3000 notes rendered in ${sw.elapsedMilliseconds} ms');
   });
 }

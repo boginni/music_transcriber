@@ -1,0 +1,86 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../domain/dto/entities/picked_file_entity.dart';
+import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+
+/// How the next transcription runs (the options bar), and what it runs on.
+class TranscribeOptionsStore extends ChangeNotifier
+    implements ValueListenable<TranscribeOptionsStore> {
+  @override
+  TranscribeOptionsStore get value => this;
+
+  TranscriptionEngine _engine = TranscriptionEngine.muscriptor;
+  bool _separate = false;
+  bool _fast = false;
+  final Set<String> _hints = {};
+  List<InstrumentHintEntity> _availableHints = const [];
+  PickedFileEntity? _file;
+
+  TranscriptionEngine get engine => _engine;
+
+  bool get separate => _separate;
+
+  bool get fast => _fast;
+
+  /// Instrument ids MuScriptor is told to look for (empty = any).
+  Set<String> get hints => Set.unmodifiable(_hints);
+
+  /// Instruments MuScriptor knows, from the server (empty while unknown).
+  List<InstrumentHintEntity> get availableHints => _availableHints;
+
+  /// The recording last picked on this device.
+  PickedFileEntity? get file => _file;
+
+  /// Hints only apply to MuScriptor hearing the raw recording.
+  bool get hintsApply =>
+      _engine == TranscriptionEngine.muscriptor &&
+      !_separate &&
+      _availableHints.isNotEmpty;
+
+  set engine(TranscriptionEngine value) {
+    _engine = value;
+    notifyListeners();
+  }
+
+  set separate(bool value) {
+    _separate = value;
+    notifyListeners();
+  }
+
+  set fast(bool value) {
+    _fast = value;
+    notifyListeners();
+  }
+
+  set availableHints(List<InstrumentHintEntity> value) {
+    _availableHints = value;
+    notifyListeners();
+  }
+
+  set file(PickedFileEntity? value) {
+    _file = value;
+    notifyListeners();
+  }
+
+  void setHint(String id, {required bool selected}) {
+    selected ? _hints.add(id) : _hints.remove(id);
+    notifyListeners();
+  }
+
+  void clearHints() {
+    _hints.clear();
+    notifyListeners();
+  }
+
+  TranscriptionOptionsEntity options({required bool simplify}) {
+    return TranscriptionOptionsEntity(
+      engine: _engine,
+      separate: _separate,
+      simplify: simplify,
+      fast: _engine == TranscriptionEngine.muscriptor && _fast,
+      hints: hintsApply ? _hints.toList() : const [],
+    );
+  }
+}

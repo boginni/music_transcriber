@@ -12,5 +12,156 @@
     "url": "Url",
     "loading": "Loading",
     "end_of_history": "End of history",
-    "showing_x_history": "{count, plural, =0{Empty history} =1{one item in the history} other{showing {count} items in History}}"
+    "showing_x_history": "{count, plural, =0{Empty history} =1{one item in the history} other{showing {count} items in History}}",
+    "transcribe_title": "Music Transcriber",
+    "pick_audio_file": "Pick audio file",
+    "audio_files": "Audio",
+    "saved_scores": "Saved scores",
+    "engine_label": "Engine:",
+    "engine_muscriptor": "MuScriptor (2026, any instruments)",
+    "engine_piano": "Piano model (2020, piano only)",
+    "engine_muscriptor_short": "MuScriptor",
+    "engine_piano_short": "Piano model",
+    "separate_instruments": "Separate instruments first",
+    "separate_instruments_tooltip": "Off: the engine hears the raw recording.\nOn: Demucs splits it into vocals/guitar/piano/bass/other first and each is transcribed on its own.",
+    "instruments_auto": "Instruments: auto-detect",
+    "instruments_named": "Instruments: {names}",
+    "@instruments_named": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "instruments_auto_option": "Auto-detect (any instrument)",
+    "instruments_tooltip": "Tell MuScriptor which instruments the song has. It often hears a part but labels it inconsistently (a synth as strings, guitar or bass); naming the instruments puts those notes on the right staff.",
+    "fast_mode": "Fast mode",
+    "fast_mode_tooltip": "Transcribes 4 chunks at once: ~2.5x faster, slightly worse where the 5-second chunks meet.",
+    "transcribe_again": "Transcribe again",
+    "on_the_sheet": "On the sheet:",
+    "notes_detected": "{count} notes detected",
+    "@notes_detected": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "simplify": "Simplify",
+    "update_sheet": "Update sheet",
+    "transcribing_x": "Transcribing {title}...",
+    "@transcribing_x": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "step_separating": "separating instruments",
+    "step_muscriptor": "MuScriptor: about {seconds} s per minute of busy music",
+    "@step_muscriptor": {
+        "placeholders": {
+            "seconds": {
+                "type": "int"
+            }
+        }
+    },
+    "step_piano": "piano model: a few seconds",
+    "steps_then": ", then ",
+    "loading_sheet": "Loading the sheet...",
+    "welcome_text": "Choose an engine above, then pick a recording.\nLeave \"Separate instruments first\" off to give the engine the raw recording (best for solo pieces).",
+    "reopen_saved": "Or reopen a saved score",
+    "mode_separated": "separated",
+    "mode_raw": "raw",
+    "mode_fast": "fast",
+    "sheet_summary": "~{bpm} BPM, {beats}/4, {key}",
+    "@sheet_summary": {
+        "placeholders": {
+            "bpm": {
+                "type": "String"
+            },
+            "beats": {
+                "type": "int"
+            },
+            "key": {
+                "type": "String"
+            }
+        }
+    },
+    "tempo_varies": "tempo varies",
+    "seek_tip": "Tip: click anywhere on the sheet to play from there.",
+    "open_midi": "MIDI",
+    "open_musicxml": "MusicXML",
+    "open_musicxml_tooltip": "Open in MuseScore or another notation app",
+    "skipped_part": "{name}: skipped ({reason})",
+    "@skipped_part": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            },
+            "reason": {
+                "type": "String"
+            }
+        }
+    },
+    "listen_anyway": "Listen anyway",
+    "play": "Play",
+    "pause": "Pause",
+    "bar_x": "Bar {bar}",
+    "@bar_x": {
+        "placeholders": {
+            "bar": {
+                "type": "int"
+            }
+        }
+    },
+    "source_off": "Off",
+    "source_synth": "Synth",
+    "source_synth_tooltip": "Play the transcribed notes",
+    "source_original": "Original",
+    "source_original_tooltip": "Play the real recording",
+    "instrument": "Instrument",
+    "full_recording": "Full recording",
+    "drums": "Drums",
+    "no_saved_scores": "No saved scores yet.",
+    "could_not_load_saved_scores": "Could not load saved scores.",
+    "retry": "Retry",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "delete_score_title": "Delete this score?",
+    "delete_score_content": "\"{title}\" and its audio will be removed from the server.",
+    "@delete_score_content": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "told_instruments": "told: {names}",
+    "@told_instruments": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "transcriber_unreachable": "{error}\n\nIs the transcription server running at {url}?",
+    "@transcriber_unreachable": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            },
+            "url": {
+                "type": "String"
+            }
+        }
+    },
+    "playback_failed": "Playback problem: {error}",
+    "@playback_failed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    }
 }

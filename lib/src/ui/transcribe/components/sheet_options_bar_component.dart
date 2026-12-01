@@ -1,0 +1,59 @@
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/sheet_entity.dart';
+import '../controllers/sheet_options_store.dart';
+
+/// Which parts go on the sheet, and simplify; "Update sheet" applies them.
+class SheetOptionsBarComponent extends StatelessWidget {
+  const SheetOptionsBarComponent({
+    super.key,
+    required this.parts,
+    required this.store,
+    required this.enabled,
+    required this.onApply,
+  });
+
+  final List<SheetPartEntity> parts;
+  final SheetOptionsStore store;
+  final bool enabled;
+  final VoidCallback onApply;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const .symmetric(horizontal: 16, vertical: 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: .center,
+        children: [
+          Text(context.l10n.on_the_sheet),
+          for (final p in parts)
+            FilterChip(
+              label: Text('${p.name} · ${p.noteCount}'),
+              tooltip: context.l10n.notes_detected(p.noteCount),
+              selected: store.selection.contains(p.id),
+              onSelected: enabled
+                  ? (on) => store.setPart(p.id, selected: on)
+                  : null,
+            ),
+          const SizedBox(width: 16),
+          Text(context.l10n.simplify),
+          Switch(
+            value: store.simplify,
+            onChanged: enabled ? (v) => store.simplify = v : null,
+          ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: enabled && store.changed && store.selection.isNotEmpty
+                ? onApply
+                : null,
+            icon: const Icon(Icons.auto_fix_high),
+            label: Text(context.l10n.update_sheet),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,109 @@
+import 'package:app_template/src/domain/dto/entities/transcription/sheet_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/transcription_job_entity.dart';
+import 'package:app_template/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:app_template/src/external/datasources/transcription_datasource.dart';
+import 'package:app_template/src/external/repositories/transcription_repository_impl.dart';
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter_test/flutter_test.dart' hide TestFailure;
+import 'package:mocktail/mocktail.dart';
+
+class MockTranscriptionDatasource extends Mock
+    implements TranscriptionDatasource {}
+
+class MockSheetEntity extends Mock implements SheetEntity {}
+
+class MockTranscriptionJobEntity extends Mock
+    implements TranscriptionJobEntity {}
+
+void main() {
+  late MockTranscriptionDatasource datasource;
+  late TranscriptionRepositoryImpl repository;
+
+  setUp(() {
+    datasource = MockTranscriptionDatasource();
+    repository = TranscriptionRepositoryImpl(datasource);
+  });
+
+  group('getJobs', () {
+    test(
+      'given saved jobs '
+      'when getJobs is called '
+      'then returns them',
+      () async {
+        final jobs = [MockTranscriptionJobEntity()];
+        when(datasource.getJobs).thenAnswer((_) async => jobs);
+
+        final result = await repository.getJobs();
+
+        expect(result.isSuccess, isTrue);
+        expect(result.success, jobs);
+      },
+    );
+
+    test(
+      'given a datasource exception '
+      'when getJobs is called '
+      'then returns a failure Result',
+      () async {
+        when(datasource.getJobs).thenThrow(const TestFailure());
+
+        final result = await repository.getJobs();
+
+        expect(result.isFailure, isTrue);
+        expect(result.failure, isA<TestFailure>());
+      },
+    );
+  });
+
+  group('rescore', () {
+    const params = RescoreParamsEntity(
+      jobId: 'j',
+      partIds: ['piano'],
+      simplify: false,
+    );
+
+    test(
+      'given valid params '
+      'when rescore is called '
+      'then returns the new sheet',
+      () async {
+        final sheet = MockSheetEntity();
+        when(() => datasource.rescore(params)).thenAnswer((_) async => sheet);
+
+        final result = await repository.rescore(params);
+
+        expect(result.success, sheet);
+        verify(() => datasource.rescore(params)).called(1);
+      },
+    );
+
+    test(
+      'given a non-failure exception '
+      'when rescore is called '
+      'then wraps it in an UnknownFailure',
+      () async {
+        when(() => datasource.rescore(params)).thenThrow(StateError('boom'));
+
+        final result = await repository.rescore(params);
+
+        expect(result.failure, isA<UnknownFailure>());
+      },
+    );
+  });
+
+  group('deleteJob', () {
+    test(
+      'given an existing job '
+      'when deleteJob is called '
+      'then succeeds',
+      () async {
+        when(() => datasource.deleteJob('j')).thenAnswer((_) async {});
+
+        final result = await repository.deleteJob('j');
+
+        expect(result.isSuccess, isTrue);
+        verify(() => datasource.deleteJob('j')).called(1);
+      },
+    );
+  });
+}

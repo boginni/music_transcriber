@@ -2,150 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'mix_player.dart';
+import '../../../../domain/dto/entities/transcription/score_entity.dart';
 import 'score_layout.dart';
-import 'score_model.dart';
 
 /// Bundled music font (clefs, rests, accidentals). See pubspec.yaml.
 const musicFont = 'NotoMusic';
-
-/// Sheet music drawn with widgets: one painted line of music ("system") per
-/// row, a playback cursor and the sounding notes highlighted, the line being
-/// played kept in view, and a click anywhere seeks there.
-class ScoreView extends StatefulWidget {
-  const ScoreView({
-    required this.score,
-    required this.player,
-    this.staffSpace = 8,
-    super.key,
-  });
-
-  final Score score;
-  final MixPlayer? player;
-
-  /// Zoom: pixels between two staff lines.
-  final double staffSpace;
-
-  @override
-  State<ScoreView> createState() => _ScoreViewState();
-}
-
-class _ScoreViewState extends State<ScoreView> {
-  ScoreLayout? _layout;
-  List<GlobalKey> _systemKeys = const [];
-  int _followed = -1;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.player?.addListener(_follow);
-  }
-
-  @override
-  void didUpdateWidget(ScoreView old) {
-    super.didUpdateWidget(old);
-    if (old.player != widget.player) {
-      old.player?.removeListener(_follow);
-      widget.player?.addListener(_follow);
-    }
-    if (old.score != widget.score || old.staffSpace != widget.staffSpace) {
-      _layout = null;
-      _followed = -1;
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.player?.removeListener(_follow);
-    super.dispose();
-  }
-
-  ScoreLayout _layoutFor(double width) {
-    final l = _layout;
-    if (l != null && l.width == width) return l;
-    final fresh = ScoreLayout.compute(
-      widget.score,
-      width,
-      sp: widget.staffSpace,
-    );
-    _systemKeys = [for (final _ in fresh.systems) GlobalKey()];
-    _followed = -1;
-    return _layout = fresh;
-  }
-
-  /// While playing, scrolls the line under the cursor into view.
-  void _follow() {
-    final player = widget.player;
-    final layout = _layout;
-    if (player == null || layout == null || !player.playing) return;
-    final i = layout.systemAt(
-      widget.score.quartersAt(player.audiblePositionSeconds),
-    );
-    if (i < 0 || i == _followed || i >= _systemKeys.length) return;
-    _followed = i;
-    final ctx = _systemKeys[i].currentContext;
-    if (ctx == null) return;
-    Scrollable.ensureVisible(
-      ctx,
-      alignment: 0.1,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOut,
-    );
-  }
-
-  void _seek(SystemLayout system, Offset local) {
-    final player = widget.player;
-    final q = system.quartersNear(local.dx);
-    if (player == null || q == null) return;
-    final t = math.max(0.0, widget.score.secondsAt(q));
-    player.seek(Duration(microseconds: (t * 1e6).round()));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final layout = _layoutFor(constraints.maxWidth);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, system) in layout.systems.indexed)
-              GestureDetector(
-                key: _systemKeys[i],
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _seek(system, d.localPosition),
-                child: SizedBox(
-                  height: system.height,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // The engraving never changes while playing: cache it.
-                      RepaintBoundary(
-                        child: CustomPaint(
-                          painter: SystemPainter(layout, system),
-                        ),
-                      ),
-                      if (widget.player case final player?)
-                        CustomPaint(
-                          painter: _PlaybackPainter(
-                            layout: layout,
-                            system: system,
-                            player: player,
-                            cursorColor: colors.primary,
-                            noteColor: colors.tertiary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
 
 // ------------------------------------------------------------------ glyphs
 
@@ -216,7 +77,7 @@ class SystemPainter extends CustomPainter {
 
   static const ink = Color(0xFF1A1A1A);
 
-  Score get score => layout.score;
+  ScoreEntity get score => layout.score;
   double get sp => layout.sp;
 
   double staffY(int staff, num position) =>
@@ -236,7 +97,11 @@ class SystemPainter extends CustomPainter {
       final top = system.staffTops[s];
       for (var l = 0; l < 5; l++) {
         final y = top + l * sp;
-        canvas.drawLine(Offset(system.headerX, y), Offset(system.right, y), line);
+        canvas.drawLine(
+          Offset(system.headerX, y),
+          Offset(system.right, y),
+          line,
+        );
       }
       _header(canvas, s);
       for (final x in system.barLines) {
@@ -305,14 +170,14 @@ class SystemPainter extends CustomPainter {
       final bottom = system.staffTops[group.last] + 4 * sp;
       // A grand staff is labelled once, with the instrument (not "RH").
       final text = group.length > 1
-          ? staff.abbrev.replaceAll(RegExp(r'\s*RH$'), '')
-          : staff.abbrev;
+          ? staff.abbreviation.replaceAll(RegExp(r'\s*RH$'), '')
+          : staff.abbreviation;
       label(text, (top + bottom) / 2);
       labelled.addAll(group);
     }
     for (var s = 0; s < score.staves.length; s++) {
       if (!labelled.contains(s)) {
-        label(score.staves[s].abbrev, system.staffTops[s] + 2 * sp);
+        label(score.staves[s].abbreviation, system.staffTops[s] + 2 * sp);
       }
     }
   }
@@ -324,7 +189,14 @@ class SystemPainter extends CustomPainter {
       ..moveTo(x, top)
       ..cubicTo(x - w, top + sp, x, mid - sp * 1.5, x - w, mid)
       ..cubicTo(x, mid + sp * 1.5, x - w, bottom - sp, x, bottom)
-      ..cubicTo(x - w * 1.6, bottom - sp, x - w * 0.3, mid + sp * 1.5, x - w, mid)
+      ..cubicTo(
+        x - w * 1.6,
+        bottom - sp,
+        x - w * 0.3,
+        mid + sp * 1.5,
+        x - w,
+        mid,
+      )
       ..cubicTo(x - w * 0.3, mid - sp * 1.5, x - w * 1.6, top + sp, x, top)
       ..close();
     canvas.drawPath(path, Paint()..color = ink);
@@ -351,15 +223,31 @@ class SystemPainter extends CustomPainter {
   /// Clef, key signature and (first line) time signature.
   void _header(Canvas canvas, int s) {
     final staff = score.staves[s];
-    final treble = staff.clef == 'treble';
+    final treble = staff.clef == ClefEntity.treble;
     var x = system.headerX + sp * 0.5;
     if (treble) {
       // The G clef's curl sits on the G line (position 2).
-      _glyph(canvas, _Glyph.gClef, x, staffY(s, 2), size: sp * 4, color: ink, anchor: 0.25);
+      _glyph(
+        canvas,
+        _Glyph.gClef,
+        x,
+        staffY(s, 2),
+        size: sp * 4,
+        color: ink,
+        anchor: 0.25,
+      );
     } else {
       // The F clef's dots straddle the F line (position 6).
-      _glyph(canvas, _Glyph.fClef, x, staffY(s, 6), size: sp * 4, color: ink, anchor: 0.75);
-      if (staff.clef == 'bass8vb') {
+      _glyph(
+        canvas,
+        _Glyph.fClef,
+        x,
+        staffY(s, 6),
+        size: sp * 4,
+        color: ink,
+        anchor: 0.75,
+      );
+      if (staff.clef == ClefEntity.bass8vb) {
         _text(canvas, '8', x + sp * 1.1, staffY(s, -2.2), sp * 1.2);
       }
     }
@@ -379,13 +267,27 @@ class SystemPainter extends CustomPainter {
 
     if (system.first) {
       final cx = x + sp * 1.1;
-      _text(canvas, '${score.beatsPerBar}', cx, staffY(s, 6), sp * 2.4, bold: true);
+      _text(
+        canvas,
+        '${score.beatsPerBar}',
+        cx,
+        staffY(s, 6),
+        sp * 2.4,
+        bold: true,
+      );
       _text(canvas, '4', cx, staffY(s, 2), sp * 2.4, bold: true);
     }
   }
 
   /// Plain text centered on (x, y).
-  void _text(Canvas canvas, String text, double x, double y, double size, {bool bold = false}) {
+  void _text(
+    Canvas canvas,
+    String text,
+    double x,
+    double y,
+    double size, {
+    bool bold = false,
+  }) {
     final tp = TextPainter(
       text: TextSpan(
         text: text,
@@ -402,7 +304,14 @@ class SystemPainter extends CustomPainter {
   }
 
   /// [sign] with its center at (left edge [x], [y]).
-  void _accidental(Canvas canvas, String sign, double x, double y, Color color, {bool alignRight = false}) {
+  void _accidental(
+    Canvas canvas,
+    String sign,
+    double x,
+    double y,
+    Color color, {
+    bool alignRight = false,
+  }) {
     // Flats' bowls sit low: their anchor is the bowl, not the glyph center.
     final anchor = sign.startsWith('b') ? 0.12 : 0.3;
     _glyph(
@@ -441,7 +350,12 @@ class SystemPainter extends CustomPainter {
     switch (e.type) {
       case 'half':
         canvas.drawRect(
-          Rect.fromLTWH(x - sp * 0.6, staffY(s, 4) - sp * 0.5, sp * 1.2, sp * 0.5),
+          Rect.fromLTWH(
+            x - sp * 0.6,
+            staffY(s, 4) - sp * 0.5,
+            sp * 1.2,
+            sp * 0.5,
+          ),
           paint,
         );
       default:
@@ -451,12 +365,27 @@ class SystemPainter extends CustomPainter {
           '16th' => _Glyph.sixteenthRest,
           _ => _Glyph.thirtySecondRest,
         };
-        _glyph(canvas, glyph, x - sp * 0.55, staffY(s, 4), size: sp * 4, color: ink, anchor: 0.5);
+        _glyph(
+          canvas,
+          glyph,
+          x - sp * 0.55,
+          staffY(s, 4),
+          size: sp * 4,
+          color: ink,
+          anchor: 0.5,
+        );
     }
     _dots(canvas, s, el, x + sp, 5, ink);
   }
 
-  void _dots(Canvas canvas, int s, ElementLayout el, double x, int position, Color color) {
+  void _dots(
+    Canvas canvas,
+    int s,
+    ElementLayout el,
+    double x,
+    int position,
+    Color color,
+  ) {
     final p = position.isEven ? position + 1 : position; // dots sit in spaces
     for (var d = 0; d < el.element.dots; d++) {
       canvas.drawCircle(
@@ -484,11 +413,19 @@ class SystemPainter extends CustomPainter {
     final lo = positions.reduce(math.min);
     for (var p = 10; p <= hi; p += 2) {
       final y = staffY(s, p);
-      canvas.drawLine(Offset(el.x - hw * 0.85, y), Offset(el.x + hw * 0.85, y), stroke);
+      canvas.drawLine(
+        Offset(el.x - hw * 0.85, y),
+        Offset(el.x + hw * 0.85, y),
+        stroke,
+      );
     }
     for (var p = -2; p >= lo; p -= 2) {
       final y = staffY(s, p);
-      canvas.drawLine(Offset(el.x - hw * 0.85, y), Offset(el.x + hw * 0.85, y), stroke);
+      canvas.drawLine(
+        Offset(el.x - hw * 0.85, y),
+        Offset(el.x + hw * 0.85, y),
+        stroke,
+      );
     }
 
     final hollow = e.type == 'half' || e.type == 'whole';
@@ -498,7 +435,11 @@ class SystemPainter extends CustomPainter {
         ..save()
         ..translate(c.dx, c.dy)
         ..rotate(-0.35);
-      final oval = Rect.fromCenter(center: Offset.zero, width: hw * 0.92, height: sp * 0.82);
+      final oval = Rect.fromCenter(
+        center: Offset.zero,
+        width: hw * 0.92,
+        height: sp * 0.82,
+      );
       if (hollow) {
         canvas.drawOval(oval, stroke..strokeWidth = math.max(1, sp * 0.18));
       } else {
@@ -526,7 +467,9 @@ class SystemPainter extends CustomPainter {
         ..strokeWidth = math.max(1, sp * 0.12);
       final sx = el.stemUp ? el.x + hw * 0.44 : el.x - hw * 0.44;
       final fromY = staffY(s, el.stemUp ? lo : hi);
-      var toY = staffY(s, el.stemUp ? hi : lo) + (el.stemUp ? -1 : 1) * Spacing.stem * sp;
+      var toY =
+          staffY(s, el.stemUp ? hi : lo) +
+          (el.stemUp ? -1 : 1) * Spacing.stem * sp;
       final mid = staffY(s, 4);
       toY = el.stemUp ? math.min(toY, mid) : math.max(toY, mid);
       canvas.drawLine(Offset(sx, fromY), Offset(sx, toY), stemPaint);
@@ -542,8 +485,22 @@ class SystemPainter extends CustomPainter {
         final y0 = toY + dir * f * sp * 0.8;
         final path = Path()
           ..moveTo(sx, y0)
-          ..cubicTo(sx + sp * 0.2, y0 + dir * sp * 1.0, sx + sp * 1.3, y0 + dir * sp * 1.2, sx + sp * 0.9, y0 + dir * sp * 2.6)
-          ..cubicTo(sx + sp * 1.1, y0 + dir * sp * 1.6, sx + sp * 0.4, y0 + dir * sp * 1.3, sx, y0 + dir * sp * 1.0)
+          ..cubicTo(
+            sx + sp * 0.2,
+            y0 + dir * sp * 1.0,
+            sx + sp * 1.3,
+            y0 + dir * sp * 1.2,
+            sx + sp * 0.9,
+            y0 + dir * sp * 2.6,
+          )
+          ..cubicTo(
+            sx + sp * 1.1,
+            y0 + dir * sp * 1.6,
+            sx + sp * 0.4,
+            y0 + dir * sp * 1.3,
+            sx,
+            y0 + dir * sp * 1.0,
+          )
           ..close();
         canvas.drawPath(path, fill);
       }
@@ -551,11 +508,25 @@ class SystemPainter extends CustomPainter {
 
     final rightmost = el.heads.fold(0.0, (m, h) => math.max(m, h.dx));
     for (final h in el.heads) {
-      _dots(canvas, s, el, el.x + rightmost + hw * 0.5 + sp * 0.45, h.position, color);
+      _dots(
+        canvas,
+        s,
+        el,
+        el.x + rightmost + hw * 0.5 + sp * 0.45,
+        h.position,
+        color,
+      );
     }
   }
 
-  void _ties(Canvas canvas, int s, ElementLayout el, HeadLayout h, Offset c, Color color) {
+  void _ties(
+    Canvas canvas,
+    int s,
+    ElementLayout el,
+    HeadLayout h,
+    Offset c,
+    Color color,
+  ) {
     final hw = Spacing.headWidth * sp;
     // Ties curve away from the stem.
     final dir = el.stemUp ? 1.0 : -1.0;
@@ -574,70 +545,12 @@ class SystemPainter extends CustomPainter {
     if (h.note.tiesForward && el.tieToX != null) {
       arc(c.dx + hw * 0.4, el.tieToX! - hw * 0.5);
     }
-    if (el.tieFromPreviousLine && (h.note.tie == 'stop' || h.note.tie == 'continue')) {
+    if (el.tieFromPreviousLine && h.note.tiedFromBefore) {
       arc(system.musicX - sp * 0.3, c.dx - hw * 0.5);
     }
   }
 
   @override
-  bool shouldRepaint(SystemPainter old) => old.system != system || old.layout != layout;
-}
-
-/// The moving parts: cursor and highlighted sounding notes.
-class _PlaybackPainter extends CustomPainter {
-  _PlaybackPainter({
-    required this.layout,
-    required this.system,
-    required this.player,
-    required this.cursorColor,
-    required this.noteColor,
-  }) : _notes = SystemPainter(layout, system),
-       super(repaint: player);
-
-  final ScoreLayout layout;
-  final SystemLayout system;
-  final MixPlayer player;
-  final Color cursorColor;
-  final Color noteColor;
-  final SystemPainter _notes;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = player.audiblePositionSeconds;
-    if (t <= 0 && !player.playing) return;
-    final q = layout.score.quartersAt(t);
-    if (q < system.startQ || q >= system.endQ) return;
-
-    final sp = layout.sp;
-    final x = system.cursorX(q);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTRB(
-          x - sp * 0.4,
-          system.staffTops.first - sp * 1.5,
-          x + sp * 0.4,
-          system.staffTops.last + sp * 5.5,
-        ),
-        Radius.circular(sp * 0.4),
-      ),
-      Paint()..color = cursorColor.withValues(alpha: 0.35),
-    );
-
-    for (var s = 0; s < system.elements.length; s++) {
-      for (final el in system.elements[s]) {
-        final e = el.element;
-        if (e.heads.isEmpty || e.start > q) continue;
-        if (e.end <= q) continue;
-        _notes.drawNote(canvas, s, el, noteColor);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PlaybackPainter old) =>
-      old.system != system || old.layout != layout || old.player != player;
-}
-
-extension on ScoreElement {
-  List<ScoreNote> get heads => rest ? const [] : notes;
+  bool shouldRepaint(SystemPainter old) =>
+      old.system != system || old.layout != layout;
 }

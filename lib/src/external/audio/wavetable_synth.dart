@@ -1,10 +1,9 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
-
 /// A small wavetable synthesizer: turns a part's notes into audio on the
 /// device, so trying another instrument is instant and needs no server.
+/// Pure Dart: run it off the UI isolate (see SynthDatasource).
 ///
 /// Each instrument is a harmonic recipe (one cycle of its waveform) plus an
 /// envelope: plucked/struck sounds fade and get duller, bowed/blown ones hold
@@ -423,14 +422,7 @@ Float32List _table(List<double> harmonics, int maxHarmonic) {
 }
 
 /// Renders [notes] (flat: start_s, end_s, midi, start_s, ...) with [program]
-/// to interleaved stereo 16-bit PCM at [sampleRate]. Runs in a background
-/// isolate: a whole song's part takes a moment.
-Future<Int16List> renderPart(Float64List notes, int program) =>
-    compute(_render, (notes, program));
-
-Int16List _render((Float64List, int) args) => synthesize(args.$1, args.$2);
-
-@visibleForTesting
+/// to interleaved stereo 16-bit PCM at [sampleRate].
 Int16List synthesize(Float64List notes, int program) {
   final patch = patchFor(program);
   var lastEnd = 0.0;

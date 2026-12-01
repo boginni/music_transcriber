@@ -1,15 +1,19 @@
 import 'dart:math' as math;
 
-import 'score_model.dart';
+import '../../../../domain/dto/entities/transcription/score_entity.dart';
 
-/// Where everything of a [Score] goes at a given width. All lengths are in
+/// Where everything of a [ScoreEntity] goes at a given width. All lengths are in
 /// pixels; [sp] (one staff space, the gap between two staff lines) sets the
 /// zoom. Pure geometry, so it is computed once per width and drawn many times.
 class ScoreLayout {
   ScoreLayout._(this.score, this.sp, this.width, this.systems);
 
   /// Lays [score] out in lines ("systems") of whole bars that fill [width].
-  factory ScoreLayout.compute(Score score, double width, {double sp = 8}) {
+  factory ScoreLayout.compute(
+    ScoreEntity score,
+    double width, {
+    double sp = 8,
+  }) {
     final m = _Metrics(score, sp);
     final bars = [for (var b = 0; b < score.bars; b++) m.bar(b)];
 
@@ -47,7 +51,7 @@ class ScoreLayout {
     return ScoreLayout._(score, sp, width, systems);
   }
 
-  final Score score;
+  final ScoreEntity score;
   final double sp;
   final double width;
   final List<SystemLayout> systems;
@@ -161,7 +165,7 @@ class ElementLayout {
     required this.stemUp,
   });
 
-  final ScoreElement element;
+  final ScoreElementEntity element;
 
   /// Center of the (undisplaced) noteheads, or of the rest.
   final double x;
@@ -179,7 +183,7 @@ class ElementLayout {
 class HeadLayout {
   const HeadLayout(this.note, this.position, this.dx, this.accidentalColumn);
 
-  final ScoreNote note;
+  final ScoreNoteEntity note;
 
   /// Half-spaces above the staff's bottom line.
   final int position;
@@ -226,7 +230,7 @@ class _Bar {
 class _Metrics {
   _Metrics(this.score, this.sp);
 
-  final Score score;
+  final ScoreEntity score;
   final double sp;
 
   double headerWidth({required bool first}) =>
@@ -260,7 +264,7 @@ class _Metrics {
 
   /// Vertical room a staff needs above its top line and below its bottom line
   /// for the notes in [bars].
-  (double, double) _extent(ScoreStaff staff, List<_Bar> bars) {
+  (double, double) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
     var hi = 8;
     var lo = 0;
     for (final bar in bars) {
@@ -358,7 +362,11 @@ class _Metrics {
     );
   }
 
-  ElementLayout _element(ScoreStaff staff, ScoreElement el, double x) {
+  ElementLayout _element(
+    ScoreStaffEntity staff,
+    ScoreElementEntity el,
+    double x,
+  ) {
     if (el.rest || el.notes.isEmpty) {
       return ElementLayout(element: el, x: x, heads: const [], stemUp: true);
     }

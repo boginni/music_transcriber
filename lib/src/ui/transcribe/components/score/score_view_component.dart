@@ -1,0 +1,223 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../../../domain/dto/entities/transcription/score_entity.dart';
+import '../../../../domain/dto/entities/transcription/timing_entity.dart';
+import '../../controllers/player_store.dart';
+import 'score_layout.dart';
+import 'system_painter.dart';
+
+/// Sheet music drawn with widgets: one painted line of music ("system") per
+/// row, a playback cursor and the sounding notes highlighted, the line being
+/// played kept in view, and a click anywhere seeks there.
+class ScoreViewComponent extends StatefulWidget {
+  const ScoreViewComponent({
+    required this.score,
+    required this.timing,
+    required this.player,
+    required this.onSeek,
+    this.staffSpace = 8,
+    super.key,
+  });
+
+  final ScoreEntity score;
+  final TimingEntity timing;
+  final PlayerStore player;
+  final ValueChanged<Duration> onSeek;
+
+  /// Zoom: pixels between two staff lines.
+  final double staffSpace;
+
+  @override
+  State<ScoreViewComponent> createState() => _ScoreViewComponentState();
+}
+
+class _ScoreViewComponentState extends State<ScoreViewComponent> {
+  ScoreLayout? _layout;
+  List<GlobalKey> _systemKeys = const [];
+  int _followed = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.player.addListener(_follow);
+  }
+
+  @override
+  void didUpdateWidget(ScoreViewComponent old) {
+    super.didUpdateWidget(old);
+    if (old.player != widget.player) {
+      old.player.removeListener(_follow);
+      widget.player.addListener(_follow);
+    }
+    if (old.score != widget.score || old.staffSpace != widget.staffSpace) {
+      _layout = null;
+      _followed = -1;
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.player.removeListener(_follow);
+    super.dispose();
+  }
+
+  ScoreLayout _layoutFor(double width) {
+    final l = _layout;
+    if (l != null && l.width == width) return l;
+    final fresh = ScoreLayout.compute(
+      widget.score,
+      width,
+      sp: widget.staffSpace,
+    );
+    _systemKeys = [for (final _ in fresh.systems) GlobalKey()];
+    _followed = -1;
+    return _layout = fresh;
+  }
+
+  /// While playing, scrolls the line under the cursor into view.
+  void _follow() {
+    final player = widget.player;
+    final layout = _layout;
+    if (layout == null || !player.playing) {
+      return;
+    }
+    final i = layout.systemAt(
+      widget.timing.quartersAt(player.audibleSeconds),
+    );
+    if (i < 0 || i == _followed || i >= _systemKeys.length) {
+      return;
+    }
+    _followed = i;
+    final ctx = _systemKeys[i].currentContext;
+    if (ctx == null) {
+      return;
+    }
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.1,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOut,
+    );
+  }
+
+  void _seek(SystemLayout system, Offset local) {
+    final q = system.quartersNear(local.dx);
+    if (q == null) {
+      return;
+    }
+    final t = math.max(0.0, widget.timing.secondsAt(q));
+    widget.onSeek(Duration(microseconds: (t * 1e6).round()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final layout = _layoutFor(constraints.maxWidth);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, system) in layout.systems.indexed)
+              GestureDetector(
+                key: _systemKeys[i],
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => _seek(system, d.localPosition),
+                child: SizedBox(
+                  height: system.height,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // The engraving never changes while playing: cache it.
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          painter: SystemPainter(layout, system),
+                        ),
+                      ),
+                      CustomPaint(
+                        painter: _PlaybackPainter(
+                          layout: layout,
+                          timing: widget.timing,
+                          system: system,
+                          player: widget.player,
+                          cursorColor: colors.primary,
+                          noteColor: colors.tertiary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// The moving parts: cursor and highlighted sounding notes.
+class _PlaybackPainter extends CustomPainter {
+  _PlaybackPainter({
+    required this.layout,
+    required this.timing,
+    required this.system,
+    required this.player,
+    required this.cursorColor,
+    required this.noteColor,
+  }) : _notes = SystemPainter(layout, system),
+       super(repaint: player);
+
+  final ScoreLayout layout;
+  final TimingEntity timing;
+  final SystemLayout system;
+  final PlayerStore player;
+  final Color cursorColor;
+  final Color noteColor;
+  final SystemPainter _notes;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = player.audibleSeconds;
+    if (t <= 0 && !player.playing) {
+      return;
+    }
+    final q = timing.quartersAt(t);
+    if (q < system.startQ || q >= system.endQ) {
+      return;
+    }
+
+    final sp = layout.sp;
+    final x = system.cursorX(q);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTRB(
+          x - sp * 0.4,
+          system.staffTops.first - sp * 1.5,
+          x + sp * 0.4,
+          system.staffTops.last + sp * 5.5,
+        ),
+        Radius.circular(sp * 0.4),
+      ),
+      Paint()..color = cursorColor.withValues(alpha: 0.35),
+    );
+
+    for (var s = 0; s < system.elements.length; s++) {
+      for (final el in system.elements[s]) {
+        final e = el.element;
+        if (e.rest || e.notes.isEmpty || e.start > q || e.end <= q) {
+          continue;
+        }
+        _notes.drawNote(canvas, s, el, noteColor);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlaybackPainter old) =>
+      old.system != system ||
+      old.layout != layout ||
+      old.player != player ||
+      old.timing != timing;
+}

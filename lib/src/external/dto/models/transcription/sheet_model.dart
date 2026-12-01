@@ -1,0 +1,92 @@
+import 'dart:typed_data';
+
+import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
+import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
+import 'score_model.dart';
+import 'timing_model.dart';
+
+class SheetModel extends SheetEntity {
+  const SheetModel({
+    required super.id,
+    required super.title,
+    required super.engine,
+    required super.separated,
+    required super.simplify,
+    required super.timing,
+    required super.key,
+    required super.parts,
+    required super.skipped,
+    required super.mixUrl,
+    required super.drumsUrl,
+    required super.midiUrl,
+    required super.musicXmlUrl,
+    required super.score,
+  });
+
+  /// Server paths ("/files/...") become URLs under [baseUrl].
+  factory SheetModel.fromJson(
+    Map<String, dynamic> json, {
+    required String baseUrl,
+  }) {
+    String url(Object? path) => '$baseUrl$path';
+    String? optionalUrl(Object? path) => path == null ? null : url(path);
+    return SheetModel(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      engine: TranscriptionEngine.values.byName(json['engine'] as String),
+      separated: json['separated'] as bool,
+      simplify: json['simplify'] as bool,
+      timing: TimingModel.fromJson(json['timing'] as Map<String, dynamic>),
+      key: json['key'] as String,
+      parts: [
+        for (final p in (json['parts'] as List).cast<Map<String, dynamic>>())
+          SheetPartModel.fromJson(p, originalUrl: optionalUrl(p['original'])),
+      ],
+      skipped: [
+        for (final s in (json['skipped'] as List).cast<Map<String, dynamic>>())
+          SkippedPartEntity(
+            id: s['id'] as String,
+            name: s['name'] as String,
+            reason: s['reason'] as String,
+            originalUrl: optionalUrl(s['original']),
+          ),
+      ],
+      mixUrl: url(json['mix']),
+      drumsUrl: optionalUrl(json['drums']),
+      midiUrl: url(json['midi']),
+      musicXmlUrl: url(json['musicxml']),
+      score: ScoreModel.fromJson(json['score'] as Map<String, dynamic>),
+    );
+  }
+}
+
+class SheetPartModel extends SheetPartEntity {
+  const SheetPartModel({
+    required super.id,
+    required super.name,
+    required super.noteCount,
+    required super.included,
+    required super.originalUrl,
+    required super.program,
+    required super.playNotes,
+  });
+
+  factory SheetPartModel.fromJson(
+    Map<String, dynamic> json, {
+    required String? originalUrl,
+  }) {
+    final play = (json['play'] as List?)?.cast<List<dynamic>>() ?? const [];
+    return SheetPartModel(
+      id: json['id'] as String,
+      name: json['name'] as String,
+      noteCount: json['notes'] as int,
+      included: json['included'] as bool,
+      originalUrl: originalUrl,
+      program: json['program'] as int,
+      playNotes: Float64List.fromList([
+        for (final n in play)
+          for (final v in n) (v as num).toDouble(),
+      ]),
+    );
+  }
+}

@@ -1,0 +1,133 @@
+import 'dart:typed_data';
+
+import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/transcription_job_entity.dart';
+import 'package:app_template/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:app_template/src/domain/repositories/audio_repository.dart';
+import 'package:app_template/src/domain/repositories/device_runtime_repository.dart';
+import 'package:app_template/src/domain/repositories/transcription_repository.dart';
+import 'package:app_template/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:app_template/src/ui/transcribe/components/library_list_component.dart';
+import 'package:app_template/src/ui/transcribe/components/player_panel_component.dart';
+import 'package:app_template/src/ui/transcribe/components/score/score_view_component.dart';
+import 'package:app_template/src/ui/transcribe/controllers/library_controller.dart';
+import 'package:app_template/src/ui/transcribe/controllers/library_store.dart';
+import 'package:app_template/src/ui/transcribe/controllers/player_controller.dart';
+import 'package:app_template/src/ui/transcribe/controllers/player_store.dart';
+import 'package:app_template/src/ui/transcribe/controllers/sheet_options_store.dart';
+import 'package:app_template/src/ui/transcribe/controllers/transcribe_controller.dart';
+import 'package:app_template/src/ui/transcribe/controllers/transcribe_options_store.dart';
+import 'package:app_template/src/ui/transcribe/controllers/transcribe_store.dart';
+import 'package:app_template/src/ui/transcribe/pages/transcribe_page.dart';
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../../../../material_app_testing.dart';
+import '../../../fixtures/sheet_fixture.dart';
+
+class MockTranscriptionRepository extends Mock
+    implements TranscriptionRepository {}
+
+class MockDeviceRuntimeRepository extends Mock
+    implements DeviceRuntimeRepository {}
+
+class MockAudioRepository extends Mock implements AudioRepository {}
+
+class FakeSynthesizeParams extends Fake implements SynthesizeParamsEntity {}
+
+void main() {
+  late MockTranscriptionRepository repository;
+  late MockAudioRepository audio;
+  late TranscribeController controller;
+
+  setUpAll(() => registerFallbackValue(FakeSynthesizeParams()));
+
+  setUp(() {
+    repository = MockTranscriptionRepository();
+    audio = MockAudioRepository();
+    when(repository.getInstrumentHints).thenAnswer(
+      (_) async => const Result.success([
+        InstrumentHintEntity(id: 'voice', name: 'Voice'),
+      ]),
+    );
+    when(repository.getJobs).thenAnswer(
+      (_) async => Result.success([
+        TranscriptionJobEntity(
+          id: 'abcdef012345',
+          title: 'Song',
+          created: DateTime(2026, 11, 30, 20),
+          duration: const Duration(seconds: 95),
+          engine: TranscriptionEngine.muscriptor,
+          separated: false,
+          fast: true,
+          hints: const ['Voice'],
+          parts: const ['Piano', 'Bass'],
+        ),
+      ]),
+    );
+    when(() => repository.openJob(any())).thenAnswer(
+      (_) async => Result.success(
+        SheetModel.fromJson(sheetJson(), baseUrl: 'http://s'),
+      ),
+    );
+    when(() => audio.instruments).thenReturn(const [
+      SynthInstrumentEntity(program: 0, name: 'Grand Piano'),
+      SynthInstrumentEntity(program: 33, name: 'Electric Bass'),
+    ]);
+    when(() => audio.synthesize(any())).thenAnswer(
+      (_) async => Result.success(Int16List(44100 * 4)),
+    );
+    controller = TranscribeController(
+      repository,
+      MockDeviceRuntimeRepository(),
+      store: TranscribeStore(),
+      optionsStore: TranscribeOptionsStore(),
+      sheetOptionsStore: SheetOptionsStore(),
+      libraryController: LibraryController(repository, store: LibraryStore()),
+      playerController: PlayerController(audio, store: PlayerStore()),
+    );
+  });
+
+  testWidgets(
+    'given the server has saved scores '
+    'when the page opens and one is reopened '
+    'then the sheet, mixer and options are shown',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => TranscribePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Welcome: the library lists the saved score.
+      expect(find.byType(TranscriptionJobTileComponent), findsOneWidget);
+      expect(find.text('Instruments: auto-detect'), findsOneWidget);
+
+      await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScoreViewComponent), findsOneWidget);
+      expect(find.byType(PlayerPanelComponent), findsOneWidget);
+      expect(find.byType(TrackStripComponent), findsNWidgets(4));
+      expect(find.text('Full recording'), findsOneWidget);
+      expect(find.text('Piano · 300'), findsOneWidget);
+      expect(find.text('Guitar: skipped (nearly silent)'), findsOneWidget);
+      // Nothing changed yet: "Update sheet" is disabled.
+      final update = find.widgetWithText(FilledButton, 'Update sheet');
+      expect(tester.widget<FilledButton>(update).onPressed, isNull);
+
+      await tester.tap(find.text('Vocals · 40'));
+      await tester.pump();
+      expect(tester.widget<FilledButton>(update).onPressed, isNotNull);
+    },
+  );
+}

@@ -1,14 +1,23 @@
 import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 
+import '../../domain/environment.dart';
+import '../../domain/repositories/audio_repository.dart';
 import '../../domain/repositories/device_runtime_repository.dart';
 import '../../domain/repositories/shorten_url_repository.dart';
+import '../../domain/repositories/transcription_repository.dart';
+import '../../external/datasources/audio_output_datasource.dart';
 import '../../external/datasources/device_runtime_datasource.dart';
+import '../../external/datasources/recording_datasource.dart';
 import '../../external/datasources/shorten_url_datasource.dart';
+import '../../external/datasources/synth_datasource.dart';
+import '../../external/datasources/transcription_datasource.dart';
 import '../../external/interceptors/dio_failure_handling_interceptor.dart';
 import '../../external/provider/shorten_url_history_provider.dart';
+import '../../external/repositories/audio_repository_impl.dart';
 import '../../external/repositories/device_runtime_repository_impl.dart';
 import '../../external/repositories/shorten_url_repository_impl.dart';
+import '../../external/repositories/transcription_repository_impl.dart';
 import 'controllers/app_store.dart';
 
 class AppDependencies {
@@ -47,6 +56,35 @@ class AppDependencies {
 
     i.registerFactory<ShortenUrlRepository>(
       () => ShortenUrlRepositoryImpl(i.get()),
+    );
+
+    // Transcription server: its own client, since transcribing a song with
+    // the AI models takes minutes.
+    final transcriberDio = Dio()
+      ..interceptors.add(
+        DioFailureHandlingInterceptor(
+          baseUrl: Environment.transcriberUrl,
+          receiveTimeout: const Duration(minutes: 30),
+        ),
+      );
+
+    i.registerFactory(
+      () => TranscriptionDatasource(
+        transcriberDio,
+        baseUrl: Environment.transcriberUrl,
+      ),
+    );
+
+    i.registerFactory<TranscriptionRepository>(
+      () => TranscriptionRepositoryImpl(i.get()),
+    );
+
+    i.registerFactory(() => RecordingDatasource(transcriberDio));
+    i.registerFactory(() => const SynthDatasource());
+    i.registerFactory(() => const AudioOutputDatasource());
+
+    i.registerFactory<AudioRepository>(
+      () => AudioRepositoryImpl(i.get(), i.get(), i.get()),
     );
 
     // --
