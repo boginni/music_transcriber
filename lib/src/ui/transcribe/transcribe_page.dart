@@ -38,6 +38,29 @@ class _TranscribePageState extends State<TranscribePage> {
   bool _separate = false;
   bool _fast = false;
 
+  /// MuScriptor raw only: instruments the song contains (empty = detect any).
+  final Set<String> _hints = {};
+
+  /// MuScriptor's instrument labels, from the server: id -> display name.
+  Map<String, String> _instrumentChoices = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    _dio
+        .get<List<dynamic>>('/instruments')
+        .then((res) {
+          if (!mounted) return;
+          setState(() {
+            _instrumentChoices = {
+              for (final i in res.data!.cast<Map<String, dynamic>>())
+                i['id'] as String: i['name'] as String,
+            };
+          });
+        })
+        .catchError((Object _) {}); // server not up yet: picker stays hidden
+  }
+
   // Sheet options (applied by "Update sheet", no re-transcription).
   final Set<String> _selection = {};
   bool _simplify = true;
@@ -252,6 +275,8 @@ class _TranscribePageState extends State<TranscribePage> {
         'separate': _separate.toString(),
         'simplify': _simplify.toString(),
         'fast': _fast.toString(),
+        if (_engine == 'muscriptor' && !_separate)
+          'instruments': _hints.join(','),
       };
       final response = savedId != null
           ? await _dio.post<Map<String, dynamic>>(
@@ -373,6 +398,11 @@ class _TranscribePageState extends State<TranscribePage> {
             engine: _engine,
             separate: _separate,
             fast: _fast,
+            hints: _hints,
+            instrumentChoices: _instrumentChoices,
+            onHint: (id, on) =>
+                setState(() => on ? _hints.add(id) : _hints.remove(id)),
+            onClearHints: () => setState(_hints.clear),
             enabled: !_busy,
             canRerun: _file != null || result != null,
             onEngine: (v) => setState(() => _engine = v),
@@ -564,6 +594,10 @@ class _TranscribeOptionsBar extends StatelessWidget {
     required this.onEngine,
     required this.onSeparate,
     required this.onFast,
+    required this.hints,
+    required this.instrumentChoices,
+    required this.onHint,
+    required this.onClearHints,
     required this.onRerun,
   });
 
@@ -571,6 +605,22 @@ class _TranscribeOptionsBar extends StatelessWidget {
   final bool separate;
   final bool fast;
   final ValueChanged<bool> onFast;
+  final Set<String> hints;
+  final Map<String, String> instrumentChoices;
+  final void Function(String id, bool on) onHint;
+  final VoidCallback onClearHints;
+
+  String get _hintLabel {
+    if (hints.isEmpty) return 'Instruments: auto-detect';
+    final names = [
+      for (final e in instrumentChoices.entries)
+        if (hints.contains(e.key)) e.value,
+    ];
+    return names.length <= 3
+        ? 'Instruments: ${names.join(', ')}'
+        : 'Instruments: ${names.take(2).join(', ')} +${names.length - 2}';
+  }
+
   final bool enabled;
   final bool canRerun;
   final ValueChanged<String> onEngine;
@@ -612,6 +662,42 @@ class _TranscribeOptionsBar extends StatelessWidget {
               ],
             ),
           ),
+          if (engine == 'muscriptor' &&
+              !separate &&
+              instrumentChoices.isNotEmpty)
+            MenuAnchor(
+              menuChildren: [
+                MenuItemButton(
+                  leadingIcon: const Icon(Icons.auto_awesome),
+                  onPressed: onClearHints,
+                  child: const Text('Auto-detect (any instrument)'),
+                ),
+                const Divider(height: 1),
+                for (final e in instrumentChoices.entries)
+                  CheckboxMenuButton(
+                    value: hints.contains(e.key),
+                    closeOnActivate: false,
+                    onChanged: (on) => onHint(e.key, on ?? false),
+                    child: Text(e.value),
+                  ),
+              ],
+              builder: (context, controller, _) => Tooltip(
+                message:
+                    'Tell MuScriptor which instruments the song has. '
+                    'It often hears a part but labels it inconsistently '
+                    '(a synth as strings, guitar or bass); naming the '
+                    'instruments puts those notes on the right staff.',
+                child: OutlinedButton.icon(
+                  onPressed: enabled
+                      ? () => controller.isOpen
+                            ? controller.close()
+                            : controller.open()
+                      : null,
+                  icon: const Icon(Icons.piano),
+                  label: Text(_hintLabel),
+                ),
+              ),
+            ),
           if (engine == 'muscriptor')
             Tooltip(
               message:

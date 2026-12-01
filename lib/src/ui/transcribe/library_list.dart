@@ -103,7 +103,10 @@ class _LibraryListState extends State<LibraryList> {
         if (job['separated'] == true) 'separated' else 'raw',
         if (job['fast'] == true) 'fast',
       ].join(', '),
-      (job['parts'] as List).join(', '),
+      (job['parts'] as List).join(', ') +
+          ((job['hints'] as List?)?.isNotEmpty ?? false
+              ? '  (told: ${(job['hints'] as List).join(', ')})'
+              : ''),
       [
         DateFormat('d MMM, HH:mm').format(created),
         if (duration != null)

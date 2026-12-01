@@ -157,7 +157,9 @@ def piano_notes(audio: np.ndarray) -> list[dict]:
     ]
 
 
-def muscriptor_notes(audio: np.ndarray, fast: bool = False) -> dict[str, list[dict]]:
+def muscriptor_notes(
+    audio: np.ndarray, fast: bool = False, instruments: list[str] | None = None
+) -> dict[str, list[dict]]:
     """MuScriptor on stereo 44.1k audio, grouped by its instrument labels
     (e.g. "acoustic_piano", "voice", "electric_bass"). Drums are left out:
     they have no pitches to write on a staff.
@@ -165,11 +167,18 @@ def muscriptor_notes(audio: np.ndarray, fast: bool = False) -> dict[str, list[di
     By default chunks are generated one after another so each can be told
     which notes are still held from the previous one ("prelude forcing").
     `fast` generates 4 chunks at once instead: ~2.5x faster, slightly worse
-    at the 5-second chunk boundaries."""
+    at the 5-second chunk boundaries.
+
+    `instruments` (MuScriptor labels) restricts which instruments the model may
+    write. It often hears a part correctly but labels it inconsistently (e.g.
+    a synth as strings, then guitar, then bass); naming the song's actual
+    instruments makes it put those notes on the right staff."""
     from muscriptor import NoteEndEvent
 
     by_instrument: dict[str, list[dict]] = defaultdict(list)
-    options = dict(batch_size=4, prelude_forcing=False) if fast else {}
+    options: dict = dict(batch_size=4, prelude_forcing=False) if fast else {}
+    if instruments:
+        options["instruments"] = instruments
     for ev in models.muscriptor().transcribe((torch.from_numpy(audio), SR), **options):
         if not isinstance(ev, NoteEndEvent):
             continue
@@ -220,6 +229,35 @@ class Timing:
         return cls(d["bpm"], d["beatsPerBar"], d["lead"], d.get("steady", True))
 
 
+def _dominant_bpm(beats: np.ndarray) -> tuple[float, float] | None:
+    """Tempo from the most common beat interval, and the share of beats that
+    agree with it.
+
+    The beat tracker sometimes locks onto a different pulse for whole
+    sections (e.g. 1.5x on syncopated EDM: 143 vs 214 BPM). A straight-line
+    fit through all beats then averages both into a tempo that is wrong
+    everywhere (176). Only the beats agreeing with the dominant interval are
+    used instead."""
+    ibi = np.diff(beats)
+    ibi = ibi[(ibi > 0.2) & (ibi < 2.0)]
+    if len(ibi) < 8:
+        return None
+    hist, edges = np.histogram(ibi, bins=np.arange(0.2, 2.0, 0.01))
+    smooth = np.convolve(hist, [1, 2, 1], mode="same")  # bins straddle frames
+    mode = edges[np.argmax(smooth)] + 0.005
+    agree = ibi[np.abs(ibi - mode) / mode < 0.08]
+    rough = 60.0 / float(np.mean(agree))
+    # Beat times come in ~20 ms frames, so that average is only good to ~0.5%,
+    # which drifts by a bar over a long song. Refine it: the tempo whose grid
+    # (anchored on a beat) lines up best with all beats over the whole song.
+    candidates = np.arange(rough * 0.98, rough * 1.02, 0.01)
+    anchor = beats[0]
+    scores = [
+        np.mean(np.cos(2 * np.pi * (beats - anchor) * bpm / 60.0)) for bpm in candidates
+    ]
+    return float(candidates[int(np.argmax(scores))]), len(agree) / len(ibi)
+
+
 def detect_timing(mix: np.ndarray) -> Timing:
     """Tempo, meter and first downbeat via beat-this (ships with MuScriptor);
     falls back to librosa's tempo estimate in plain 4/4."""
@@ -227,10 +265,17 @@ def detect_timing(mix: np.ndarray) -> Timing:
 
     try:
         grid = detect_grid(torch.from_numpy(mix), SR, device=DEVICE)
+        bpm, steady = grid.bpm, grid.steady
+        if not steady and grid.beats is not None:
+            dominant = _dominant_bpm(grid.beats)
+            if dominant and dominant[1] >= 0.4:
+                print(f"Tempo: fitted {bpm:.1f} BPM is unsteady; using dominant "
+                      f"{dominant[0]:.1f} BPM ({dominant[1]:.0%} of beats agree)")
+                bpm, steady = dominant[0], dominant[1] >= 0.75
         beats_per_bar = grid.beats_per_bar or 4
-        bar = beats_per_bar * 60.0 / grid.bpm
+        bar = beats_per_bar * 60.0 / bpm
         lead = (bar - grid.first_downbeat % bar) % bar
-        return Timing(grid.bpm, beats_per_bar, lead, grid.steady)
+        return Timing(bpm, beats_per_bar, lead, steady)
     except BeatDetectionError as e:
         print(f"Beat detection failed ({e}); falling back to librosa tempo")
         tempo, _ = librosa.beat.beat_track(y=mix.mean(0), sr=SR)

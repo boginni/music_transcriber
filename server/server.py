@@ -39,13 +39,23 @@ from fastapi.staticfiles import StaticFiles
 
 from pipeline import engines, playback, render
 from pipeline.engines import SR, Timing
-from pipeline.score import MIN_PART_NOTES, build_score, score_order, spec_for
+from pipeline.score import (
+    INSTRUMENT_SPECS,
+    MIN_PART_NOTES,
+    build_score,
+    score_order,
+    spec_for,
+)
 
 ROOT = Path(__file__).parent
 OUTPUT = ROOT / "output"
 OUTPUT.mkdir(exist_ok=True)
 
 MIN_STEM_RMS_RATIO = 0.06  # separated stems quieter than this vs. the mix are bleed
+
+# Bump when tempo/downbeat detection improves: older saved jobs get their
+# beat grid re-detected (and their sheet rebuilt) the next time they're opened.
+TIMING_VERSION = 2
 
 app = FastAPI()
 app.mount("/files", StaticFiles(directory=OUTPUT), name="files")
@@ -88,6 +98,19 @@ def _save_job(job_dir: Path, job: dict) -> None:
 def _url(job_dir: Path, name: str, version: int | None = None) -> str:
     # The version query busts client caches when a file is regenerated.
     return f"/files/{job_dir.name}/{name}" + (f"?v={version}" if version else "")
+
+
+def _refresh_timing(job_dir: Path, job: dict) -> bool:
+    """Re-detects an old job's beat grid with the current detector."""
+    if job.get("timing_version") == TIMING_VERSION or not (job_dir / "mix.wav").exists():
+        return False
+    mix, _ = sf.read(job_dir / "mix.wav", dtype="float32")
+    with engines.gpu_lock:
+        timing = engines.detect_timing(mix.T.copy())
+    print(f"Re-detected beat grid for {job_dir.name}: {job['timing']} -> {timing.to_json()}")
+    job["timing"] = timing.to_json()
+    job["timing_version"] = TIMING_VERSION
+    return True
 
 
 def _make_sheet(job_dir: Path, job: dict) -> dict:
@@ -166,6 +189,21 @@ def health():
 Engine = Literal["muscriptor", "piano"]
 
 
+def _hints(instruments: str) -> list[str]:
+    """Comma-separated MuScriptor labels -> validated list (empty = auto)."""
+    names = [n.strip() for n in instruments.split(",") if n.strip()]
+    unknown = [n for n in names if n not in INSTRUMENT_SPECS]
+    if unknown:
+        raise HTTPException(400, f"Unknown instruments: {', '.join(unknown)}")
+    return names
+
+
+@app.get("/instruments")
+def list_instruments():
+    """Instruments MuScriptor can be told to look for (hints)."""
+    return [{"id": k, "name": spec.name} for k, spec in INSTRUMENT_SPECS.items()]
+
+
 @app.post("/transcribe")
 def transcribe(
     file: UploadFile = File(...),
@@ -176,14 +214,18 @@ def transcribe(
     simplify: bool = Form(True),
     # MuScriptor only: batch chunks, ~2.5x faster, slightly worse at chunk edges.
     fast: bool = Form(False),
+    # MuScriptor raw only: comma-separated labels the song contains, e.g.
+    # "voice,synth_lead,electric_bass". Empty: detect any instrument.
+    instruments: str = Form(""),
 ):
+    hints = _hints(instruments)
     job_dir = OUTPUT / uuid.uuid4().hex[:12]
     job_dir.mkdir()
     suffix = Path(file.filename or "audio.mp3").suffix or ".mp3"
     with (job_dir / f"input{suffix}").open("wb") as f:
         shutil.copyfileobj(file.file, f)
     title = Path(file.filename or "Untitled").stem
-    return _run_job(job_dir, title, engine, separate, simplify, fast)
+    return _run_job(job_dir, title, engine, separate, simplify, fast, hints)
 
 
 @app.post("/jobs/{job_id}/transcribe")
@@ -193,8 +235,10 @@ def transcribe_again(
     separate: bool = Form(False),
     simplify: bool = Form(True),
     fast: bool = Form(False),
+    instruments: str = Form(""),
 ):
     """A new job from a saved job's recording, e.g. to try another engine."""
+    hints = _hints(instruments)
     src = _job_dir(job_id)
     inputs = list(src.glob("input.*"))
     if not inputs:
@@ -202,19 +246,23 @@ def transcribe_again(
     job_dir = OUTPUT / uuid.uuid4().hex[:12]
     job_dir.mkdir()
     shutil.copy(inputs[0], job_dir / inputs[0].name)
-    return _run_job(job_dir, _load_job(src)["title"], engine, separate, simplify, fast)
+    return _run_job(job_dir, _load_job(src)["title"], engine, separate, simplify, fast, hints)
 
 
-def _run_job(job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool):
+def _run_job(
+    job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool,
+    hints: list[str],
+):
     try:
-        return _transcribe_job(job_dir, title, engine, separate, simplify, fast)
+        return _transcribe_job(job_dir, title, engine, separate, simplify, fast, hints)
     except BaseException:
         shutil.rmtree(job_dir, ignore_errors=True)  # don't leave half a job in the library
         raise
 
 
 def _transcribe_job(
-    job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool
+    job_dir: Path, title: str, engine: str, separate: bool, simplify: bool, fast: bool,
+    hints: list[str],
 ) -> dict:
     audio_path = next(job_dir.glob("input.*"))
     timer = _Timer()
@@ -259,7 +307,7 @@ def _transcribe_job(
             parts["piano"] = engines.piano_notes(mix)
             timer.lap("transcribe (piano model, raw)")
         else:
-            parts = engines.muscriptor_notes(mix, fast)
+            parts = engines.muscriptor_notes(mix, fast, hints or None)
             timer.lap(f"transcribe (MuScriptor, raw): {sorted(parts)}")
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -277,9 +325,11 @@ def _transcribe_job(
         "created": time.time(),
         "duration": round(mix.shape[1] / SR, 1),
         "fast": fast,
+        "hints": hints if engine == "muscriptor" and not separate else [],
         "engine": engine,
         "separated": separate,
         "timing": timing.to_json(),
+        "timing_version": TIMING_VERSION,
         "parts": parts,
         "originals": originals,
         "skipped": skipped,
@@ -301,6 +351,7 @@ def rescore(
 ):
     job_dir = _job_dir(job_id)
     job = _load_job(job_dir)
+    _refresh_timing(job_dir, job)
     job["selection"] = [p.strip() for p in parts.split(",") if p.strip() in job["parts"]]
     job["simplify"] = simplify
     return _make_sheet(job_dir, job)
@@ -351,6 +402,7 @@ def list_jobs():
                 "engine": job["engine"],
                 "separated": job["separated"],
                 "fast": job.get("fast", False),
+                "hints": [spec_for(h).name for h in job.get("hints", [])],
                 "parts": [spec_for(p).name for p in score_order(job["parts"])],
             }
         )
@@ -360,9 +412,11 @@ def list_jobs():
 @app.get("/jobs/{job_id}")
 def open_job(job_id: str):
     job_dir = _job_dir(job_id)
+    job = _load_job(job_dir)
     sheet_path = job_dir / "sheet.json"
-    if not sheet_path.exists():  # saved before sheets were kept: rebuild it
-        return _make_sheet(job_dir, _load_job(job_dir))
+    # Saved before sheets were kept, or with an outdated beat grid: rebuild.
+    if _refresh_timing(job_dir, job) or not sheet_path.exists():
+        return _make_sheet(job_dir, job)
     return json.loads(sheet_path.read_text())
 
 
