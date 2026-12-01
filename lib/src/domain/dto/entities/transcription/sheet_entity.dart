@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'detected_instrument_entity.dart';
+import 'history_entity.dart';
 import 'recording_entity.dart';
 import 'score_entity.dart';
 import 'separation_mode.dart';
@@ -22,6 +23,9 @@ class SheetEntity {
   /// present first; otherwise empty.
   final List<DetectedInstrumentEntity> detected;
   final bool simplify;
+
+  /// Every version of the notes; null from servers without history.
+  final HistoryEntity? history;
   final TimingEntity timing;
 
   /// Detected key, e.g. "A minor".
@@ -47,6 +51,7 @@ class SheetEntity {
     required this.separation,
     required this.detected,
     required this.simplify,
+    this.history,
     required this.timing,
     required this.key,
     required this.parts,

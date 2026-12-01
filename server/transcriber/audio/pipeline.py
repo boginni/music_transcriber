@@ -74,7 +74,7 @@ def estimate_seconds(duration: float, pitched: int, drums: bool, fast: bool = Fa
     """How long isolating and transcribing these instruments takes
     (separation="instruments", MuScriptor): shown before the user confirms."""
     isolations = pitched + int(drums)
-    transcriptions = 1 if pitched == 1 else pitched  # one: from the recording
+    transcriptions = pitched
     rate = 0.06 if fast else RATE["transcribe"]
     return (
         sum(MODEL_LOAD_S.values())
@@ -161,11 +161,7 @@ def _plan(duration: float, options: Options) -> list[Step]:
     match options.separation:
         case "instruments" if options.hints:
             steps += [Step("isolate", h, w["isolate"]) for h in options.hints]
-            pitched = [h for h in options.hints if h != "drums"]
-            if len(pitched) == 1 and options.engine == "muscriptor":
-                steps.append(Step("transcribe", pitched[0], w[engine]))
-            else:
-                steps += [Step("transcribe", h, w[engine]) for h in pitched]
+            steps += [Step("transcribe", h, w[engine]) for h in options.hints if h != "drums"]
         case "instruments":
             steps.append(Step("detect", None, w["detect"]))
         case "stems":
@@ -253,18 +249,12 @@ def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> No
         if heard != part:
             log(f"{part} cut sounds like {heard}: dropped")
             result.skipped.append(Skipped(part, f"sounds like {spec_for(heard).name}"))
+    # Always the cut, even for one instrument: told it's (say) a violin,
+    # MuScriptor would write the whole orchestra of the raw recording as
+    # violin. A solo is transcribed with separation="none".
     skipped = {s.id for s in result.skipped}
     kept = [p for p in result.audio if p not in skipped]
     weight = RATE["transcribe"] * duration
-    if len(kept) == 1 and options.engine == "muscriptor":
-        # One instrument after all: cutting it out only loses detail (a solo
-        # piano kept 358 of 389 notes). Transcribe the recording, still telling
-        # MuScriptor what it is.
-        progress.plan([Step("transcribe", kept[0], weight)])
-        progress.step("transcribe", kept[0])
-        result.parts[kept[0]] = _transcribe_part(mix, options, kept[0])
-        log(f"only {kept[0]}: transcribed from the recording, {len(result.parts[kept[0]])} notes")
-        return
     progress.plan([Step("transcribe", p, weight) for p in kept])
     for part in kept:
         progress.step("transcribe", part)

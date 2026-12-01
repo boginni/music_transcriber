@@ -21,8 +21,24 @@ class PlayerPanelComponent extends StatelessWidget {
     required this.onSource,
     required this.onVolume,
     required this.onInstrument,
+    required this.onSpeed,
     this.partColors = const {},
   });
+
+  /// Playback speeds offered (1: as transcribed).
+  static const speeds = [
+    0.25,
+    0.5,
+    0.6,
+    0.7,
+    0.75,
+    0.8,
+    0.9,
+    1.0,
+    1.1,
+    1.25,
+    1.5,
+  ];
 
   final PlayerStore store;
   final TimingEntity timing;
@@ -37,6 +53,7 @@ class PlayerPanelComponent extends StatelessWidget {
   final void Function(MixTrack track, TrackSource source) onSource;
   final void Function(MixTrack track, double volume) onVolume;
   final void Function(MixTrack track, int program) onInstrument;
+  final ValueChanged<double> onSpeed;
 
   static String _format(Duration d) =>
       '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -75,6 +92,7 @@ class PlayerPanelComponent extends StatelessWidget {
                       : (v) => onSeek(Duration(milliseconds: v.round())),
                 ),
               ),
+              _speedMenu(context),
               SizedBox(
                 width: 110,
                 child: Text(
@@ -89,6 +107,12 @@ class PlayerPanelComponent extends StatelessWidget {
                 ),
             ],
           ),
+          if (store.speed != 1 &&
+              store.tracks.any((t) => t.silencedAt(store.speed)))
+            Text(
+              context.l10n.recordings_silenced((store.speed * 100).round()),
+              style: context.textTheme.bodySmall,
+            ),
           const SizedBox(height: 4),
           Wrap(
             spacing: 8,
@@ -106,6 +130,45 @@ class PlayerPanelComponent extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+extension on PlayerPanelComponent {
+  Widget _speedMenu(BuildContext context) {
+    final l10n = context.l10n;
+    String label(double speed) => l10n.speed_value(
+      (speed * 100).round(),
+      (timing.bpm * speed).round(),
+    );
+    return PopupMenuButton<double>(
+      tooltip: l10n.speed_tooltip,
+      initialValue: store.speed,
+      onSelected: onSpeed,
+      itemBuilder: (context) => [
+        for (final s in PlayerPanelComponent.speeds)
+          PopupMenuItem(value: s, child: Text(label(s))),
+      ],
+      child: Padding(
+        padding: const .symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          mainAxisSize: .min,
+          spacing: 4,
+          children: [
+            Icon(
+              Icons.speed,
+              size: 20,
+              color: store.speed == 1 ? null : context.colorScheme.primary,
+            ),
+            Text(
+              label(store.speed),
+              style: store.speed == 1
+                  ? null
+                  : TextStyle(color: context.colorScheme.primary),
+            ),
+          ],
+        ),
       ),
     );
   }

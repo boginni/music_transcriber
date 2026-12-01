@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 
+import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../domain/dto/entities/transcription/recording_entity.dart';
@@ -10,6 +11,7 @@ import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../dto/models/transcription/history_model.dart';
 import '../dto/models/transcription/instrument_detection_model.dart';
 import '../dto/models/transcription/instrument_hint_model.dart';
 import '../dto/models/transcription/recording_model.dart';
@@ -117,6 +119,24 @@ class TranscriptionDatasource {
       options: _transcribing,
     );
     return _sheet(response);
+  }
+
+  Future<List<StepEntity>> getSteps() async {
+    final response = await dio.get('/steps');
+    return [
+      for (final s in (response.data as List).cast<Map<String, dynamic>>())
+        StepModel.fromJson(s),
+    ];
+  }
+
+  Future<SheetEntity> runStep(String jobId, String stepId) async {
+    return _sheet(
+      await dio.post('/jobs/$jobId/steps/$stepId', options: _transcribing),
+    );
+  }
+
+  Future<SheetEntity> restoreVersion(String jobId, int versionId) async {
+    return _sheet(await dio.post('/jobs/$jobId/versions/$versionId/restore'));
   }
 
   Future<void> unloadModels() async {

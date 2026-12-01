@@ -13,6 +13,9 @@ POST   /drafts/{id}/transcribe  transcribe a part of it: becomes a job
 POST   /jobs/{id}/score       rebuild the sheet with other parts / simplify
                               (seconds, no AI)
 POST   /jobs/{id}/instrument  remember the instrument a part is played with
+GET    /steps                 post-processing steps (merge re-strikes, ...)
+POST   /jobs/{id}/steps/{step}  run one on the current notes: a new version
+POST   /jobs/{id}/versions/{n}/restore  make an earlier version current
 GET    /jobs                  the library: every saved transcription
 GET    /jobs/{id}             reopen one (its last sheet, instantly)
 DELETE /jobs/{id}             delete one and its files
@@ -190,6 +193,22 @@ def rescore(
     s: TranscriberService = Depends(service),
 ):
     return s.rescore(job_id, [p.strip() for p in parts.split(",") if p.strip()], simplify)
+
+
+@app.get("/steps")
+def list_steps(s: TranscriberService = Depends(service)):
+    return s.steps()
+
+
+@app.post("/jobs/{job_id}/steps/{step_id}")
+def run_step(job_id: str, step_id: str, s: TranscriberService = Depends(service)):
+    """A post-processing step on the current notes: a new version."""
+    return s.run_step(job_id, step_id)
+
+
+@app.post("/jobs/{job_id}/versions/{version_id}/restore")
+def restore_version(job_id: str, version_id: int, s: TranscriberService = Depends(service)):
+    return s.restore_version(job_id, version_id)
 
 
 @app.post("/jobs/{job_id}/instrument")

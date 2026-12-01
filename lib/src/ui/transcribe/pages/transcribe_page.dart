@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import '../components/edit_history_bar_component.dart';
 import '../components/gpu_status_component.dart';
 import '../components/clip_analysis_component.dart';
 import '../components/library_list_component.dart';
@@ -164,7 +165,52 @@ class _TranscribePageState extends State<TranscribePage> {
     };
   }
 
+  /// Picking the part, analyzing, choosing, transcribing: their own page.
+  bool get _inNewTranscription => switch (store.state) {
+    TranscribeOpeningState() ||
+    TranscribeClippingState() ||
+    TranscribeDetectingState() ||
+    TranscribeChoosingState() ||
+    TranscribeTranscribingState() => true,
+    _ => false,
+  };
+
+  Widget _gpu() => ListenableBuilder(
+    listenable: statusStore,
+    builder: (context, child) => GpuStatusComponent(
+      status: statusStore.status,
+      onFree: controller.statusController.freeGpu,
+    ),
+  );
+
   Widget _scaffold(BuildContext context, SheetEntity? sheet, bool busy) {
+    final l10n = context.l10n;
+    if (_inNewTranscription) {
+      return Scaffold(
+        key: const ValueKey('new-transcription'),
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: l10n.cancel,
+            onPressed: busy ? null : controller.cancel,
+            icon: const Icon(Icons.close),
+          ),
+          title: Text(l10n.new_transcription),
+          actions: [_gpu(), const SizedBox(width: 16)],
+        ),
+        body: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            TranscribeOptionsBarComponent(
+              store: controller.optionsStore,
+              enabled: !busy,
+            ),
+            const Divider(height: 1),
+            Expanded(child: body()),
+          ],
+        ),
+      );
+    }
+    final history = sheet?.history;
     return Scaffold(
       key: _scaffoldKey,
       drawer: Drawer(
@@ -176,7 +222,7 @@ class _TranscribePageState extends State<TranscribePage> {
               Padding(
                 padding: const .all(16),
                 child: Text(
-                  context.l10n.saved_scores,
+                  l10n.saved_scores,
                   style: context.textTheme.titleLarge,
                 ),
               ),
@@ -186,24 +232,27 @@ class _TranscribePageState extends State<TranscribePage> {
         ),
       ),
       appBar: AppBar(
-        title: Text(context.l10n.transcribe_title),
+        title: Text(l10n.transcribe_title),
         actions: [
-          ListenableBuilder(
-            listenable: statusStore,
-            builder: (context, child) =>
-                GpuStatusComponent(status: statusStore.status),
-          ),
+          _gpu(),
           const SizedBox(width: 16),
+          if (controller.canTranscribeAgain)
+            Padding(
+              padding: const .only(right: 8),
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : controller.transcribeAgain,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.transcribe_again),
+              ),
+            ),
           Padding(
             padding: const .only(right: 12),
             child: FilledButton.icon(
               onPressed: busy
                   ? null
-                  : () => controller.pickRecording(
-                      context.l10n.audio_files,
-                    ),
+                  : () => controller.pickRecording(l10n.audio_files),
               icon: const Icon(Icons.library_music),
-              label: Text(context.l10n.pick_audio_file),
+              label: Text(l10n.new_transcription),
             ),
           ),
         ],
@@ -211,24 +260,30 @@ class _TranscribePageState extends State<TranscribePage> {
       body: Column(
         crossAxisAlignment: .stretch,
         children: [
-          TranscribeOptionsBarComponent(
-            store: controller.optionsStore,
-            enabled: !busy,
-            canTranscribeAgain: controller.canTranscribeAgain,
-            onTranscribeAgain: controller.transcribeAgain,
-          ),
           if (sheet != null) ...[
-            const Divider(height: 1),
             SheetOptionsBarComponent(
               parts: sheet.parts,
               store: controller.sheetOptionsStore,
               enabled: !busy,
               onApply: controller.rescore,
             ),
+            if (history != null &&
+                controller.sheetOptionsStore.availableSteps.isNotEmpty) ...[
+              const Divider(height: 1),
+              EditHistoryBarComponent(
+                title: sheet.title,
+                history: history,
+                steps: controller.sheetOptionsStore.availableSteps,
+                enabled: !busy,
+                onStep: controller.runStep,
+                onRestore: controller.restoreVersion,
+                onUndo: controller.undo,
+              ),
+            ],
             const Divider(height: 1),
             playerPanel(sheet),
+            const Divider(height: 1),
           ],
-          const Divider(height: 1),
           Expanded(child: body()),
         ],
       ),
@@ -251,6 +306,7 @@ class _TranscribePageState extends State<TranscribePage> {
               onStop: player.stop,
               onSkip: player.skip,
               onSeek: player.seek,
+              onSpeed: player.setSpeed,
               partColors: ScoreColors.of(
                 context.colorScheme,
                 [for (final p in sheet.parts) p.id],

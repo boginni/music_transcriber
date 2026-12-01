@@ -50,7 +50,53 @@ class TranscribeController {
 
   Future<void> init() async {
     statusController.connect();
-    await Future.wait([libraryController.init(), loadInstrumentHints()]);
+    await Future.wait([
+      libraryController.init(),
+      loadInstrumentHints(),
+      loadSteps(),
+    ]);
+  }
+
+  /// Without them (server not up yet) the clean-up bar just stays empty.
+  Future<void> loadSteps() async {
+    final result = await repository.getSteps();
+    if (result.isSuccess) {
+      sheetOptionsStore.availableSteps = result.success;
+    }
+  }
+
+  /// Runs a post-processing step on the sheet's current notes: a new
+  /// version (seconds), played on from the same spot.
+  Future<void> runStep(String stepId) async {
+    final sheet = store.sheet;
+    if (sheet == null) {
+      return;
+    }
+    await _edit(() => repository.runStep(sheet.id, stepId));
+  }
+
+  /// Makes an earlier version of the notes current.
+  Future<void> restoreVersion(int versionId) async {
+    final sheet = store.sheet;
+    if (sheet == null || sheet.history?.current == versionId) {
+      return;
+    }
+    await _edit(() => repository.restoreVersion(sheet.id, versionId));
+  }
+
+  /// Back to the version the current one was made from.
+  Future<void> undo() async {
+    final parent = store.sheet?.history?.parentOfCurrent;
+    if (parent != null) {
+      await restoreVersion(parent);
+    }
+  }
+
+  Future<void> _edit(Future<Result<SheetEntity>> Function() run) async {
+    final position = playerController.store.position;
+    playerController.pause();
+    store.state = TranscribeState.loadingSheet();
+    _showResult(await run(), position: position);
   }
 
   /// Without them (server not up yet) the hints picker just stays hidden.

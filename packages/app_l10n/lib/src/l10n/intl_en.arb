@@ -74,7 +74,7 @@
     "step_piano": "piano model: a few seconds",
     "steps_then": ", then ",
     "loading_sheet": "Loading the sheet...",
-    "welcome_text": "Choose an engine and what it hears above, then pick a recording and the part of it to transcribe.\n\"Each instrument isolated\" gives the cleanest parts; \"Raw recording\" is fastest and best for solo pieces.",
+    "welcome_text": "Pick a recording to start: you'll choose the part to transcribe and how it's transcribed.",
     "reopen_saved": "Or reopen a saved score",
     "mode_stems": "stems",
     "mode_instruments": "isolated",
@@ -443,5 +443,96 @@
     "view_pages": "Pages",
     "view_line": "One line, scrolling sideways",
     "zoom_in": "Zoom in (Ctrl +)",
-    "zoom_out": "Zoom out (Ctrl −)"
+    "zoom_out": "Zoom out (Ctrl −)",
+    "speed_tooltip": "Playback speed: the parts are synthesized at that tempo, so they sound as clean and at the same pitch",
+    "speed_value": "{percent}% · {bpm} BPM",
+    "@speed_value": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            },
+            "bpm": {
+                "type": "int"
+            }
+        }
+    },
+    "recordings_silenced": "Recordings are silent at {percent}%: only the synthesized parts change speed.",
+    "@recordings_silenced": {
+        "placeholders": {
+            "percent": {
+                "type": "int"
+            }
+        }
+    },
+    "cleanup_label": "Clean-up:",
+    "step_transcription": "Transcription",
+    "step_merge_restrikes": "Merge re-struck notes",
+    "step_merge_restrikes_tooltip": "A note that ends and starts again at once, with no new attack in the audio, becomes one held note.",
+    "step_remove_doubled": "Remove doubled notes",
+    "step_remove_doubled_tooltip": "A note two parts play at the same moment stays only in the part with more notes (isolated parts leak into each other).",
+    "undo_version": "Undo (back to version {id})",
+    "@undo_version": {
+        "placeholders": {
+            "id": {
+                "type": "int"
+            }
+        }
+    },
+    "history_button": "History · v{id}",
+    "@history_button": {
+        "placeholders": {
+            "id": {
+                "type": "int"
+            }
+        }
+    },
+    "history_title": "Versions of {title}",
+    "@history_title": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "history_text": "Each clean-up step saves a new version. Restoring an older one keeps the rest; a step run from it starts a new branch.",
+    "version_title": "v{id} · {step}",
+    "@version_title": {
+        "placeholders": {
+            "id": {
+                "type": "int"
+            },
+            "step": {
+                "type": "String"
+            }
+        }
+    },
+    "version_current": "current",
+    "version_from": "from v{id}",
+    "@version_from": {
+        "placeholders": {
+            "id": {
+                "type": "int"
+            }
+        }
+    },
+    "version_notes": "{count} notes",
+    "@version_notes": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "version_unchanged": "no notes changed",
+    "restore": "Restore",
+    "close": "Close",
+    "new_transcription": "New transcription",
+    "version_change": "{change} notes",
+    "@version_change": {
+        "placeholders": {
+            "change": {
+                "type": "String"
+            }
+        }
+    }
 }

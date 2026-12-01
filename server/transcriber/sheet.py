@@ -3,10 +3,11 @@ MIDI exports. Cheap (no AI): runs on every re-score.
 
 Response (the app's SheetModel parses it):
   {id, title, engine, separated, separation, detected: [{id, name, share,
-   seconds, peak}], simplify, timing, key,
+   seconds, peak}], simplify, clip, timing, key,
    parts: [{id, name, notes, included, original, program, play}],
    skipped: [{id, name, reason, original}],
-   mix, drums, score, midi, musicxml}        (file entries are /files/ URLs)
+   mix, drums, score, midi, musicxml,        (file entries are /files/ URLs)
+   history: {current, versions: [...]}}       (added by the service)
 """
 
 import time
@@ -32,8 +33,9 @@ def build_sheet(job: Job, store: JobStore) -> dict:
     job.version += 1
     v = job.version
 
+    notes = {p: job.parts[p] for p in selected}
     score, detected_key, staves = build_score(
-        {p: job.parts[p] for p in selected}, job.timing, job.title, job.simplify
+        notes, job.timing, job.title, job.simplify
     )
     score.write("musicxml", fp=str(store.path(job.id, "score.musicxml")))
     transposes = {p: 12 for p in staves if spec_for(p).written_octave_up}

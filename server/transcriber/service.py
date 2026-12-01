@@ -37,6 +37,7 @@ from .audio.pipeline import (
 )
 from .audio.timing import Timing, detect_timing
 from .config import SR
+from .history import HistoryStore
 from .jobs import (
     TIMING_VERSION,
     DetectedInstrument,
@@ -49,6 +50,7 @@ from .jobs import (
 from .notation.parts import INSTRUMENT_SPECS, score_order, spec_for
 from .progress import Step, progress
 from .sheet import build_sheet, set_program
+from .steps import STEPS
 
 
 class InvalidRequest(Exception):
@@ -106,6 +108,7 @@ class TranscriberService:
         unload_when_idle: Callable[[], None] = models.unload_when_idle,
     ):
         self.store = store
+        self.history = HistoryStore(store)
         self._transcribe = transcribe
         self._detect_timing = detect_timing
         self._analyze = analyze
@@ -235,6 +238,7 @@ class TranscriberService:
             simplify=simplify,
             clip=clip,
         )
+        self.history.start(job_id, job.parts)
         return self._sheet(job)
 
     # ------------------------------------- open a recording, clip, transcribe
@@ -402,9 +406,57 @@ class TranscriberService:
 
     def _sheet(self, job: Job) -> dict:
         sheet = build_sheet(job, self.store)
+        sheet["history"] = self.history.ensure(job.id, job.parts).to_json()
         self.store.save(job)
         self.store.save_sheet(job.id, sheet)
         return sheet
+
+    # ------------------------------------------------ editing history
+
+    @staticmethod
+    def steps() -> list[dict]:
+        """The post-processing steps that can be run on a job."""
+        return [
+            {"id": k, "name": s.name, "description": s.description} for k, s in STEPS.items()
+        ]
+
+    def run_step(self, job_id: str, step_id: str) -> dict:
+        """Runs a post-processing step on the current notes (seconds, no
+        AI): a new version of them, and the sheet rebuilt."""
+        step = STEPS.get(step_id)
+        if step is None:
+            raise InvalidRequest(f"Unknown step: {step_id}")
+        job = self.store.load(job_id)
+        history = self.history.ensure(job_id, job.parts)
+        progress.begin(job.title, [Step("cleanup", None, 1.0)])
+        try:
+            progress.step("cleanup")
+            parts = step.run(job, self.store, job.parts)
+        finally:
+            progress.end()
+        self.history.add(job_id, history, step_id, parts)
+        self._set_parts(job, parts)
+        return self._sheet(job)
+
+    def restore_version(self, job_id: str, version_id: int) -> dict:
+        """Makes an earlier version of the notes current (a step run after
+        this starts a new branch from it)."""
+        job = self.store.load(job_id)
+        history = self.history.ensure(job_id, job.parts)
+        try:
+            parts = self.history.restore(job_id, history, version_id)
+        except KeyError as e:
+            raise JobNotFound(f"No version {version_id}") from e
+        self._set_parts(job, parts)
+        return self._sheet(job)
+
+    @staticmethod
+    def _set_parts(job: Job, parts: dict) -> None:
+        shown = set(job.selection)
+        job.parts = parts
+        job.selection = [p for p in parts if p in shown] or list(parts)
+        for p in parts:
+            job.programs.setdefault(p, spec_for(p).program)
 
     # ------------------------------------------------------- saved jobs
 
@@ -455,7 +507,8 @@ class TranscriberService:
         version (or with an outdated beat grid)."""
         job = self.store.load(job_id)
         sheet = self.store.load_sheet(job_id) or {}
-        if self._refresh_timing(job) or "score" not in sheet or "separation" not in sheet:
+        outdated = any(k not in sheet for k in ("score", "separation", "history"))
+        if self._refresh_timing(job) or outdated:
             return self._sheet(job)
         return sheet
 

@@ -58,6 +58,7 @@ The pipeline (`audio/`):
 | `timing.py` | tempo, meter, downbeats | **beat-this** |
 | `stems.py` | `separation=stems`: six fixed stems | **Demucs** htdemucs_6s |
 | `instruments.py` | `separation=instruments`: which instruments play, then each one cut out of the mix | **PE-A-Frame** (Meta 2025) detects, **SAM Audio** (Meta 2025) isolates |
+| `cleanup.py` | after transcribing: merges re-struck notes that have no new attack in the audio; finds notes two parts double (hidden from the smaller part on the sheet, an option) | |
 | `engines.py` | audio → notes | **MuScriptor** (Kyutai/Mirelo 2026) or the **ByteDance piano model** (2020) |
 
 Options per transcription: `engine` (`muscriptor` | `piano`), `separation` (`none`: the raw

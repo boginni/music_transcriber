@@ -1,0 +1,109 @@
+"""Clean-up after transcription (no AI: the audio's spectrum and note rules).
+
+  re-strikes  MuScriptor often ends a note and starts the same pitch again at
+              the same instant: a held note chopped in pieces, or a real
+              repeated note. A real one has a new attack: the pitch gets
+              louder right then. Without one, the pieces are merged. On saved
+              jobs about half of these had no attack at all (and a held
+              flute or timpani came out as up to 100 repeated notes).
+  doubled     The same note at the same moment in two parts. Isolated cuts
+              leak into each other, so the audio can't tell which part owns
+              it (both cuts are about as loud); real unisons exist too. It's
+              a sheet option instead (see doubled_notes, sheet.py): shown
+              only in the bigger part by default.
+"""
+
+import librosa
+import numpy as np
+
+from ..config import SR
+from .engines import NoteEvent
+
+RESTRIKE_GAP_S = 0.03  # a note restarting this soon after ending
+ATTACK_RATIO = 1.25  # louder by this much right after: a real new attack
+DOUBLED_ONSET_S = 0.05
+
+_SR = 22050  # spectrum resolution is plenty at this rate
+_HOP = 256
+_FFT = 4096
+
+
+class Spectrum:
+    """A part's audio as a magnitude spectrogram, to measure how loud a
+    pitch is around a moment."""
+
+    def __init__(self, audio: np.ndarray):
+        mono = librosa.resample(audio.mean(0), orig_sr=SR, target_sr=_SR)
+        self.mag = np.abs(librosa.stft(mono, n_fft=_FFT, hop_length=_HOP))
+        self.freqs = librosa.fft_frequencies(sr=_SR, n_fft=_FFT)
+
+    def loudness(self, midi: int, t0: float, t1: float) -> float:
+        """Peak energy of the pitch's first three harmonics (±40 cents)
+        between t0 and t1 seconds."""
+        f0 = float(librosa.midi_to_hz(midi))
+        rows = np.zeros(len(self.freqs), bool)
+        for h in (1, 2, 3):
+            rows |= (self.freqs >= f0 * h * 2 ** (-0.4 / 12)) & (
+                self.freqs <= f0 * h * 2 ** (0.4 / 12)
+            )
+        a = max(int(t0 * _SR / _HOP), 0)
+        b = max(int(t1 * _SR / _HOP), a + 1)
+        seg = self.mag[rows, a:b]
+        return float(seg.sum(0).max()) if seg.size else 0.0
+
+    def has_attack(self, midi: int, t: float) -> bool:
+        before = self.loudness(midi, t - 0.12, t - 0.02)
+        after = self.loudness(midi, t, t + 0.06)
+        return after >= ATTACK_RATIO * (before + 1e-9)
+
+
+def merge_restrikes(notes: list[NoteEvent], spectrum: Spectrum) -> tuple[list[NoteEvent], int]:
+    """Joins a note and the same pitch restarting right after it when the
+    audio has no new attack there. Returns the notes (by onset) and how many
+    were merged away."""
+    by_pitch: dict[int, list[NoteEvent]] = {}
+    for n in sorted(notes, key=lambda n: n["onset_time"]):
+        by_pitch.setdefault(n["midi_note"], []).append(dict(n))  # type: ignore[arg-type]
+    out: list[NoteEvent] = []
+    merged = 0
+    for pitch, seq in by_pitch.items():
+        current = seq[0]
+        for n in seq[1:]:
+            restarts = n["onset_time"] - current["offset_time"] < RESTRIKE_GAP_S
+            if restarts and not spectrum.has_attack(pitch, n["onset_time"]):
+                current["offset_time"] = max(current["offset_time"], n["offset_time"])
+                merged += 1
+            else:
+                out.append(current)
+                current = n
+        out.append(current)
+    return sorted(out, key=lambda n: (n["onset_time"], n["midi_note"])), merged
+
+
+def doubled_notes(parts: dict[str, list[NoteEvent]]) -> dict[str, set[int]]:
+    """Notes another part also plays (same pitch, onsets within
+    DOUBLED_ONSET_S): {part: indexes of its notes to leave out}, so each is
+    kept only in the part with the most notes (the first one on a tie)."""
+    order = sorted(parts, key=lambda p: -len(parts[p]))  # stable: score order on ties
+    onsets: dict[str, dict[int, np.ndarray]] = {}
+    for p in order:
+        by_pitch: dict[int, list[float]] = {}
+        for n in parts[p]:
+            by_pitch.setdefault(n["midi_note"], []).append(n["onset_time"])
+        onsets[p] = {k: np.sort(np.array(v)) for k, v in by_pitch.items()}
+
+    def plays(p: str, n: NoteEvent) -> bool:
+        times = onsets[p].get(n["midi_note"])
+        if times is None:
+            return False
+        i = int(np.searchsorted(times, n["onset_time"]))
+        near = times[max(0, i - 1): i + 1]
+        return bool(near.size and np.min(np.abs(near - n["onset_time"])) <= DOUBLED_ONSET_S)
+
+    out: dict[str, set[int]] = {}
+    for rank, p in enumerate(order):
+        bigger = order[:rank]
+        drop = {i for i, n in enumerate(parts[p]) if any(plays(b, n) for b in bigger)}
+        if drop:
+            out[p] = drop
+    return out

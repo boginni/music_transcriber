@@ -46,7 +46,18 @@ class MixTrack {
 
   bool get hasSynth => notes != null;
 
-  Int16List? get activePcm => pcm[source];
+  /// The tempo the synth audio in [pcm] was made at (1: as transcribed).
+  double synthSpeed = 1;
+
+  /// What it plays at [speed]: a recording only at its own speed (slowing
+  /// it would need time-stretching, which loses quality); the synth is made
+  /// at the speed it's played at.
+  Int16List? activePcmAt(double speed) =>
+      source == TrackSource.original && speed != 1 ? null : pcm[source];
+
+  /// Silent at [speed] although selected (a recording, not at 100%).
+  bool silencedAt(double speed) =>
+      source == TrackSource.original && speed != 1 && originalUrl != null;
 }
 
 /// The mixer and transport.
@@ -60,12 +71,22 @@ class PlayerStore extends ChangeNotifier
   List<MixTrack> _tracks = const [];
   bool _playing = false;
   int _positionFrame = 0;
+  double _speed = 1;
   double master = 0.8;
   Failure? _failure;
 
   List<MixTrack> get tracks => _tracks;
 
   bool get playing => _playing;
+
+  /// Playback tempo, 1 = as transcribed. Positions and lengths below are in
+  /// the song's own time; frames are in played audio.
+  double get speed => _speed;
+
+  set speed(double value) {
+    _speed = value;
+    notifyListeners();
+  }
 
   int get positionFrame => _positionFrame;
 
@@ -98,7 +119,11 @@ class PlayerStore extends ChangeNotifier
   void touch() => notifyListeners();
 
   int get lengthFrames => _tracks
-      .expand((t) => t.pcm.values)
+      .expand(
+        (t) => t.pcm.entries
+            .where((e) => _speed == 1 || e.key != TrackSource.original)
+            .map((e) => e.value),
+      )
       .fold(0, (m, p) => math.max(m, p.length ~/ 2));
 
   Duration get position => _frames(_positionFrame);
@@ -107,14 +132,20 @@ class PlayerStore extends ChangeNotifier
 
   bool get loading => _tracks.any((t) => t.loading);
 
-  /// What is coming out of the speakers right now (lags what was written by
-  /// the output latency): for visuals that must match what is heard.
+  /// Where in the song is coming out of the speakers right now (lags what
+  /// was written by the output latency): for visuals that must match what
+  /// is heard.
   double get audibleSeconds {
     final t = _positionFrame / rate;
     final latency = outputLatency.inMicroseconds / 1e6;
-    return _playing && t > latency ? t - latency : t;
+    return (_playing && t > latency ? t - latency : t) * _speed;
   }
 
-  static Duration _frames(int frames) =>
-      Duration(microseconds: frames * 1000000 ~/ rate);
+  /// Song time of a played frame.
+  Duration _frames(int frames) =>
+      Duration(microseconds: (frames * 1000000 * _speed / rate).round());
+
+  /// The played frame of a song time.
+  int frameAt(Duration songTime) =>
+      (songTime.inMicroseconds * rate / 1000000 / _speed).round();
 }

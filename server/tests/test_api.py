@@ -4,6 +4,7 @@ from .conftest import wav_bytes
 
 SHEET_KEYS = {
     "id", "title", "engine", "separated", "separation", "detected", "simplify", "clip",
+    "history",
     "timing", "key", "parts", "skipped", "mix", "drums", "score", "midi", "musicxml",
 }
 

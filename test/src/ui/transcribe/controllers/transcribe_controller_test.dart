@@ -525,4 +525,60 @@ void main() {
       },
     );
   });
+
+  group('editing history', () {
+    test(
+      'given an open sheet '
+      'when a step runs, then undo '
+      'then each shows the new sheet from the same spot, undo restoring the parent',
+      () async {
+        final sheet = _sheet();
+        when(() => repository.openJob(sheet.id)).thenAnswer(
+          (_) async => Result.success(sheet),
+        );
+        final edited = SheetModel.fromJson({
+          ...sheetJson(),
+          'history': {
+            'current': 2,
+            'versions': [
+              {
+                'id': 1,
+                'step': 'transcription',
+                'created': 0,
+                'parent': null,
+                'notes': {},
+                'changed': {},
+              },
+              {
+                'id': 2,
+                'step': 'remove_doubled',
+                'created': 1,
+                'parent': 1,
+                'notes': {},
+                'changed': {'bass': -8},
+              },
+            ],
+          },
+        }, baseUrl: 'http://s');
+        when(() => repository.runStep(sheet.id, 'remove_doubled')).thenAnswer(
+          (_) async => Result.success(edited),
+        );
+        when(() => repository.restoreVersion(sheet.id, 1)).thenAnswer(
+          (_) async => Result.success(sheet),
+        );
+        await controller.open(sheet.id);
+
+        await controller.runStep('remove_doubled');
+        expect(controller.store.sheet?.history?.current, 2);
+
+        await controller.undo();
+        verify(() => repository.restoreVersion(sheet.id, 1)).called(1);
+        expect(controller.store.sheet?.history?.current, 1);
+
+        // nothing to undo from the transcription itself
+        await controller.undo();
+        verifyNever(() => repository.restoreVersion(sheet.id, 0));
+      },
+    );
+  });
 }

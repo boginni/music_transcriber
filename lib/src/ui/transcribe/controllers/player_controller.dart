@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
@@ -66,10 +67,11 @@ class PlayerController {
     }
   }
 
-  /// A recording alone (to preview it before transcribing).
+  /// A recording alone (to preview it before transcribing), at its speed.
   Future<void> loadRecording(String url) async {
     pause();
     store
+      ..speed = 1
       ..positionFrame = 0
       ..failure = null
       ..tracks = [
@@ -102,6 +104,32 @@ class PlayerController {
     store.touch();
   }
 
+  /// Plays at [speed] times the tempo, from the same spot in the song. The
+  /// parts are synthesized again with their notes stretched, so the sound
+  /// is as clean as at full speed; recordings are silent meanwhile.
+  Future<void> setSpeed(double speed) async {
+    if (speed == store.speed) {
+      return;
+    }
+    final at = store.position;
+    final wasPlaying = store.playing;
+    pause();
+    store.speed = speed;
+    for (final t in store.tracks) {
+      if (t.synthSpeed != speed) {
+        t.pcm.remove(TrackSource.synth);
+      }
+    }
+    await Future.wait([for (final t in store.tracks) _ensureLoaded(t)]);
+    if (store.speed != speed) {
+      return; // changed again meanwhile
+    }
+    seek(at);
+    if (wasPlaying) {
+      await play();
+    }
+  }
+
   /// Plays a part's notes with another instrument.
   Future<void> setProgram(MixTrack track, int program) async {
     track
@@ -115,6 +143,7 @@ class PlayerController {
     if (source == TrackSource.off || track.pcm.containsKey(source)) {
       return;
     }
+    final speed = store.speed;
     final notes = track.notes;
     final url = track.originalUrl;
     final program = track.program ?? 0;
@@ -125,7 +154,10 @@ class PlayerController {
     store.touch();
     final result = source == TrackSource.synth
         ? await repository.synthesize(
-            SynthesizeParamsEntity(notes: notes!, program: program),
+            SynthesizeParamsEntity(
+              notes: _stretched(notes!, speed),
+              program: program,
+            ),
           )
         : await repository.loadRecording(url!);
     track.loading = false;
@@ -133,9 +165,13 @@ class PlayerController {
       store.failure = result.failure;
       result.failure.throwError();
     }
-    // Changed instrument again meanwhile: only the latest counts.
-    if (source != TrackSource.synth || track.program == program) {
+    // Changed instrument or speed again meanwhile: only the latest counts.
+    if (source != TrackSource.synth ||
+        (track.program == program && store.speed == speed)) {
       track.pcm[source] = result.success;
+      if (source == TrackSource.synth) {
+        track.synthSpeed = speed;
+      }
     }
     store.touch();
   }
@@ -205,7 +241,20 @@ class PlayerController {
     }
   }
 
-  static int _frame(Duration d) => d.inMicroseconds * _rate ~/ 1000000;
+  int _frame(Duration songTime) => store.frameAt(songTime);
+
+  /// Notes (start_s, end_s, midi, ...) played at [speed] times the tempo.
+  static Float64List _stretched(Float64List notes, double speed) {
+    if (speed == 1) {
+      return notes;
+    }
+    final out = Float64List.fromList(notes);
+    for (var i = 0; i + 2 < out.length; i += 3) {
+      out[i] /= speed;
+      out[i + 1] /= speed;
+    }
+    return out;
+  }
 
   void _pump() {
     final sink = _sink;
@@ -220,7 +269,13 @@ class PlayerController {
     final target = math.min(_startFrame + elapsed + _writeAhead, length);
     if (target > _writtenFrame) {
       sink.write(
-        mixFrames(store.tracks, _writtenFrame, target, master: store.master),
+        mixFrames(
+          store.tracks,
+          _writtenFrame,
+          target,
+          master: store.master,
+          speed: store.speed,
+        ),
       );
       _writtenFrame = target;
     }

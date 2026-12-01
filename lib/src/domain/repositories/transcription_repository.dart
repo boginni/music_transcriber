@@ -1,5 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../dto/entities/transcription/history_entity.dart';
 import '../dto/entities/transcription/instrument_detection_entity.dart';
 import '../dto/entities/transcription/instrument_hint_entity.dart';
 import '../dto/entities/transcription/recording_entity.dart';
@@ -39,6 +40,16 @@ abstract interface class TranscriptionRepository {
   /// Runs the AI models on a part of a recording: minutes, most of it
   /// isolating instruments (about a fifth of the part's length each).
   Future<Result<SheetEntity>> transcribeClip(TranscribeClipParamsEntity params);
+
+  /// Post-processing steps that can be run on a transcription.
+  Future<Result<List<StepEntity>>> getSteps();
+
+  /// Runs a step on a transcription's current notes (seconds, no AI): a new
+  /// version, and the sheet rebuilt.
+  Future<Result<SheetEntity>> runStep(String jobId, String stepId);
+
+  /// Makes an earlier version of the notes current.
+  Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId);
 
   /// Unloads the AI models from the GPU now.
   Future<Result<void>> unloadModels();

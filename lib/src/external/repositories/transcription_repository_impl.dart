@@ -1,5 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../domain/dto/entities/transcription/recording_entity.dart';
@@ -89,6 +90,36 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   ) async {
     try {
       return Result.success(await datasource.transcribeClip(params));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<List<StepEntity>>> getSteps() async {
+    try {
+      return Result.success(await datasource.getSteps());
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> runStep(String jobId, String stepId) async {
+    try {
+      return Result.success(await datasource.runStep(jobId, stepId));
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
+
+  @override
+  Future<Result<SheetEntity>> restoreVersion(
+    String jobId,
+    int versionId,
+  ) async {
+    try {
+      return Result.success(await datasource.restoreVersion(jobId, versionId));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }

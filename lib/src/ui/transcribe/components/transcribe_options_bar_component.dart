@@ -8,20 +8,16 @@ import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
 /// How the next transcription runs: engine, what it hears, instrument hints,
-/// fast mode, and re-running with them.
+/// fast mode (the new-transcription page).
 class TranscribeOptionsBarComponent extends StatelessWidget {
   const TranscribeOptionsBarComponent({
     super.key,
     required this.store,
     required this.enabled,
-    required this.canTranscribeAgain,
-    required this.onTranscribeAgain,
   });
 
   final TranscribeOptionsStore store;
   final bool enabled;
-  final bool canTranscribeAgain;
-  final VoidCallback onTranscribeAgain;
 
   String _hintLabel(BuildContext context) {
     final hints = store.hints;
@@ -121,12 +117,6 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
                 ],
               ),
             ),
-          const SizedBox(width: 8),
-          OutlinedButton.icon(
-            onPressed: enabled && canTranscribeAgain ? onTranscribeAgain : null,
-            icon: const Icon(Icons.refresh),
-            label: Text(context.l10n.transcribe_again),
-          ),
         ],
       ),
     );

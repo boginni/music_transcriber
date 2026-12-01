@@ -5,15 +5,18 @@ import 'player_store.dart';
 
 /// Frames [from, to) of [tracks] mixed down: each track's selected source
 /// at its volume, times [master], clipped to 16 bits. Interleaved stereo.
+/// At a [speed] other than 1 recordings are left out (see
+/// [MixTrack.activePcmAt]).
 Int16List mixFrames(
   List<MixTrack> tracks,
   int from,
   int to, {
   required double master,
+  double speed = 1,
 }) {
   final out = Float32List((to - from) * 2);
   for (final t in tracks) {
-    final pcm = t.activePcm;
+    final pcm = t.activePcmAt(speed);
     if (pcm == null || t.volume == 0) {
       continue;
     }

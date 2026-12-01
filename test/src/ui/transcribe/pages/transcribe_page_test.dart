@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/history_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/transcription_engine.dart';
@@ -59,6 +60,15 @@ void main() {
     when(repository.getInstrumentHints).thenAnswer(
       (_) async => const Result.success([
         InstrumentHintEntity(id: 'voice', name: 'Voice'),
+      ]),
+    );
+    when(repository.getSteps).thenAnswer(
+      (_) async => const Result.success([
+        StepEntity(
+          id: 'remove_doubled',
+          name: 'Remove doubled notes',
+          description: '',
+        ),
       ]),
     );
     when(repository.getJobs).thenAnswer(
@@ -123,13 +133,16 @@ void main() {
 
       // Welcome: the library lists the saved score.
       expect(find.byType(TranscriptionJobTileComponent), findsOneWidget);
-      expect(find.text('Instruments: auto-detect'), findsOneWidget);
+      // How to transcribe is chosen on the new-transcription page.
+      expect(find.text('Instruments: auto-detect'), findsNothing);
 
       await tester.tap(find.text('Song'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ScoreViewComponent), findsOneWidget);
       expect(find.byType(PlayerPanelComponent), findsOneWidget);
+      expect(find.text('Remove doubled notes'), findsOneWidget);
+      expect(find.text('History · v1'), findsOneWidget);
       expect(find.byType(TrackStripComponent), findsNWidgets(4));
       expect(find.text('Full recording'), findsOneWidget);
       expect(find.text('Piano · 300'), findsOneWidget);

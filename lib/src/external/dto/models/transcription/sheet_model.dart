@@ -4,6 +4,7 @@ import '../../../../domain/dto/entities/transcription/detected_instrument_entity
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
+import 'history_model.dart';
 import 'recording_model.dart';
 import 'score_model.dart';
 import 'timing_model.dart';
@@ -16,6 +17,7 @@ class SheetModel extends SheetEntity {
     required super.separation,
     required super.detected,
     required super.simplify,
+    super.history,
     required super.timing,
     required super.key,
     required super.parts,
@@ -54,6 +56,7 @@ class SheetModel extends SheetEntity {
           ),
       ],
       simplify: json['simplify'] as bool,
+      history: HistoryModel.fromJson(json['history']),
       timing: TimingModel.fromJson(json['timing'] as Map<String, dynamic>),
       key: json['key'] as String,
       parts: [

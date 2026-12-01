@@ -38,4 +38,14 @@ void main() {
       expect(options.toJson().containsKey('instruments'), isFalse);
     },
   );
+
+  test('given a rescore then parts and simplify are sent', () {
+    const params = RescoreParamsModel(
+      jobId: 'abcdef012345',
+      partIds: ['violin', 'flutes'],
+      simplify: false,
+    );
+
+    expect(params.toJson(), {'parts': 'violin,flutes', 'simplify': 'false'});
+  });
 }

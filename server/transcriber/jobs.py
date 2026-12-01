@@ -13,6 +13,7 @@
                         transcribed part
   <id>/sheet.json       the last sheet sent to the app (reopening is instant)
   <id>/score.*          exports (MusicXML, MIDI)
+  <id>/versions/        every version of the notes (see history.py)
 
 Its files are served at /files/<id>/<name> (see api.py).
 """

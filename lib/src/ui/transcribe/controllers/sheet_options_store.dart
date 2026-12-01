@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/dto/entities/transcription/history_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 
 /// Which parts go on the sheet and whether it is simplified (the sheet
@@ -61,6 +62,16 @@ class SheetOptionsStore extends ChangeNotifier
 
   set simplify(bool value) {
     _simplify = value;
+    notifyListeners();
+  }
+
+  /// Post-processing steps the server offers (empty: none, or offline).
+  List<StepEntity> _availableSteps = const [];
+
+  List<StepEntity> get availableSteps => _availableSteps;
+
+  set availableSteps(List<StepEntity> value) {
+    _availableSteps = value;
     notifyListeners();
   }
 
