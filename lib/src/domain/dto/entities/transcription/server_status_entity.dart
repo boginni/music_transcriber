@@ -55,10 +55,41 @@ enum TaskStage {
   );
 }
 
+/// The two kinds of work the app shows a bar for.
+enum TaskPhase {
+  /// Finding and cutting out the instruments (or stems).
+  isolate,
+  transcribe,
+}
+
+class TaskPhaseEntity {
+  final TaskPhase phase;
+
+  /// Steps of this phase finished, of [total] (e.g. instruments isolated).
+  final int done;
+  final int total;
+
+  /// 0..1, including the step in progress.
+  final double fraction;
+
+  const TaskPhaseEntity({
+    required this.phase,
+    required this.done,
+    required this.total,
+    required this.fraction,
+  });
+}
+
 class TaskProgressEntity {
   /// The recording's title.
   final String title;
   final TaskStage stage;
+
+  /// A model being loaded before the step can run (seconds), if any.
+  final String? loadingModel;
+
+  /// Progress per phase, in order (only those this task has).
+  final List<TaskPhaseEntity> phases;
 
   /// The instrument the step works on, if any.
   final String? partName;
@@ -79,6 +110,8 @@ class TaskProgressEntity {
     required this.fraction,
     required this.elapsed,
     this.partName,
+    this.loadingModel,
+    this.phases = const [],
   });
 
   /// Extrapolated from the pace so far; null until there's enough of it.

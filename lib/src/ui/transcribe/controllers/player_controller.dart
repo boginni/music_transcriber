@@ -26,6 +26,9 @@ class PlayerController {
   int _startFrame = 0;
   int _writtenFrame = 0;
 
+  /// Where playback stops on its own (end of a played range); null: the end.
+  int? _stopFrame;
+
   /// Mixer strips for [sheet]: one per part on the sheet, plus the full
   /// recording and drums (off by default). Loads what is selected, then
   /// seeks to [position] (to keep playing from the same spot).
@@ -61,6 +64,31 @@ class PlayerController {
     if (position != null) {
       seek(position);
     }
+  }
+
+  /// A recording alone (to preview it before transcribing).
+  Future<void> loadRecording(String url) async {
+    pause();
+    store
+      ..positionFrame = 0
+      ..failure = null
+      ..tracks = [
+        MixTrack(
+          id: MixTrack.mixId,
+          name: '',
+          originalUrl: url,
+          source: TrackSource.original,
+        ),
+      ];
+    await _ensureLoaded(store.tracks.single);
+  }
+
+  /// Nothing to play.
+  void unload() {
+    pause();
+    store
+      ..positionFrame = 0
+      ..tracks = const [];
   }
 
   Future<void> setSource(MixTrack track, TrackSource source) async {
@@ -139,6 +167,7 @@ class PlayerController {
   }
 
   void pause() {
+    _stopFrame = null;
     _timer?.cancel();
     _timer = null;
     _clock.stop();
@@ -151,24 +180,42 @@ class PlayerController {
 
   void togglePlay() => store.playing ? pause() : unawaited(play());
 
+  /// Back to the start, not playing.
+  void stop() {
+    pause();
+    store.positionFrame = 0;
+  }
+
+  /// Jumps [by] (negative: back), keeping on playing.
+  void skip(Duration by) => seek(store.position + by);
+
+  /// Plays from [start] and stops at [end].
+  Future<void> playRange(Duration start, Duration end) async {
+    seek(start);
+    _stopFrame = _frame(end);
+    await play();
+  }
+
   void seek(Duration to) {
     final wasPlaying = store.playing;
     pause();
-    store.positionFrame = (to.inMicroseconds * _rate ~/ 1000000).clamp(
-      0,
-      store.lengthFrames,
-    );
+    store.positionFrame = _frame(to).clamp(0, store.lengthFrames);
     if (wasPlaying) {
       unawaited(play());
     }
   }
+
+  static int _frame(Duration d) => d.inMicroseconds * _rate ~/ 1000000;
 
   void _pump() {
     final sink = _sink;
     if (sink == null) {
       return;
     }
-    final length = store.lengthFrames;
+    final length = math.min(
+      store.lengthFrames,
+      _stopFrame ?? store.lengthFrames,
+    );
     final elapsed = _clock.elapsedMicroseconds * _rate ~/ 1000000;
     final target = math.min(_startFrame + elapsed + _writeAhead, length);
     if (target > _writtenFrame) {
@@ -179,8 +226,10 @@ class PlayerController {
     }
     final position = math.min(_startFrame + elapsed, length);
     if (position >= length) {
+      final atRangeEnd = _stopFrame != null;
       pause();
-      store.positionFrame = 0;
+      // A range stays where it ended; the whole song goes back to the start.
+      store.positionFrame = atRangeEnd ? length : 0;
       return;
     }
     store.positionFrame = position;

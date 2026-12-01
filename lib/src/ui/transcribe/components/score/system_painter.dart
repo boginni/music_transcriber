@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../domain/dto/entities/transcription/score_entity.dart';
+import 'score_colors.dart';
 import 'score_layout.dart';
 
 /// Bundled music font (clefs, rests, accidentals). See pubspec.yaml.
@@ -66,16 +68,37 @@ void _glyph(
   );
 }
 
+/// "C♯", "Si♭": [names] are C..B in the user's language.
+String noteName(List<String> names, ScoreNoteEntity note) {
+  final sign = switch (note.alter) {
+    1 => '♯',
+    2 => '♯♯',
+    -1 => '♭',
+    -2 => '♭♭',
+    _ => '',
+  };
+  return '${names[note.step]}$sign';
+}
+
 // ---------------------------------------------------------------- painting
 
 /// Everything static on one line of music.
 class SystemPainter extends CustomPainter {
-  SystemPainter(this.layout, this.system);
+  SystemPainter(
+    this.layout,
+    this.system, {
+    required this.colors,
+    this.noteNames,
+  });
 
   final ScoreLayout layout;
   final SystemLayout system;
+  final ScoreColors colors;
 
-  static const ink = Color(0xFF1A1A1A);
+  /// C..B in the user's language (e.g. Dó..Si); null: no names.
+  final List<String>? noteNames;
+
+  Color get ink => colors.ink;
 
   ScoreEntity get score => layout.score;
   double get sp => layout.sp;
@@ -86,13 +109,14 @@ class SystemPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final line = Paint()
-      ..color = ink
+      ..color = colors.lines
       ..strokeWidth = math.max(1, sp * 0.11);
     final thick = Paint()
       ..color = ink
       ..strokeWidth = math.max(1.5, sp * 0.16);
 
     _labels(canvas);
+    _noteNames(canvas);
     for (var s = 0; s < score.staves.length; s++) {
       final top = system.staffTops[s];
       for (var l = 0; l < 5; l++) {
@@ -144,13 +168,44 @@ class SystemPainter extends CustomPainter {
     }
   }
 
+  /// Each part's name in its color (the mixer strip's).
+  /// Each note's name above its staff, a chord's stacked low to high; a
+  /// note tied from before isn't named again.
+  void _noteNames(Canvas canvas) {
+    final names = noteNames;
+    final bottoms = system.nameBottoms;
+    if (names == null || names.length != 7 || bottoms == null) {
+      return;
+    }
+    for (var s = 0; s < score.staves.length; s++) {
+      final style = TextStyle(
+        color: colors.part(score.staves[s].part),
+        fontSize: sp * 1.05,
+        height: 1,
+        fontWeight: FontWeight.w600,
+      );
+      for (final el in system.elements[s]) {
+        final notes = el.element.notes.where((n) => !n.tiedFromBefore);
+        var y = bottoms[s];
+        for (final n in notes) {
+          final tp = TextPainter(
+            text: TextSpan(text: noteName(names, n), style: style),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          y -= sp * 1.25;
+          tp.paint(canvas, Offset(el.x - tp.width / 2, y));
+        }
+      }
+    }
+  }
+
   void _labels(Canvas canvas) {
-    final style = TextStyle(
-      color: ink,
-      fontSize: sp * 1.35,
-      fontWeight: FontWeight.w500,
-    );
-    void label(String text, double centerY) {
+    void label(int staff, String text, double centerY) {
+      final style = TextStyle(
+        color: colors.part(score.staves[staff].part),
+        fontSize: sp * 1.35,
+        fontWeight: FontWeight.w600,
+      );
       final tp = TextPainter(
         text: TextSpan(text: text, style: style),
         textDirection: TextDirection.ltr,
@@ -172,12 +227,12 @@ class SystemPainter extends CustomPainter {
       final text = group.length > 1
           ? staff.abbreviation.replaceAll(RegExp(r'\s*RH$'), '')
           : staff.abbreviation;
-      label(text, (top + bottom) / 2);
+      label(group.first, text, (top + bottom) / 2);
       labelled.addAll(group);
     }
     for (var s = 0; s < score.staves.length; s++) {
       if (!labelled.contains(s)) {
-        label(score.staves[s].abbreviation, system.staffTops[s] + 2 * sp);
+        label(s, score.staves[s].abbreviation, system.staffTops[s] + 2 * sp);
       }
     }
   }
@@ -552,5 +607,8 @@ class SystemPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SystemPainter old) =>
-      old.system != system || old.layout != layout;
+      old.system != system ||
+      old.layout != layout ||
+      old.colors != colors ||
+      !listEquals(old.noteNames, noteNames);
 }

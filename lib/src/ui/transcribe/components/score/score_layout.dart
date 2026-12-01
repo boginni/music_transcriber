@@ -9,12 +9,14 @@ class ScoreLayout {
   ScoreLayout._(this.score, this.sp, this.width, this.systems);
 
   /// Lays [score] out in lines ("systems") of whole bars that fill [width].
+  /// With [noteNames], each staff gets room above it for the notes' names.
   factory ScoreLayout.compute(
     ScoreEntity score,
     double width, {
     double sp = 8,
+    bool noteNames = false,
   }) {
-    final m = _Metrics(score, sp);
+    final m = _Metrics(score, sp, noteNames: noteNames);
     final bars = [for (var b = 0; b < score.bars; b++) m.bar(b)];
 
     // Greedy line breaking on natural widths.
@@ -93,7 +95,12 @@ class SystemLayout {
     required this.first,
     required this.startQ,
     required this.endQ,
+    this.nameBottoms,
   });
+
+  /// Per staff, where the bottom row of note names sits (above its notes);
+  /// null without note names.
+  final List<double>? nameBottoms;
 
   final int firstBar;
   final int endBar;
@@ -228,10 +235,14 @@ class _Bar {
 }
 
 class _Metrics {
-  _Metrics(this.score, this.sp);
+  _Metrics(this.score, this.sp, {this.noteNames = false});
 
   final ScoreEntity score;
   final double sp;
+  final bool noteNames;
+
+  /// One row of note names.
+  static const nameRow = 1.25;
 
   double headerWidth({required bool first}) =>
       sp *
@@ -264,12 +275,16 @@ class _Metrics {
 
   /// Vertical room a staff needs above its top line and below its bottom line
   /// for the notes in [bars].
-  (double, double) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
+  /// With note names: the first is the room for the notes (stems included)
+  /// plus the names; the third, how far above the top line the names start.
+  (double, double, double?) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
     var hi = 8;
     var lo = 0;
+    var rows = 0; // the most names stacked over one chord
     for (final bar in bars) {
       if (bar.index >= staff.measures.length) continue;
       for (final el in staff.measures[bar.index]) {
+        rows = math.max(rows, el.notes.where((n) => !n.tiedFromBefore).length);
         for (final n in el.notes) {
           final p = staff.position(n);
           hi = math.max(hi, p);
@@ -277,10 +292,13 @@ class _Metrics {
         }
       }
     }
-    return (
-      sp * math.max(Spacing.minAbove, (hi - 8) / 2 + 1.5),
-      sp * math.max(Spacing.minBelow, -lo / 2 + 1.5),
-    );
+    final below = sp * math.max(Spacing.minBelow, -lo / 2 + 1.5);
+    final notes = sp * math.max(Spacing.minAbove, (hi - 8) / 2 + 1.5);
+    if (!noteNames || rows == 0) {
+      return (notes, below, null);
+    }
+    final clear = sp * math.max(Spacing.minAbove, (hi - 8) / 2 + 3.6);
+    return (clear + sp * (rows * nameRow + 0.3), below, clear);
   }
 
   SystemLayout system(
@@ -292,11 +310,13 @@ class _Metrics {
   }) {
     // Vertical: each staff gets the room its notes need.
     final staffTops = <double>[];
+    final nameBottoms = <double>[];
     var y = 0.0;
     for (final (i, staff) in score.staves.indexed) {
-      final (above, below) = _extent(staff, bars);
+      final (above, below, names) = _extent(staff, bars);
       y += i == 0 ? above : above + Spacing.staffGap * sp;
       staffTops.add(y);
+      nameBottoms.add(y - (names ?? 0));
       y += 4 * sp + below;
     }
     final height = y + Spacing.systemGap * sp;
@@ -359,6 +379,7 @@ class _Metrics {
       first: first,
       startQ: (firstBar * score.beatsPerBar).toDouble(),
       endQ: (endBar * score.beatsPerBar).toDouble(),
+      nameBottoms: noteNames ? nameBottoms : null,
     );
   }
 

@@ -24,6 +24,20 @@ class ServerStatusModel extends ServerStatusEntity {
               title: task['title'] as String,
               stage: TaskStage.fromJson(task['stage']),
               partName: task['part_name'] as String?,
+              loadingModel: task['loading'] as String?,
+              phases: [
+                for (final p
+                    in (task['phases'] as List? ?? const [])
+                        .cast<Map<String, dynamic>>())
+                  if (TaskPhase.values.asNameMap()[p['phase']]
+                      case final phase?)
+                    TaskPhaseEntity(
+                      phase: phase,
+                      done: p['done'] as int,
+                      total: p['total'] as int,
+                      fraction: (p['fraction'] as num).toDouble(),
+                    ),
+              ],
               step: task['step'] as int,
               steps: task['steps'] as int,
               fraction: (task['fraction'] as num).toDouble(),

@@ -5,6 +5,7 @@ import 'package:app_template/src/domain/dto/entities/picked_file_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:app_template/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:app_template/src/domain/dto/entities/transcription/sheet_entity.dart';
@@ -42,16 +43,29 @@ class FakeSynthesizeParams extends Fake implements SynthesizeParamsEntity {}
 
 class FakeRescoreParams extends Fake implements RescoreParamsEntity {}
 
-class FakeTranscribeFileParams extends Fake
-    implements TranscribeFileParamsEntity {}
+class FakeOpenRecordingParams extends Fake
+    implements OpenRecordingParamsEntity {}
 
 class FakeSetInstrumentParams extends Fake
     implements SetInstrumentParamsEntity {}
 
-class FakeDetectFileParams extends Fake implements DetectFileParamsEntity {}
+class FakeDetectClipParams extends Fake implements DetectClipParamsEntity {}
 
-class FakeTranscribeDetectionParams extends Fake
-    implements TranscribeDetectionParamsEntity {}
+class FakeTranscribeClipParams extends Fake
+    implements TranscribeClipParamsEntity {}
+
+const _recording = RecordingEntity(
+  id: 'fedcba987654',
+  title: 'song',
+  duration: Duration(minutes: 6),
+  peaks: [0.5, 1, 0.25],
+  url: 'http://s/files/fedcba987654/recording.wav',
+);
+
+const _clip = ClipEntity(
+  start: Duration(seconds: 80),
+  end: Duration(seconds: 140),
+);
 
 const _detection = InstrumentDetectionEntity(
   id: 'fedcba987654',
@@ -93,10 +107,10 @@ void main() {
   setUpAll(() {
     registerFallbackValue(FakeSynthesizeParams());
     registerFallbackValue(FakeRescoreParams());
-    registerFallbackValue(FakeTranscribeFileParams());
+    registerFallbackValue(FakeOpenRecordingParams());
     registerFallbackValue(FakeSetInstrumentParams());
-    registerFallbackValue(FakeDetectFileParams());
-    registerFallbackValue(FakeTranscribeDetectionParams());
+    registerFallbackValue(FakeDetectClipParams());
+    registerFallbackValue(FakeTranscribeClipParams());
   });
 
   setUp(() {
@@ -199,47 +213,94 @@ void main() {
     },
   );
 
-  test(
-    'given a picked file '
-    'when transcribing '
-    'then options are sent and the library reloads',
-    () async {
-      const file = PickedFileEntity(path: '/a/song.mp3', name: 'song.mp3');
+  group('transcribing a part of a recording', () {
+    const file = PickedFileEntity(path: '/a/song.mp3', name: 'song.mp3');
+
+    setUp(() {
       when(
         () => runtime.pickFile(
           label: any(named: 'label'),
           extensions: any(named: 'extensions'),
         ),
       ).thenAnswer((_) async => const Result.success(file));
-      when(() => repository.transcribeFile(any())).thenAnswer(
-        (_) async => Result.success(_sheet()),
+      when(() => repository.openRecording(any())).thenAnswer(
+        (_) async => const Result.success(_recording),
       );
-      controller.optionsStore
-        ..separation = SeparationMode.stems
-        ..fast = true;
-
-      final states = <TranscribeState>[];
-      controller.store.addListener(
-        () => states.add(controller.store.state),
+      when(() => repository.transcribeClip(any())).thenAnswer(
+        (_) async => Result.success(_sheet(id: _recording.id)),
       );
+    });
 
-      await controller.pickAndTranscribe('Audio');
+    test(
+      'given a picked file '
+      'when it is opened '
+      'then the part to transcribe is chosen first, with it ready to listen to',
+      () async {
+        final states = <TranscribeState>[];
+        controller.store.addListener(() => states.add(controller.store.state));
 
-      expect(states.map((s) => s.runtimeType), [
-        TranscribeTranscribingState,
-        TranscribeReadyState,
-      ]);
-      final params =
-          verify(() => repository.transcribeFile(captureAny())).captured.single
-              as TranscribeFileParamsEntity;
-      expect(params.file, file);
-      expect(params.options.separation, SeparationMode.stems);
-      expect(params.options.fast, isTrue);
-      expect(params.options.hints, isEmpty);
-      expect(controller.canTranscribeAgain, isTrue);
-      verify(repository.getJobs).called(1);
-    },
-  );
+        await controller.pickRecording('Audio');
+
+        expect(states.map((s) => s.runtimeType), [
+          TranscribeOpeningState,
+          TranscribeClippingState,
+        ]);
+        final clipping = controller.store.state as TranscribeClippingState;
+        expect(clipping.choice.clip, _recording.whole);
+        verify(() => audio.loadRecording(_recording.url)).called(1);
+        verifyNever(() => repository.transcribeClip(any()));
+      },
+    );
+
+    test(
+      'given a part chosen '
+      'when transcribing '
+      'then that part is sent with the options and the library reloads',
+      () async {
+        controller.optionsStore
+          ..separation = SeparationMode.stems
+          ..fast = true;
+        await controller.pickRecording('Audio');
+
+        await controller.transcribeClip(_clip);
+
+        final params =
+            verify(
+                  () => repository.transcribeClip(captureAny()),
+                ).captured.single
+                as TranscribeClipParamsEntity;
+        expect(params.recordingId, _recording.id);
+        expect(params.clip, _clip);
+        expect(params.options.separation, SeparationMode.stems);
+        expect(params.options.fast, isTrue);
+        expect(controller.store.state, isA<TranscribeReadyState>());
+        verify(repository.getJobs).called(1);
+      },
+    );
+
+    test(
+      'given a shown sheet '
+      'when its recording is opened again and cancelled '
+      'then it starts from the part it transcribed and the sheet comes back',
+      () async {
+        final sheet = _sheet();
+        when(() => repository.openJob(sheet.id)).thenAnswer(
+          (_) async => Result.success(sheet),
+        );
+        when(() => repository.openJobRecording(sheet.id)).thenAnswer(
+          (_) async => const Result.success(_recording),
+        );
+        await controller.open(sheet.id);
+
+        await controller.transcribeAgain();
+        final clipping = controller.store.state as TranscribeClippingState;
+        expect(clipping.choice.clip, sheet.clip ?? _recording.whole);
+
+        controller.cancel();
+        expect(controller.store.sheet, sheet);
+      },
+    );
+  });
 
   test(
     'given the shown job '
@@ -299,61 +360,71 @@ void main() {
   group('each instrument isolated', () {
     const file = PickedFileEntity(path: '/a/song.mp3', name: 'song.mp3');
 
-    setUp(() {
+    setUp(() async {
       when(
         () => runtime.pickFile(
           label: any(named: 'label'),
           extensions: any(named: 'extensions'),
         ),
       ).thenAnswer((_) async => const Result.success(file));
-      when(() => repository.detectFile(any())).thenAnswer(
+      when(() => repository.openRecording(any())).thenAnswer(
+        (_) async => const Result.success(_recording),
+      );
+      when(() => repository.detectClip(any())).thenAnswer(
         (_) async => const Result.success(_detection),
       );
-      when(() => repository.transcribeDetection(any())).thenAnswer(
+      when(() => repository.transcribeClip(any())).thenAnswer(
         (_) async => Result.success(_sheet(id: _detection.id)),
       );
       controller.optionsStore.separation = SeparationMode.instruments;
     });
 
     test(
-      'given a picked file '
+      'given a part chosen '
       'when transcribing '
       'then its instruments are found first and offered, suggested ones ticked',
       () async {
+        await controller.pickRecording('Audio');
         final states = <TranscribeState>[];
         controller.store.addListener(() => states.add(controller.store.state));
 
-        await controller.pickAndTranscribe('Audio');
+        await controller.transcribeClip(_clip);
 
         expect(states.map((s) => s.runtimeType), [
           TranscribeDetectingState,
           TranscribeChoosingState,
         ]);
+        final params =
+            verify(() => repository.detectClip(captureAny())).captured.single
+                as DetectClipParamsEntity;
+        expect(params.clip, _clip);
         final choosing = controller.store.state as TranscribeChoosingState;
         expect(choosing.initial, {'acoustic_piano', 'drums'});
         expect(controller.store.isBusy, isFalse);
-        verifyNever(() => repository.transcribeFile(any()));
-        verifyNever(() => repository.transcribeDetection(any()));
+        verifyNever(() => repository.transcribeClip(any()));
       },
     );
 
     test(
       'given the instruments offered '
       'when some are chosen '
-      'then exactly those are transcribed, in the detection order',
+      'then exactly those are transcribed in that part, in detection order',
       () async {
         controller.optionsStore.fast = true;
-        await controller.pickAndTranscribe('Audio');
+        await controller.pickRecording('Audio');
+        await controller.transcribeClip(_clip);
 
         await controller.transcribeChosen({'drums', 'acoustic_piano'});
 
         final params =
             verify(
-                  () => repository.transcribeDetection(captureAny()),
+                  () => repository.transcribeClip(captureAny()),
                 ).captured.single
-                as TranscribeDetectionParamsEntity;
-        expect(params.detectionId, _detection.id);
-        expect(params.instruments, ['acoustic_piano', 'drums']);
+                as TranscribeClipParamsEntity;
+        expect(params.recordingId, _recording.id);
+        expect(params.clip, _clip);
+        expect(params.options.separation, SeparationMode.instruments);
+        expect(params.options.hints, ['acoustic_piano', 'drums']);
         expect(params.options.fast, isTrue);
         expect(controller.store.state, isA<TranscribeReadyState>());
       },
@@ -370,8 +441,9 @@ void main() {
             InstrumentHintEntity(id: 'voice', name: 'Voice'),
           ]
           ..setHint('voice', selected: true);
+        await controller.pickRecording('Audio');
 
-        await controller.pickAndTranscribe('Audio');
+        await controller.transcribeClip(_clip);
 
         final choosing = controller.store.state as TranscribeChoosingState;
         expect(choosing.detection.instruments.map((i) => i.id), [
@@ -385,24 +457,17 @@ void main() {
     );
 
     test(
-      'given a shown sheet '
-      'when the choice is cancelled '
-      'then the sheet comes back',
+      'given the instruments offered '
+      'when going back '
+      'then the same part is being chosen again',
       () async {
-        final sheet = _sheet();
-        when(() => repository.openJob(sheet.id)).thenAnswer(
-          (_) async => Result.success(sheet),
-        );
-        when(() => repository.detectAgain(sheet.id)).thenAnswer(
-          (_) async => const Result.success(_detection),
-        );
-        await controller.open(sheet.id);
+        await controller.pickRecording('Audio');
+        await controller.transcribeClip(_clip);
 
-        await controller.transcribeAgain();
-        expect(controller.store.state, isA<TranscribeChoosingState>());
-        controller.cancelChoice();
+        controller.backToClip();
 
-        expect(controller.store.sheet, sheet);
+        final clipping = controller.store.state as TranscribeClippingState;
+        expect(clipping.choice.clip, _clip);
       },
     );
   });

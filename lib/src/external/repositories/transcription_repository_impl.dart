@@ -2,6 +2,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
@@ -52,53 +53,52 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   }
 
   @override
-  Future<Result<SheetEntity>> transcribeFile(
-    TranscribeFileParamsEntity params,
+  Future<Result<RecordingEntity>> openRecording(
+    OpenRecordingParamsEntity params,
   ) async {
     try {
-      return Result.success(await datasource.transcribeFile(params));
+      return Result.success(await datasource.openRecording(params));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
 
   @override
-  Future<Result<SheetEntity>> transcribeAgain(
-    TranscribeAgainParamsEntity params,
-  ) async {
+  Future<Result<RecordingEntity>> openJobRecording(String jobId) async {
     try {
-      return Result.success(await datasource.transcribeAgain(params));
+      return Result.success(await datasource.openJobRecording(jobId));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
 
   @override
-  Future<Result<InstrumentDetectionEntity>> detectFile(
-    DetectFileParamsEntity params,
+  Future<Result<InstrumentDetectionEntity>> detectClip(
+    DetectClipParamsEntity params,
   ) async {
     try {
-      return Result.success(await datasource.detectFile(params));
+      return Result.success(await datasource.detectClip(params));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
 
   @override
-  Future<Result<InstrumentDetectionEntity>> detectAgain(String jobId) async {
+  Future<Result<SheetEntity>> transcribeClip(
+    TranscribeClipParamsEntity params,
+  ) async {
     try {
-      return Result.success(await datasource.detectAgain(jobId));
+      return Result.success(await datasource.transcribeClip(params));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
 
   @override
-  Future<Result<SheetEntity>> transcribeDetection(
-    TranscribeDetectionParamsEntity params,
-  ) async {
+  Future<Result<void>> unloadModels() async {
     try {
-      return Result.success(await datasource.transcribeDetection(params));
+      await datasource.unloadModels();
+      return const Result.success();
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }

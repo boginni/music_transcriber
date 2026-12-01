@@ -4,6 +4,7 @@ import '../../../../domain/dto/entities/transcription/detected_instrument_entity
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
+import 'recording_model.dart';
 import 'score_model.dart';
 import 'timing_model.dart';
 
@@ -24,6 +25,7 @@ class SheetModel extends SheetEntity {
     required super.midiUrl,
     required super.musicXmlUrl,
     required super.score,
+    super.clip,
   });
 
   /// Server paths ("/files/...") become URLs under [baseUrl].
@@ -72,6 +74,7 @@ class SheetModel extends SheetEntity {
       midiUrl: url(json['midi']),
       musicXmlUrl: url(json['musicxml']),
       score: ScoreModel.fromJson(json['score'] as Map<String, dynamic>),
+      clip: ClipModel.fromJson(json['clip']),
     );
   }
 }

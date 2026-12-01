@@ -17,6 +17,7 @@ class InstrumentChoiceComponent extends StatefulWidget {
     required this.fast,
     required this.status,
     required this.onTranscribe,
+    required this.onBack,
     required this.onCancel,
   });
 
@@ -27,6 +28,9 @@ class InstrumentChoiceComponent extends StatefulWidget {
   final bool fast;
   final ServerStatusEntity? status;
   final ValueChanged<Set<String>> onTranscribe;
+
+  /// To choosing the part of the recording.
+  final VoidCallback onBack;
   final VoidCallback onCancel;
 
   @override

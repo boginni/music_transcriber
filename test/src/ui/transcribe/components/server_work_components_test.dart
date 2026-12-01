@@ -46,7 +46,7 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
     MaterialAppTesting(builder: (context) => Scaffold(body: child)),
   );
-  await tester.pumpAndSettle();
+  await tester.pump();
 }
 
 void main() {
@@ -64,6 +64,7 @@ void main() {
           fast: false,
           status: null,
           onTranscribe: (chosen) => sent = chosen,
+          onBack: () {},
           onCancel: () {},
         ),
       );
@@ -109,17 +110,85 @@ void main() {
               steps: 7,
               fraction: 0.25,
               elapsed: Duration(minutes: 2),
+              phases: [
+                TaskPhaseEntity(
+                  phase: TaskPhase.isolate,
+                  done: 1,
+                  total: 3,
+                  fraction: 0.4,
+                ),
+                TaskPhaseEntity(
+                  phase: TaskPhase.transcribe,
+                  done: 0,
+                  total: 3,
+                  fraction: 0,
+                ),
+              ],
             ),
           ),
         ),
       );
 
       expect(find.text('Isolating Piano'), findsOneWidget);
+      expect(find.text('1 of 3'), findsOneWidget);
+      expect(find.text('0 of 3'), findsOneWidget);
+      final isolating = tester.widget<LinearProgressIndicator>(
+        find.byKey(const ValueKey('phase-isolate')),
+      );
+      expect(isolating.value, 0.4);
       expect(find.text('25%'), findsOneWidget);
       expect(find.text('Step 3 of 7'), findsOneWidget);
       expect(find.text('2:00 elapsed · about 6:00 left'), findsOneWidget);
       expect(find.text('11.0 / 16.0 GB'), findsOneWidget);
       expect(find.text('97%'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'given a model loading '
+    'then that is what the progress says',
+    (tester) async {
+      await _pump(
+        tester,
+        const TranscribeProgressComponent(
+          title: 'song',
+          status: ServerStatusEntity(
+            task: TaskProgressEntity(
+              title: 'song',
+              stage: TaskStage.isolate,
+              partName: 'Piano',
+              loadingModel: 'SAM Audio (instrument isolator)',
+              step: 2,
+              steps: 5,
+              fraction: 0.01,
+              elapsed: Duration(seconds: 3),
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.text('Loading SAM Audio (instrument isolator)...'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'given models loaded and nothing running '
+    'then they can be unloaded',
+    (tester) async {
+      var freed = 0;
+      await _pump(
+        tester,
+        GpuStatusComponent(
+          status: const ServerStatusEntity(gpu: _gpu),
+          onFree: () => freed++,
+        ),
+      );
+
+      await tester.tap(find.byIcon(Icons.eject));
+      expect(freed, 1);
     },
   );
 

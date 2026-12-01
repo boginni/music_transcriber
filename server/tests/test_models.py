@@ -48,3 +48,29 @@ def test_given_little_free_vram_then_loaded_models_are_unloaded_first():
 
     models.use("muscriptor")
     assert models.loaded() == []
+
+
+def test_given_loaded_models_when_unloaded_then_none_are_left():
+    models = _Models()
+    models._get("detector", object)
+    models._get("muscriptor", object)
+
+    assert models.unload_all() == ["detector", "muscriptor"]
+    assert models.loaded() == []
+
+
+def test_given_less_free_vram_then_sam_isolates_in_shorter_windows():
+    from transcriber.audio.instruments import isolate_window_s
+
+    assert isolate_window_s(14.0) == 25.0  # plenty: the full window
+    assert isolate_window_s(10.9) == 20.0  # another app holds ~5 GB
+    assert isolate_window_s(9.0) == 10.0
+    assert isolate_window_s(8.0) == 8.0  # the minimum (use() refuses below)
+
+
+def test_given_a_lower_need_then_it_runs_in_less_vram():
+    models = _Models()
+    models.budget_gb = 15.0
+    models.available_gb = lambda: 10.0
+
+    assert models.use("isolator", need_gb=8.6) == 10.0

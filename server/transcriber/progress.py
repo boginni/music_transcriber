@@ -19,6 +19,13 @@ class Step:
     weight: float = 1.0  # relative duration
 
 
+# Steps grouped into the two phases the app shows bars for.
+PHASES = {
+    "isolate": {"detect", "isolate", "verify", "separate"},
+    "transcribe": {"transcribe"},
+}
+
+
 @dataclass
 class _Task:
     title: str
@@ -26,6 +33,7 @@ class _Task:
     steps: list[Step] = field(default_factory=list)
     current: int = -1
     fraction: float = 0.0  # of the current step
+    loading: str | None = None  # the model being loaded, if any
 
 
 class Progress:
@@ -58,6 +66,13 @@ class Progress:
             t.steps.insert(t.current + 1, Step(stage, part, 0.5))
             t.current, t.fraction = t.current + 1, 0.0
 
+    def loading(self, model: str | None) -> None:
+        """A model is being loaded (seconds) before the step can run; None
+        when done."""
+        with self._lock:
+            if self._task:
+                self._task.loading = model
+
     def update(self, fraction: float) -> None:
         with self._lock:
             if self._task:
@@ -77,8 +92,26 @@ class Progress:
             step = t.steps[t.current] if 0 <= t.current < len(t.steps) else None
             if step:
                 done += step.weight * t.fraction
+            phases = []
+            for name, stages in PHASES.items():
+                idx = [i for i, s in enumerate(t.steps) if s.stage in stages]
+                if not idx:
+                    continue
+                weight = sum(t.steps[i].weight for i in idx) or 1.0
+                finished = [i for i in idx if i < t.current]
+                part = sum(t.steps[i].weight for i in finished)
+                if t.current in idx:
+                    part += t.steps[t.current].weight * t.fraction
+                phases.append({
+                    "phase": name,
+                    "done": len(finished),
+                    "total": len(idx),
+                    "fraction": round(min(part / weight, 1.0), 3),
+                })
             return {
                 "title": t.title,
+                "loading": t.loading,
+                "phases": phases,
                 "stage": step.stage if step else None,
                 "part": step.part if step else None,
                 "step": max(t.current, 0) + 1,

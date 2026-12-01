@@ -28,6 +28,7 @@ import 'package:app_template/src/ui/transcribe/controllers/transcribe_store.dart
 import 'package:app_template/src/ui/transcribe/pages/transcribe_page.dart';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 
@@ -140,6 +141,47 @@ void main() {
       await tester.tap(find.text('Vocals · 40'));
       await tester.pump();
       expect(tester.widget<FilledButton>(update).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'given an open sheet '
+    'when a part is muted in the mixer '
+    'then it leaves the sheet, and the arrow keys move the playhead',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => TranscribePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      ScoreViewComponent view() =>
+          tester.widget<ScoreViewComponent>(find.byType(ScoreViewComponent));
+      expect(view().hiddenParts, isEmpty);
+
+      final piano = controller.playerController.store.tracks.first;
+      await controller.playerController.setSource(piano, TrackSource.off);
+      await tester.pumpAndSettle();
+      expect(view().hiddenParts, {'piano'});
+
+      await tester.tap(find.text('Note names'));
+      await tester.pumpAndSettle();
+      expect(view().noteNames, ['C', 'D', 'E', 'F', 'G', 'A', 'B']);
+
+      final store = controller.playerController.store;
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pump();
+      // 5 s on, but the synthesized parts are only 2 s long.
+      expect(store.position, store.length);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(store.position, Duration.zero);
     },
   );
 }

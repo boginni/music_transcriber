@@ -17,6 +17,30 @@ class ScoreEntity {
     required this.staves,
     required this.groups,
   });
+
+  /// The same score without [parts]' staves (e.g. muted in the mixer).
+  ScoreEntity withoutParts(Set<String> parts) {
+    if (parts.isEmpty) {
+      return this;
+    }
+    final kept = [
+      for (final (i, staff) in staves.indexed)
+        if (!parts.contains(staff.part)) i,
+    ];
+    final index = {for (final (n, old) in kept.indexed) old: n};
+    return ScoreEntity(
+      sharps: sharps,
+      beatsPerBar: beatsPerBar,
+      bars: bars,
+      staves: [for (final i in kept) staves[i]],
+      groups: [
+        for (final g in groups)
+          if (g.where(index.containsKey).toList() case final left
+              when left.isNotEmpty)
+            [for (final i in left) index[i]!],
+      ],
+    );
+  }
 }
 
 enum ClefEntity {

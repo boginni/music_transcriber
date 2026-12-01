@@ -21,7 +21,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     );
   }
 
-  /// Form fields of `POST /transcribe` and `POST /jobs/{id}/transcribe`.
+  /// Form fields of `POST /drafts/{id}/transcribe` (also `POST /transcribe`).
   Map<String, dynamic> toJson() {
     return {
       'engine': engine.name,
@@ -29,34 +29,6 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       'simplify': simplify.toString(),
       'fast': fast.toString(),
       if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
-    };
-  }
-}
-
-class TranscribeDetectionParamsModel extends TranscribeDetectionParamsEntity {
-  const TranscribeDetectionParamsModel({
-    required super.detectionId,
-    required super.instruments,
-    required super.options,
-  });
-
-  factory TranscribeDetectionParamsModel.fromEntity(
-    TranscribeDetectionParamsEntity entity,
-  ) {
-    return TranscribeDetectionParamsModel(
-      detectionId: entity.detectionId,
-      instruments: entity.instruments,
-      options: entity.options,
-    );
-  }
-
-  /// Form fields of `POST /drafts/{id}/transcribe`.
-  Map<String, dynamic> toJson() {
-    return {
-      'instruments': instruments.join(','),
-      'engine': options.engine.name,
-      'fast': options.fast.toString(),
-      'simplify': options.simplify.toString(),
     };
   }
 }

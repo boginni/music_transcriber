@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../entities/picked_file_entity.dart';
+import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode.dart';
 import '../../entities/transcription/transcription_engine.dart';
 
@@ -39,47 +40,43 @@ class TranscriptionOptionsEntity {
     this.fast = false,
     this.hints = const [],
   });
+
+  TranscriptionOptionsEntity withHints(List<String> hints) =>
+      TranscriptionOptionsEntity(
+        engine: engine,
+        separation: separation,
+        simplify: simplify,
+        fast: fast,
+        hints: hints,
+      );
 }
 
-/// Transcribe a new recording.
-class TranscribeFileParamsEntity {
-  final PickedFileEntity file;
-  final TranscriptionOptionsEntity options;
-
-  const TranscribeFileParamsEntity({required this.file, required this.options});
-}
-
-/// Transcribe a saved job's recording again (as a new job).
-class TranscribeAgainParamsEntity {
-  final String jobId;
-  final TranscriptionOptionsEntity options;
-
-  const TranscribeAgainParamsEntity({
-    required this.jobId,
-    required this.options,
-  });
-}
-
-/// Find the instruments in a new recording (seconds), to choose which of
-/// them to isolate.
-class DetectFileParamsEntity {
+/// Open a picked recording on the server, to choose the part to transcribe.
+class OpenRecordingParamsEntity {
   final PickedFileEntity file;
 
-  const DetectFileParamsEntity({required this.file});
+  const OpenRecordingParamsEntity({required this.file});
 }
 
-/// Isolate and transcribe the instruments chosen from a detection.
-class TranscribeDetectionParamsEntity {
-  /// The detection's (draft's) id.
-  final String detectionId;
+/// Find the instruments playing in a part of an opened recording.
+class DetectClipParamsEntity {
+  final String recordingId;
+  final ClipEntity clip;
 
-  /// Instrument ids, possibly with "drums" (isolated for playback only).
-  final List<String> instruments;
+  const DetectClipParamsEntity({required this.recordingId, required this.clip});
+}
+
+/// Transcribe a part of an opened recording. With
+/// [SeparationMode.instruments], `options.hints` are the instruments chosen
+/// from its detection: exactly those are isolated.
+class TranscribeClipParamsEntity {
+  final String recordingId;
+  final ClipEntity clip;
   final TranscriptionOptionsEntity options;
 
-  const TranscribeDetectionParamsEntity({
-    required this.detectionId,
-    required this.instruments,
+  const TranscribeClipParamsEntity({
+    required this.recordingId,
+    required this.clip,
     required this.options,
   });
 }

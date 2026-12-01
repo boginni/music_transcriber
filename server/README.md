@@ -17,15 +17,24 @@ library lists them (`GET /jobs`), reopens them instantly (`GET /jobs/{id}`), re-
 them with other options without re-uploading (`POST /jobs/{id}/transcribe`) and deletes
 them (`DELETE /jobs/{id}`). See `transcriber/api.py` for every endpoint.
 
-"Each instrument isolated" takes two requests, because isolating is the slow part (SAM
-Audio: about a fifth of the song's length per instrument). `POST /detect` finds the
-instruments (seconds) and keeps the recording as a draft; the app lets the user tick which
-to isolate, with a time estimate, then `POST /drafts/{id}/transcribe` isolates and
-transcribes only those. The detector over-hears in dense mixes (an electronic song came out
-as 22 instruments), so the user's choice matters.
+The app transcribes a part of a recording, not necessarily all of it: `POST /recordings`
+uploads and decodes it into a draft (seconds, no AI) and returns its waveform; the user
+selects and previews the part, then `POST /drafts/{id}/transcribe` (with `start`/`end` in
+seconds) makes that part a job. A minute transcribes far faster than a whole song.
 
-`WS /ws/status` pushes the GPU's memory and load and the running task's step and progress
-every half second; the app shows them in its app bar and progress screen.
+"Each instrument isolated" adds a step, because isolating is the slow part (SAM Audio:
+about a fifth of the part's length per instrument): `POST /drafts/{id}/detect` finds the
+instruments in the part (seconds), the app lets the user tick which to isolate, with a
+time estimate, and only those are isolated and transcribed. The detector over-hears in
+dense mixes (an electronic song came out as 22 instruments), so the user's choice matters.
+
+`WS /ws/status` pushes the GPU's memory and load and the running task's progress every half
+second: its step, the model being loaded if any, and separate progress for isolating and
+for transcribing. The app shows them in its app bar and progress screen.
+
+Models stay in VRAM between requests and are unloaded after a minute idle
+(`UNLOAD_AFTER_S`, -1 to keep them), or at once with `POST /gpu/unload` (the app's eject
+button next to the GPU meter).
 
 ## Layout (`transcriber/`)
 

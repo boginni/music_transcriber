@@ -5,12 +5,14 @@ import 'package:dio/dio.dart';
 
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../domain/dto/params/transcription/transcription_params_entity.dart';
 import '../dto/models/transcription/instrument_detection_model.dart';
 import '../dto/models/transcription/instrument_hint_model.dart';
+import '../dto/models/transcription/recording_model.dart';
 import '../dto/models/transcription/server_status_model.dart';
 import '../dto/models/transcription/sheet_model.dart';
 import '../dto/models/transcription/transcription_job_model.dart';
@@ -65,45 +67,39 @@ class TranscriptionDatasource {
     await dio.delete('/jobs/$jobId');
   }
 
-  Future<SheetEntity> transcribeFile(TranscribeFileParamsEntity params) async {
-    final options = TranscriptionOptionsModel.fromEntity(params.options);
-    final response = await dio.post(
-      '/transcribe',
-      data: FormData.fromMap({
-        'file': await MultipartFile.fromFile(
-          params.file.path,
-          filename: params.file.name,
-        ),
-        ...options.toJson(),
-      }),
-      options: _transcribing,
-    );
-    return _sheet(response);
-  }
-
-  Future<SheetEntity> transcribeAgain(
-    TranscribeAgainParamsEntity params,
-  ) async {
-    final options = TranscriptionOptionsModel.fromEntity(params.options);
-    final response = await dio.post(
-      '/jobs/${params.jobId}/transcribe',
-      data: FormData.fromMap(options.toJson()),
-      options: _transcribing,
-    );
-    return _sheet(response);
-  }
-
-  Future<InstrumentDetectionEntity> detectFile(
-    DetectFileParamsEntity params,
+  Future<RecordingEntity> openRecording(
+    OpenRecordingParamsEntity params,
   ) async {
     final response = await dio.post(
-      '/detect',
+      '/recordings',
       data: FormData.fromMap({
         'file': await MultipartFile.fromFile(
           params.file.path,
           filename: params.file.name,
         ),
       }),
+      options: _transcribing, // uploading and decoding a long file
+    );
+    return RecordingModel.fromJson(
+      response.data as Map<String, dynamic>,
+      baseUrl: baseUrl,
+    );
+  }
+
+  Future<RecordingEntity> openJobRecording(String jobId) async {
+    final response = await dio.post('/jobs/$jobId/recording');
+    return RecordingModel.fromJson(
+      response.data as Map<String, dynamic>,
+      baseUrl: baseUrl,
+    );
+  }
+
+  Future<InstrumentDetectionEntity> detectClip(
+    DetectClipParamsEntity params,
+  ) async {
+    final response = await dio.post(
+      '/drafts/${params.recordingId}/detect',
+      data: FormData.fromMap(ClipModel.toForm(params.clip)),
       options: _transcribing,
     );
     return InstrumentDetectionModel.fromJson(
@@ -111,27 +107,20 @@ class TranscriptionDatasource {
     );
   }
 
-  Future<InstrumentDetectionEntity> detectAgain(String jobId) async {
+  Future<SheetEntity> transcribeClip(TranscribeClipParamsEntity params) async {
     final response = await dio.post(
-      '/jobs/$jobId/detect',
-      options: _transcribing,
-    );
-    return InstrumentDetectionModel.fromJson(
-      response.data as Map<String, dynamic>,
-    );
-  }
-
-  Future<SheetEntity> transcribeDetection(
-    TranscribeDetectionParamsEntity params,
-  ) async {
-    final response = await dio.post(
-      '/drafts/${params.detectionId}/transcribe',
-      data: FormData.fromMap(
-        TranscribeDetectionParamsModel.fromEntity(params).toJson(),
-      ),
+      '/drafts/${params.recordingId}/transcribe',
+      data: FormData.fromMap({
+        ...TranscriptionOptionsModel.fromEntity(params.options).toJson(),
+        ...ClipModel.toForm(params.clip),
+      }),
       options: _transcribing,
     );
     return _sheet(response);
+  }
+
+  Future<void> unloadModels() async {
+    await dio.post('/gpu/unload');
   }
 
   /// The server's GPU and progress, every half second while connected. Ends

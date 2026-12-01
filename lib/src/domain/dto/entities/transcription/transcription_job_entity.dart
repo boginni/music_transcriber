@@ -1,3 +1,4 @@
+import 'recording_entity.dart';
 import 'separation_mode.dart';
 import 'transcription_engine.dart';
 
@@ -19,6 +20,9 @@ class TranscriptionJobEntity {
   /// Parts found (names).
   final List<String> parts;
 
+  /// The part of the recording transcribed; null: all of it.
+  final ClipEntity? clip;
+
   const TranscriptionJobEntity({
     required this.id,
     required this.title,
@@ -29,5 +33,6 @@ class TranscriptionJobEntity {
     required this.fast,
     required this.hints,
     required this.parts,
+    this.clip,
   });
 }

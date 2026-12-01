@@ -4,6 +4,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
@@ -60,8 +61,9 @@ class TranscribeController {
     }
   }
 
-  /// Picks a recording and transcribes it; [label] names the file type.
-  Future<void> pickAndTranscribe(String label) async {
+  /// Picks a recording and opens it to choose the part to transcribe;
+  /// [label] names the file type.
+  Future<void> pickRecording(String label) async {
     final picked = await runtimeRepository.pickFile(
       label: label,
       extensions: audioExtensions,
@@ -75,71 +77,101 @@ class TranscribeController {
       return;
     }
     optionsStore.file = file;
-
-    final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
-    if (options.separation == SeparationMode.instruments) {
-      return _detect(
-        file.name,
-        () => repository.detectFile(DetectFileParamsEntity(file: file)),
-      );
-    }
-    await _transcribe(
+    await _open(
       file.name,
-      options,
-      () => repository.transcribeFile(
-        TranscribeFileParamsEntity(file: file, options: options),
-      ),
+      () => repository.openRecording(OpenRecordingParamsEntity(file: file)),
+      previous: store.sheet,
     );
   }
 
-  /// Transcribes the shown job's recording again with the current options
-  /// (no re-upload), or else the last picked file.
+  /// Opens the shown job's recording again (no re-upload), starting from the
+  /// part it transcribed, or else the last picked file.
   Future<void> transcribeAgain() async {
-    final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
     final sheet = store.sheet;
     final file = optionsStore.file;
-    if (options.separation == SeparationMode.instruments) {
-      if (sheet != null) {
-        return _detect(
-          sheet.title,
-          () => repository.detectAgain(sheet.id),
-          previous: sheet,
-        );
-      } else if (file != null) {
-        return _detect(
-          file.name,
-          () => repository.detectFile(DetectFileParamsEntity(file: file)),
-        );
-      }
-      return;
-    }
     if (sheet != null) {
-      await _transcribe(
+      await _open(
         sheet.title,
-        options,
-        () => repository.transcribeAgain(
-          TranscribeAgainParamsEntity(jobId: sheet.id, options: options),
-        ),
+        () => repository.openJobRecording(sheet.id),
+        previous: sheet,
+        clip: sheet.clip,
       );
     } else if (file != null) {
-      await _transcribe(
+      await _open(
         file.name,
-        options,
-        () => repository.transcribeFile(
-          TranscribeFileParamsEntity(file: file, options: options),
-        ),
+        () => repository.openRecording(OpenRecordingParamsEntity(file: file)),
       );
     }
   }
 
-  Future<void> _detect(
+  bool get canTranscribeAgain =>
+      store.sheet != null || optionsStore.file != null;
+
+  Future<void> _open(
     String title,
-    Future<Result<InstrumentDetectionEntity>> Function() run, {
+    Future<Result<RecordingEntity>> Function() run, {
     SheetEntity? previous,
+    ClipEntity? clip,
   }) async {
     playerController.pause();
-    store.state = TranscribeState.detecting(title);
+    store.state = TranscribeState.opening(title);
     final result = await run();
+    if (result.isFailure) {
+      store.state = TranscribeState.failure(result.failure);
+      result.failure.throwError();
+    }
+    final recording = result.success;
+    store.state = TranscribeState.clipping(
+      ClipChoice(recording, clip ?? recording.whole, previous: previous),
+    );
+    await playerController.loadRecording(recording.url);
+  }
+
+  /// Back to the sheet shown before (or the welcome page).
+  void cancel() {
+    final previous = switch (store.state) {
+      TranscribeClippingState(:final choice) => choice.previous,
+      TranscribeChoosingState(:final choice) => choice.previous,
+      _ => null,
+    };
+    playerController.pause();
+    if (previous == null) {
+      store.state = TranscribeState.idle();
+      playerController.unload();
+    } else {
+      _showResult(Result.success(previous));
+    }
+  }
+
+  /// Transcribes [clip] of the recording being clipped. With
+  /// [SeparationMode.instruments] its instruments are found first, for the
+  /// user to choose ([transcribeChosen]).
+  Future<void> transcribeClip(ClipEntity clip) async {
+    final state = store.state;
+    if (state is! TranscribeClippingState) {
+      return;
+    }
+    final choice = ClipChoice(
+      state.choice.recording,
+      clip,
+      previous: state.choice.previous,
+    );
+    final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
+    if (options.separation == SeparationMode.instruments) {
+      return _detect(choice);
+    }
+    await _transcribeClip(choice, options);
+  }
+
+  Future<void> _detect(ClipChoice choice) async {
+    playerController.pause();
+    store.state = TranscribeState.detecting(choice.recording.title);
+    final result = await repository.detectClip(
+      DetectClipParamsEntity(
+        recordingId: choice.recording.id,
+        clip: choice.clip,
+      ),
+    );
     if (result.isFailure) {
       store.state = TranscribeState.failure(result.failure);
       result.failure.throwError();
@@ -147,12 +179,12 @@ class TranscribeController {
     final detection = _withHints(result.success);
     final hints = optionsStore.hintsApply ? optionsStore.hints : <String>{};
     store.state = TranscribeState.choosing(
+      choice,
       detection,
       // Instruments the user named win over the detector's suggestion.
       initial: hints.isNotEmpty
           ? {...hints, ...detection.suggested.where((id) => id == 'drums')}
           : detection.suggested,
-      previous: previous,
     );
   }
 
@@ -187,47 +219,40 @@ class TranscribeController {
     if (state is! TranscribeChoosingState) {
       return;
     }
-    final detection = state.detection;
     final options = optionsStore.options(simplify: sheetOptionsStore.simplify);
-    await _transcribe(
-      detection.title,
-      options,
-      () => repository.transcribeDetection(
-        TranscribeDetectionParamsEntity(
-          detectionId: detection.id,
-          instruments: [
-            for (final i in detection.instruments)
-              if (chosen.contains(i.id)) i.id,
-          ],
-          options: options,
-        ),
-      ),
+    await _transcribeClip(
+      state.choice,
+      options.withHints([
+        for (final i in state.detection.instruments)
+          if (chosen.contains(i.id)) i.id,
+      ]),
     );
   }
 
-  /// Back to the sheet shown before (or the welcome page).
-  void cancelChoice() {
+  /// Back from choosing instruments to choosing the part.
+  void backToClip() {
     final state = store.state;
-    if (state is! TranscribeChoosingState) {
-      return;
+    if (state is TranscribeChoosingState) {
+      store.state = TranscribeState.clipping(state.choice);
     }
-    final previous = state.previous;
-    store.state = previous == null
-        ? TranscribeState.idle()
-        : TranscribeState.ready(previous);
   }
 
-  bool get canTranscribeAgain =>
-      store.sheet != null || optionsStore.file != null;
-
-  Future<void> _transcribe(
-    String title,
+  Future<void> _transcribeClip(
+    ClipChoice choice,
     TranscriptionOptionsEntity options,
-    Future<Result<SheetEntity>> Function() run,
   ) async {
     playerController.pause();
-    store.state = TranscribeState.transcribing(title, options);
-    final result = await run();
+    store.state = TranscribeState.transcribing(
+      choice.recording.title,
+      options,
+    );
+    final result = await repository.transcribeClip(
+      TranscribeClipParamsEntity(
+        recordingId: choice.recording.id,
+        clip: choice.clip,
+        options: options,
+      ),
+    );
     if (result.isSuccess) {
       unawaited(libraryController.load()); // it's in the library now
     }

@@ -5,9 +5,12 @@
   <id>/<part>.wav       separated audio of a part; drums.wav for playback
   <id>/job.json         the Job: notes and settings, everything to rebuild
                         the sheet without the AI models
-  <id>/draft.json       instead of job.json while the user chooses which
-                        detected instruments to isolate (see service.py);
-                        unfinished folders are pruned after a day
+  <id>/draft.json       instead of job.json until it's transcribed: the user
+                        chooses the part of the recording (and, isolating,
+                        the instruments) first (see service.py); unfinished
+                        folders are pruned after a day
+  <id>/recording.wav    a draft's whole recording decoded; mix.wav is the
+                        transcribed part
   <id>/sheet.json       the last sheet sent to the app (reopening is instant)
   <id>/score.*          exports (MusicXML, MIDI)
 
@@ -76,6 +79,9 @@ class Job:
     selection: list[str] = field(default_factory=list)  # parts on the sheet
     simplify: bool = True
     version: int = 0  # bumped per sheet build; busts the app's file caches
+    # The part of the recording transcribed, [start, end] seconds (None: all
+    # of it). mix.wav and every note time are relative to its start.
+    clip: list[float] | None = None
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -115,6 +121,7 @@ class Job:
             selection=d.get("selection", list(d["parts"])),
             simplify=d.get("simplify", True),
             version=d.get("version", 0),
+            clip=d.get("clip"),
         )
 
 
@@ -135,9 +142,10 @@ class JobStore:
         """Removes a job folder, finished or not."""
         shutil.rmtree(self.root / job_id, ignore_errors=True)
 
-    def _dir(self, job_id: str) -> Path:
+    def _dir(self, job_id: str, drafts: bool = False) -> Path:
         d = self.root / job_id
-        if not _ID.fullmatch(job_id) or not (d / "job.json").exists():
+        exists = (d / "job.json").exists() or (drafts and (d / "draft.json").exists())
+        if not _ID.fullmatch(job_id) or not exists:
             raise JobNotFound(job_id)
         return d
 
@@ -153,8 +161,8 @@ class JobStore:
     # ---------------------------------------------------------------- jobs
 
     def file(self, job_id: str, name: str) -> Path:
-        """An existing file of a saved job (never outside its folder)."""
-        path = self._dir(job_id) / name
+        """An existing file of a saved job or draft (never outside its folder)."""
+        path = self._dir(job_id, drafts=True) / name
         if "/" in name or name.startswith(".") or not path.is_file():
             raise JobNotFound(name)
         return path

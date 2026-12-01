@@ -35,3 +35,26 @@ def test_given_an_unplanned_step_then_it_is_added():
     assert (p.snapshot()["stage"], p.snapshot()["steps"]) == ("sheet", 2)
     p.end()
     assert p.snapshot() is None
+
+
+def test_given_isolations_and_transcriptions_then_each_phase_has_its_own_progress():
+    p = Progress()
+    p.begin("song", [
+        Step("beats", None, 0.1),
+        Step("isolate", "piano", 3.0),
+        Step("isolate", "bass", 3.0),
+        Step("transcribe", "piano", 1.0),
+        Step("transcribe", "bass", 1.0),
+    ])
+    p.step("isolate", "bass")
+    p.update(0.5)
+    p.loading("SAM Audio")
+
+    snap = p.snapshot()
+    assert snap["phases"] == [
+        {"phase": "isolate", "done": 1, "total": 2, "fraction": 0.75},
+        {"phase": "transcribe", "done": 0, "total": 2, "fraction": 0.0},
+    ]
+    assert snap["loading"] == "SAM Audio"
+    p.loading(None)
+    assert p.snapshot()["loading"] is None

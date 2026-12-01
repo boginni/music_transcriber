@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../controllers/library_store.dart';
+import 'recording_clip_component.dart';
 import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
@@ -94,6 +95,8 @@ class TranscriptionJobTileComponent extends StatelessWidget {
         DateFormat('d MMM, HH:mm', locale).format(job.created),
         if (duration != null)
           '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
+        if (job.clip case final clip?)
+          l10n.clip_of(formatClipTime(clip.start), formatClipTime(clip.end)),
       ].join(' · '),
     ].join('\n');
   }

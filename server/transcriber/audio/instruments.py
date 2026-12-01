@@ -98,6 +98,12 @@ SUGGEST_MAX = 5
 # overlap and are crossfaded so the seams don't click.
 ISOLATE_WINDOW_S = 25.0
 ISOLATE_OVERLAP_S = 2.0
+# SAM Audio large needs ~7 GB for its weights plus working memory that grows
+# with the window: ~4.5 GB for 25 s. With less VRAM free (other apps), it
+# works in shorter windows, down to ISOLATE_MIN_WINDOW_S.
+ISOLATE_WEIGHTS_GB = 7.2
+ISOLATE_GB_PER_S = 4.5 / 25
+ISOLATE_MIN_WINDOW_S = 8.0
 ISOLATE_BATCH = 1  # windows per GPU call (2 needs ~3 GB more)
 
 
@@ -195,18 +201,29 @@ def sounds_like(cut: np.ndarray, label: str, candidates: list[str]) -> str:
 # ---------------------------------------------------------------- isolation
 
 
+def isolate_window_s(available_gb: float) -> float:
+    """The longest window SAM Audio can separate in `available_gb` of VRAM."""
+    fits = (available_gb - ISOLATE_WEIGHTS_GB) / ISOLATE_GB_PER_S
+    return max(ISOLATE_MIN_WINDOW_S, min(ISOLATE_WINDOW_S, float(int(fits))))
+
+
 @torch.inference_mode()
 def isolate(mix: np.ndarray, label: str) -> np.ndarray:
     """`label`'s instrument cut out of `mix` (stereo 44.1k), same shape.
 
     SAM Audio works on mono; the result is copied to both channels."""
-    models.use("isolator")
+    available = models.use(
+        "isolator", need_gb=ISOLATE_WEIGHTS_GB + ISOLATE_GB_PER_S * ISOLATE_MIN_WINDOW_S
+    )
+    window_s = isolate_window_s(available)
+    if window_s < ISOLATE_WINDOW_S:
+        print(f"    {available:.1f} GB free: isolating in {window_s:.0f} s windows")
     model, processor = models.isolator()
     sr = processor.audio_sampling_rate
     mono = resample(torch.from_numpy(mix).mean(0), SR, sr)
     n = mono.numel()
 
-    window = int(ISOLATE_WINDOW_S * sr)
+    window = int(window_s * sr)
     overlap = int(ISOLATE_OVERLAP_S * sr)
     hop = window - overlap
     starts = list(range(0, max(n - overlap, 1), hop))

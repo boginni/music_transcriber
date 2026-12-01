@@ -23,6 +23,7 @@ import urllib.request
 import torch
 
 from ..config import DETECTOR_MODEL, ISOLATOR_MODEL, MODELS_DIR, MUSCRIPTOR_MODEL
+from ..progress import progress
 
 DEVICE = "cuda"
 
@@ -47,6 +48,20 @@ WORKING_SET_GB = {
 }
 
 
+# What the app calls each model while it loads.
+MODEL_NAMES = {
+    "detector": "PE-A-Frame (instrument detector)",
+    "isolator": "SAM Audio (instrument isolator)",
+    "muscriptor": "MuScriptor",
+    "separator": "Demucs",
+    "piano": "piano model",
+}
+
+# Idle this long after a request, every model is unloaded (VRAM back to other
+# apps); the next request loads what it needs again (10-30 s per model).
+UNLOAD_AFTER_S = float(os.environ.get("UNLOAD_AFTER_S", "60"))
+
+
 def _budget_gb() -> float:
     if env := os.environ.get("VRAM_BUDGET_GB"):
         return float(env)
@@ -67,26 +82,64 @@ class _Models:
         self._lock = threading.Lock()
         self._loaded: dict[str, object] = {}
         self._used: dict[str, float] = {}  # name -> last use (monotonic)
+        self._idle_timer: threading.Timer | None = None
         self.budget_gb = _budget_gb()
         self.available_gb = lambda: _available_gb()  # tests replace it
 
     def _get(self, name: str, load):
         with self._lock:
             if name not in self._loaded:
-                self._loaded[name] = load()
+                progress.loading(MODEL_NAMES.get(name, name))
+                try:
+                    self._loaded[name] = load()
+                finally:
+                    progress.loading(None)
             self._used[name] = time.monotonic()
             return self._loaded[name]
 
-    def use(self, *names: str) -> None:
+    def unload_all(self) -> list[str]:
+        """Frees the VRAM of every model; returns which were loaded."""
+        with self._lock:
+            names = list(self._loaded)
+            self._loaded.clear()
+        gc.collect()
+        free_cache()
+        if names:
+            print(f"Unloaded {', '.join(names)}")
+        return names
+
+    def unload_when_idle(self, after_s: float = UNLOAD_AFTER_S) -> None:
+        """Unloads everything after `after_s` without a request (a new
+        request in the meantime takes the GPU lock first and wins)."""
+        if self._idle_timer:
+            self._idle_timer.cancel()
+        if after_s < 0:
+            return
+
+        def unload():
+            if gpu_lock.acquire(blocking=False):
+                try:
+                    self.unload_all()
+                finally:
+                    gpu_lock.release()
+
+        self._idle_timer = threading.Timer(after_s, unload)
+        self._idle_timer.daemon = True
+        self._idle_timer.start()
+
+    def use(self, *names: str, need_gb: float | None = None) -> float:
         """Makes room for `names` (loaded on first access): unloads other
         models, least recently used first, until they fit both the budget
-        and the VRAM actually free. Raises NotEnoughGpuMemory if they can't."""
+        and the VRAM actually free. `need_gb` overrides their working sets
+        (a model that can work in less memory). Returns the VRAM available
+        to them; raises NotEnoughGpuMemory if it's less than needed."""
         with self._lock:
-            need = sum(WORKING_SET_GB[n] for n in names)
+            need = need_gb if need_gb is not None else sum(WORKING_SET_GB[n] for n in names)
+            planned = sum(WORKING_SET_GB[n] for n in names)
             others = sorted((n for n in self._loaded if n not in names), key=self._used.get)
             while others and (
-                need + sum(WORKING_SET_GB[n] for n in others) > self.budget_gb
-                or self.available_gb() < need
+                planned + sum(WORKING_SET_GB[n] for n in others) > self.budget_gb
+                or self.available_gb() < planned
             ):
                 victim = others.pop(0)
                 print(f"Unloading {victim} to make room for {', '.join(names)}")
@@ -102,6 +155,7 @@ class _Models:
                     f"~{need:.0f} GB of GPU memory, only {available:.1f} GB is free. "
                     "Close other apps using the GPU (games, browsers with video) and retry."
                 )
+            return available
 
     def loaded(self) -> list[str]:
         return list(self._loaded)

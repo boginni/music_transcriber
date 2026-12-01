@@ -62,6 +62,11 @@ void main() {
         'stage_fraction': 0.5,
         'fraction': 0.6,
         'elapsed': 30.0,
+        'loading': 'MuScriptor',
+        'phases': [
+          {'phase': 'isolate', 'done': 2, 'total': 2, 'fraction': 1.0},
+          {'phase': 'transcribe', 'done': 0, 'total': 2, 'fraction': 0.2},
+        ],
       },
     });
 
@@ -69,6 +74,11 @@ void main() {
     expect(status.task!.stage, TaskStage.transcribe);
     expect(status.task!.partName, 'Piano');
     expect(status.task!.remaining, const Duration(seconds: 20));
+    expect(status.task!.loadingModel, 'MuScriptor');
+    expect(status.task!.phases.map((p) => (p.phase, p.done, p.fraction)), [
+      (TaskPhase.isolate, 2, 1.0),
+      (TaskPhase.transcribe, 0, 0.2),
+    ]);
   });
 
   test('given an idle server without a driver then both are null', () {

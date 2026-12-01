@@ -52,6 +52,7 @@ def build_sheet(job: Job, store: JobStore) -> dict:
             {**asdict(d), "name": spec_for(d.id).name} for d in job.detected
         ],
         "simplify": job.simplify,
+        "clip": job.clip,
         "timing": job.timing.to_json(),
         "key": f"{detected_key.tonic.name} {detected_key.mode}",
         "parts": [

@@ -40,6 +40,12 @@ class ServerStatusController {
     }
   }
 
+  /// Frees the GPU memory the server's models hold (the live status shows
+  /// the result; a failure, e.g. busy, just leaves them loaded).
+  Future<void> freeGpu() async {
+    await repository.unloadModels();
+  }
+
   void dispose() {
     _disposed = true;
     _retry?.cancel();

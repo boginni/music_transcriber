@@ -1,6 +1,9 @@
 import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../app/extensions/context_extensions.dart';
@@ -8,6 +11,8 @@ import '../components/gpu_status_component.dart';
 import '../components/instrument_choice_component.dart';
 import '../components/library_list_component.dart';
 import '../components/player_panel_component.dart';
+import '../components/recording_clip_component.dart';
+import '../components/score/score_colors.dart';
 import '../components/score/score_view_component.dart';
 import '../components/sheet_header_component.dart';
 import '../components/sheet_options_bar_component.dart';
@@ -15,8 +20,10 @@ import '../components/transcribe_failure_component.dart';
 import '../components/transcribe_options_bar_component.dart';
 import '../components/transcribe_progress_component.dart';
 import '../components/transcribe_welcome_component.dart';
+import '../components/transport_component.dart';
 import '../controllers/library_store.dart';
 import '../controllers/player_controller.dart';
+import '../controllers/player_store.dart';
 import '../controllers/server_status_store.dart';
 import '../controllers/transcribe_controller.dart';
 import '../controllers/transcribe_store.dart';
@@ -45,12 +52,26 @@ class _TranscribePageState extends State<TranscribePage> {
 
   ServerStatusStore get statusStore => controller.statusController.store;
 
+  /// Parts muted in the mixer: left off the sheet.
+  final _hiddenParts = ValueNotifier<Set<String>>(const {});
+
   @override
   void initState() {
     super.initState();
+    player.store.addListener(_updateHiddenParts);
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       init();
     });
+  }
+
+  void _updateHiddenParts() {
+    final hidden = {
+      for (final t in player.store.tracks)
+        if (t.hasSynth && t.source == TrackSource.off) t.id,
+    };
+    if (!setEquals(hidden, _hiddenParts.value)) {
+      _hiddenParts.value = hidden;
+    }
   }
 
   Future<void> init() async {
@@ -59,6 +80,8 @@ class _TranscribePageState extends State<TranscribePage> {
 
   @override
   void dispose() {
+    player.store.removeListener(_updateHiddenParts);
+    _hiddenParts.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -100,75 +123,103 @@ class _TranscribePageState extends State<TranscribePage> {
       builder: (context, child) {
         final sheet = store.sheet;
         final busy = store.isBusy;
-        return Scaffold(
-          key: _scaffoldKey,
-          drawer: Drawer(
-            width: 420,
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: .stretch,
-                children: [
-                  Padding(
-                    padding: const .all(16),
-                    child: Text(
-                      context.l10n.saved_scores,
-                      style: context.textTheme.titleLarge,
-                    ),
-                  ),
-                  Expanded(child: library()),
-                ],
-              ),
-            ),
-          ),
-          appBar: AppBar(
-            title: Text(context.l10n.transcribe_title),
-            actions: [
-              ListenableBuilder(
-                listenable: statusStore,
-                builder: (context, child) =>
-                    GpuStatusComponent(status: statusStore.status),
-              ),
-              const SizedBox(width: 16),
-              Padding(
-                padding: const .only(right: 12),
-                child: FilledButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => controller.pickAndTranscribe(
-                          context.l10n.audio_files,
-                        ),
-                  icon: const Icon(Icons.library_music),
-                  label: Text(context.l10n.pick_audio_file),
-                ),
-              ),
-            ],
-          ),
-          body: Column(
-            crossAxisAlignment: .stretch,
-            children: [
-              TranscribeOptionsBarComponent(
-                store: controller.optionsStore,
-                enabled: !busy,
-                canTranscribeAgain: controller.canTranscribeAgain,
-                onTranscribeAgain: controller.transcribeAgain,
-              ),
-              if (sheet != null) ...[
-                const Divider(height: 1),
-                SheetOptionsBarComponent(
-                  parts: sheet.parts,
-                  store: controller.sheetOptionsStore,
-                  enabled: !busy,
-                  onApply: controller.rescore,
-                ),
-                const Divider(height: 1),
-                playerPanel(sheet),
-              ],
-              const Divider(height: 1),
-              Expanded(child: body()),
-            ],
+        return CallbackShortcuts(
+          bindings: _transportKeys(),
+          child: Focus(
+            autofocus: true,
+            child: _scaffold(context, sheet, busy),
           ),
         );
       },
+    );
+  }
+
+  /// Space plays/pauses, ← → jump back/forward (when there's audio).
+  Map<ShortcutActivator, VoidCallback> _transportKeys() {
+    void when(VoidCallback action) {
+      if (player.store.length > Duration.zero) {
+        action();
+      }
+    }
+
+    return {
+      const SingleActivator(LogicalKeyboardKey.space): () =>
+          when(player.togglePlay),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+          when(() => player.skip(-TransportComponent.skip)),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+          when(() => player.skip(TransportComponent.skip)),
+    };
+  }
+
+  Widget _scaffold(BuildContext context, SheetEntity? sheet, bool busy) {
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: Drawer(
+        width: 420,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              Padding(
+                padding: const .all(16),
+                child: Text(
+                  context.l10n.saved_scores,
+                  style: context.textTheme.titleLarge,
+                ),
+              ),
+              Expanded(child: library()),
+            ],
+          ),
+        ),
+      ),
+      appBar: AppBar(
+        title: Text(context.l10n.transcribe_title),
+        actions: [
+          ListenableBuilder(
+            listenable: statusStore,
+            builder: (context, child) =>
+                GpuStatusComponent(status: statusStore.status),
+          ),
+          const SizedBox(width: 16),
+          Padding(
+            padding: const .only(right: 12),
+            child: FilledButton.icon(
+              onPressed: busy
+                  ? null
+                  : () => controller.pickRecording(
+                      context.l10n.audio_files,
+                    ),
+              icon: const Icon(Icons.library_music),
+              label: Text(context.l10n.pick_audio_file),
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        crossAxisAlignment: .stretch,
+        children: [
+          TranscribeOptionsBarComponent(
+            store: controller.optionsStore,
+            enabled: !busy,
+            canTranscribeAgain: controller.canTranscribeAgain,
+            onTranscribeAgain: controller.transcribeAgain,
+          ),
+          if (sheet != null) ...[
+            const Divider(height: 1),
+            SheetOptionsBarComponent(
+              parts: sheet.parts,
+              store: controller.sheetOptionsStore,
+              enabled: !busy,
+              onApply: controller.rescore,
+            ),
+            const Divider(height: 1),
+            playerPanel(sheet),
+          ],
+          const Divider(height: 1),
+          Expanded(child: body()),
+        ],
+      ),
     );
   }
 
@@ -185,7 +236,13 @@ class _TranscribePageState extends State<TranscribePage> {
               timing: sheet.timing,
               instruments: player.repository.instruments,
               onTogglePlay: player.togglePlay,
+              onStop: player.stop,
+              onSkip: player.skip,
               onSeek: player.seek,
+              partColors: ScoreColors.of(
+                context.colorScheme,
+                [for (final p in sheet.parts) p.id],
+              ).parts,
               onSource: player.setSource,
               onVolume: player.setVolume,
               onInstrument: controller.setInstrument,
@@ -215,6 +272,32 @@ class _TranscribePageState extends State<TranscribePage> {
           status: statusStore.status,
         ),
       ),
+      TranscribeOpeningState(:final title) => ListenableBuilder(
+        listenable: statusStore,
+        builder: (context, child) => TranscribeProgressComponent(
+          title: title,
+          opening: true,
+          status: statusStore.status,
+        ),
+      ),
+      TranscribeClippingState(:final choice) => ListenableBuilder(
+        listenable: Listenable.merge([player.store, controller.optionsStore]),
+        builder: (context, child) => RecordingClipComponent(
+          key: ValueKey(choice.recording.id),
+          recording: choice.recording,
+          initial: choice.clip,
+          player: player.store,
+          findsInstruments:
+              controller.optionsStore.separation == SeparationMode.instruments,
+          onTogglePlay: player.togglePlay,
+          onStop: player.stop,
+          onSkip: player.skip,
+          onSeek: player.seek,
+          onPlayClip: (clip) => player.playRange(clip.start, clip.end),
+          onTranscribe: controller.transcribeClip,
+          onCancel: controller.cancel,
+        ),
+      ),
       TranscribeDetectingState(:final title) => ListenableBuilder(
         listenable: statusStore,
         builder: (context, child) => TranscribeProgressComponent(
@@ -232,7 +315,8 @@ class _TranscribePageState extends State<TranscribePage> {
           fast: controller.optionsStore.fast,
           status: statusStore.status,
           onTranscribe: controller.transcribeChosen,
-          onCancel: controller.cancelChoice,
+          onBack: controller.backToClip,
+          onCancel: controller.cancel,
         ),
       ),
       TranscribeLoadingSheetState() => const TranscribeProgressComponent(),
@@ -250,17 +334,25 @@ class _TranscribePageState extends State<TranscribePage> {
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),
-              // Paper: sheet music stays black on white in dark mode too.
-              child: Material(
-                color: Colors.white,
-                elevation: 2,
+              child: Card.filled(
+                margin: .zero,
+                color: context.colorScheme.surfaceContainerLow,
                 child: Padding(
                   padding: const .fromLTRB(16, 24, 24, 24),
-                  child: ScoreViewComponent(
-                    score: sheet.score,
-                    timing: sheet.timing,
-                    player: player.store,
-                    onSeek: player.seek,
+                  child: ValueListenableBuilder(
+                    valueListenable: _hiddenParts,
+                    builder: (context, hidden, child) => ScoreViewComponent(
+                      score: sheet.score,
+                      timing: sheet.timing,
+                      player: player.store,
+                      onSeek: player.seek,
+                      hiddenParts: hidden,
+                      noteNames: controller.sheetOptionsStore.noteNames
+                          ? context.l10n.note_letters.split(',')
+                          : null,
+                      partOrder: [for (final p in sheet.parts) p.id],
+                      allHiddenText: context.l10n.all_parts_muted,
+                    ),
                   ),
                 ),
               ),

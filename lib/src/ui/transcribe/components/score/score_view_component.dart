@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../domain/dto/entities/transcription/score_entity.dart';
 import '../../../../domain/dto/entities/transcription/timing_entity.dart';
 import '../../controllers/player_store.dart';
+import 'score_colors.dart';
 import 'score_layout.dart';
 import 'system_painter.dart';
 
@@ -17,11 +19,27 @@ class ScoreViewComponent extends StatefulWidget {
     required this.timing,
     required this.player,
     required this.onSeek,
+    required this.partOrder,
+    required this.allHiddenText,
+    this.hiddenParts = const {},
+    this.noteNames,
     this.staffSpace = 8,
     super.key,
   });
 
+  /// The whole score; [hiddenParts]' staves are left out.
   final ScoreEntity score;
+  final Set<String> hiddenParts;
+
+  /// Every part id in score order: sets each part's color.
+  final List<String> partOrder;
+
+  /// Shown when every part is hidden.
+  final String allHiddenText;
+
+  /// C..B in the user's language, to write each note's name above its
+  /// staff; null: no names.
+  final List<String>? noteNames;
   final TimingEntity timing;
   final PlayerStore player;
   final ValueChanged<Duration> onSeek;
@@ -34,6 +52,7 @@ class ScoreViewComponent extends StatefulWidget {
 }
 
 class _ScoreViewComponentState extends State<ScoreViewComponent> {
+  ScoreEntity? _shown;
   ScoreLayout? _layout;
   List<GlobalKey> _systemKeys = const [];
   int _followed = -1;
@@ -51,7 +70,11 @@ class _ScoreViewComponentState extends State<ScoreViewComponent> {
       old.player.removeListener(_follow);
       widget.player.addListener(_follow);
     }
-    if (old.score != widget.score || old.staffSpace != widget.staffSpace) {
+    if (old.score != widget.score ||
+        old.staffSpace != widget.staffSpace ||
+        !setEquals(old.hiddenParts, widget.hiddenParts) ||
+        !listEquals(old.noteNames, widget.noteNames)) {
+      _shown = null;
       _layout = null;
       _followed = -1;
     }
@@ -67,9 +90,10 @@ class _ScoreViewComponentState extends State<ScoreViewComponent> {
     final l = _layout;
     if (l != null && l.width == width) return l;
     final fresh = ScoreLayout.compute(
-      widget.score,
+      _shown ??= widget.score.withoutParts(widget.hiddenParts),
       width,
       sp: widget.staffSpace,
+      noteNames: widget.noteNames != null,
     );
     _systemKeys = [for (final _ in fresh.systems) GlobalKey()];
     _followed = -1;
@@ -114,9 +138,20 @@ class _ScoreViewComponentState extends State<ScoreViewComponent> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final scoreColors = ScoreColors.of(colors, widget.partOrder);
     return LayoutBuilder(
       builder: (context, constraints) {
         final layout = _layoutFor(constraints.maxWidth);
+        if (layout.score.staves.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.all(32),
+            child: Text(
+              widget.allHiddenText,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          );
+        }
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -133,7 +168,12 @@ class _ScoreViewComponentState extends State<ScoreViewComponent> {
                       // The engraving never changes while playing: cache it.
                       RepaintBoundary(
                         child: CustomPaint(
-                          painter: SystemPainter(layout, system),
+                          painter: SystemPainter(
+                            layout,
+                            system,
+                            colors: scoreColors,
+                            noteNames: widget.noteNames,
+                          ),
                         ),
                       ),
                       CustomPaint(
@@ -142,8 +182,9 @@ class _ScoreViewComponentState extends State<ScoreViewComponent> {
                           timing: widget.timing,
                           system: system,
                           player: widget.player,
+                          colors: scoreColors,
                           cursorColor: colors.primary,
-                          noteColor: colors.tertiary,
+                          noteColor: colors.primary,
                         ),
                       ),
                     ],
@@ -164,9 +205,10 @@ class _PlaybackPainter extends CustomPainter {
     required this.timing,
     required this.system,
     required this.player,
+    required ScoreColors colors,
     required this.cursorColor,
     required this.noteColor,
-  }) : _notes = SystemPainter(layout, system),
+  }) : _notes = SystemPainter(layout, system, colors: colors),
        super(repaint: player);
 
   final ScoreLayout layout;

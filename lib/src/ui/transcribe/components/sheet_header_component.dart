@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import 'recording_clip_component.dart';
 import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
@@ -32,6 +33,11 @@ class SheetHeaderComponent extends StatelessWidget {
           [
             sheet.engine.label(context),
             sheet.separation.shortLabel(context),
+            if (sheet.clip case final clip?)
+              l10n.clip_of(
+                formatClipTime(clip.start),
+                formatClipTime(clip.end),
+              ),
           ].join(', '),
         ),
         if (sheet.detected.isNotEmpty)

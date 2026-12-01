@@ -45,6 +45,14 @@ class SheetOptionsBarComponent extends StatelessWidget {
             onChanged: enabled ? (v) => store.simplify = v : null,
           ),
           const SizedBox(width: 8),
+          FilterChip(
+            avatar: const Icon(Icons.abc),
+            label: Text(context.l10n.note_names),
+            tooltip: context.l10n.note_names_tooltip,
+            selected: store.noteNames,
+            onSelected: (on) => store.noteNames = on,
+          ),
+          const SizedBox(width: 8),
           FilledButton.tonalIcon(
             onPressed: enabled && store.changed && store.selection.isNotEmpty
                 ? onApply

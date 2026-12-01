@@ -74,7 +74,7 @@
     "step_piano": "piano model: a few seconds",
     "steps_then": ", then ",
     "loading_sheet": "Loading the sheet...",
-    "welcome_text": "Choose an engine and what it hears above, then pick a recording.\n\"Each instrument isolated\" gives the cleanest parts; \"Raw recording\" is fastest and best for solo pieces.",
+    "welcome_text": "Choose an engine and what it hears above, then pick a recording and the part of it to transcribe.\n\"Each instrument isolated\" gives the cleanest parts; \"Raw recording\" is fastest and best for solo pieces.",
     "reopen_saved": "Or reopen a saved score",
     "mode_stems": "stems",
     "mode_instruments": "isolated",
@@ -325,5 +325,106 @@
     },
     "gpu_no_models": "none",
     "server_offline": "Server offline",
-    "server_offline_tooltip": "The transcription server isn't running. Start it in server/: uv run uvicorn transcriber.api:app --port 8765"
+    "server_offline_tooltip": "The transcription server isn't running. Start it in server/: uv run uvicorn transcriber.api:app --port 8765",
+    "opening_x": "Opening {title}...",
+    "@opening_x": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "choose_part_title": "Choose the part of {title} to transcribe",
+    "@choose_part_title": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "choose_part_text": "Drag over the waveform (or the slider's ends) to select a part, and listen to it. A minute or so transcribes much faster than a whole song.",
+    "clip_range": "{start} – {end} ({length})",
+    "@clip_range": {
+        "placeholders": {
+            "start": {
+                "type": "String"
+            },
+            "end": {
+                "type": "String"
+            },
+            "length": {
+                "type": "String"
+            }
+        }
+    },
+    "clip_start_here": "Start here",
+    "clip_end_here": "End here",
+    "clip_whole": "Whole recording",
+    "play_part": "Play the part",
+    "transcribe_part": "Transcribe this part",
+    "find_instruments_part": "Find the instruments in this part",
+    "back": "Back",
+    "stop": "Stop",
+    "skip_back": "Back {seconds} s (←)",
+    "@skip_back": {
+        "placeholders": {
+            "seconds": {
+                "type": "int"
+            }
+        }
+    },
+    "skip_forward": "Forward {seconds} s (→)",
+    "@skip_forward": {
+        "placeholders": {
+            "seconds": {
+                "type": "int"
+            }
+        }
+    },
+    "play_pause_key": "{action} (space)",
+    "@play_pause_key": {
+        "placeholders": {
+            "action": {
+                "type": "String"
+            }
+        }
+    },
+    "all_parts_muted": "Every part is muted in the mixer: turn one on to see it here.",
+    "clip_of": "part {start} – {end}",
+    "@clip_of": {
+        "placeholders": {
+            "start": {
+                "type": "String"
+            },
+            "end": {
+                "type": "String"
+            }
+        }
+    },
+    "loading_model": "Loading {model}...",
+    "@loading_model": {
+        "placeholders": {
+            "model": {
+                "type": "String"
+            }
+        }
+    },
+    "phase_isolate": "Isolating",
+    "phase_transcribe": "Transcribing",
+    "phase_count": "{done} of {total}",
+    "@phase_count": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "total": {
+                "type": "int"
+            }
+        }
+    },
+    "free_gpu": "Free GPU memory",
+    "free_gpu_tooltip": "Unload the AI models now (they also unload after a minute idle; the next transcription loads them again)",
+    "note_names": "Note names",
+    "note_names_tooltip": "Write each note's name above its staff",
+    "note_letters": "C,D,E,F,G,A,B"
 }

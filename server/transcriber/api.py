@@ -4,10 +4,11 @@ service.py.
 POST   /transcribe            audio -> notes (minutes: AI models on the GPU),
                               saved as a job, then its first sheet
 POST   /jobs/{id}/transcribe  the same, reusing a saved job's recording
-POST   /detect                audio -> the instruments in it (seconds): a
-                              draft to choose what to isolate from
-POST   /jobs/{id}/detect      the same, reusing a saved job's recording
-POST   /drafts/{id}/transcribe  isolate + transcribe the chosen instruments
+POST   /recordings            upload a recording: decoded into a draft, with
+                              its waveform, to choose the part to transcribe
+POST   /jobs/{id}/recording   a saved job's recording as a new draft
+POST   /drafts/{id}/detect    the instruments in a part of it (seconds)
+POST   /drafts/{id}/transcribe  transcribe a part of it: becomes a job
 POST   /jobs/{id}/score       rebuild the sheet with other parts / simplify
                               (seconds, no AI)
 POST   /jobs/{id}/instrument  remember the instrument a part is played with
@@ -16,6 +17,7 @@ GET    /jobs/{id}             reopen one (its last sheet, instantly)
 DELETE /jobs/{id}             delete one and its files
 GET    /files/{id}/...        a job's audio and exports
 GET    /instruments           instruments that can be named as hints
+POST   /gpu/unload            unload every model now (also after 1 min idle)
 WS     /ws/status             every 0.5 s: GPU memory/load and the running
                               task's progress
 
@@ -44,7 +46,7 @@ from .config import MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
 from .notation.parts import spec_for
 from .progress import progress
-from .service import InvalidRequest, TranscriberService
+from .service import Busy, InvalidRequest, TranscriberService
 from .sheet import NothingSelected
 
 app = FastAPI(title="Transcriber")
@@ -69,6 +71,7 @@ app.add_exception_handler(NothingSelected, _error(400))
 app.add_exception_handler(NoNotesFound, _error(422))
 app.add_exception_handler(NotEnoughGpuMemory, _error(503))
 app.add_exception_handler(GpuUnavailable, _error(503))
+app.add_exception_handler(Busy, _error(409))
 
 
 def _options(
@@ -122,29 +125,43 @@ def transcribe_again(
     return s.transcribe_again(job_id, options, simplify)
 
 
-@app.post("/detect")
-def detect(file: UploadFile = File(...), s: TranscriberService = Depends(service)):
-    return s.detect_upload(file.filename, file.file)
+@app.post("/recordings")
+def open_recording(file: UploadFile = File(...), s: TranscriberService = Depends(service)):
+    return s.open_upload(file.filename, file.file)
 
 
-@app.post("/jobs/{job_id}/detect")
-def detect_again(job_id: str, s: TranscriberService = Depends(service)):
-    return s.detect_again(job_id)
+@app.post("/jobs/{job_id}/recording")
+def open_job_recording(job_id: str, s: TranscriberService = Depends(service)):
+    return s.open_job_recording(job_id)
+
+
+@app.post("/drafts/{job_id}/detect")
+def detect(
+    job_id: str,
+    start: float | None = Form(None),
+    end: float | None = Form(None),
+    s: TranscriberService = Depends(service),
+):
+    return s.detect_draft(job_id, start, end)
 
 
 @app.post("/drafts/{job_id}/transcribe")
 def transcribe_draft(
     job_id: str,
-    # Comma-separated: the detected instruments the user chose (may
-    # include "drums", isolated for playback only).
-    instruments: str = Form(...),
-    engine: Engine = Form("muscriptor"),
-    fast: bool = Form(False),
+    options: Options = Depends(_options),
     simplify: bool = Form(True),
+    # The part of the recording to transcribe, in seconds (default: all).
+    start: float | None = Form(None),
+    end: float | None = Form(None),
     s: TranscriberService = Depends(service),
 ):
-    chosen = [n.strip() for n in instruments.split(",") if n.strip()]
-    return s.transcribe_draft(job_id, chosen, Options(engine=engine, fast=fast), simplify)
+    return s.transcribe_draft(job_id, options, simplify, start, end)
+
+
+@app.post("/gpu/unload")
+def free_gpu(s: TranscriberService = Depends(service)):
+    """Frees the GPU memory the models hold (409 while transcribing)."""
+    return {"unloaded": s.free_gpu()}
 
 
 @app.websocket("/ws/status")

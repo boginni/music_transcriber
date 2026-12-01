@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'detected_instrument_entity.dart';
+import 'recording_entity.dart';
 import 'score_entity.dart';
 import 'separation_mode.dart';
 import 'timing_entity.dart';
@@ -35,6 +36,10 @@ class SheetEntity {
   final String musicXmlUrl;
   final ScoreEntity score;
 
+  /// The part of the recording transcribed (null: all of it). Every time in
+  /// the sheet and its audio starts at the clip's start.
+  final ClipEntity? clip;
+
   const SheetEntity({
     required this.id,
     required this.title,
@@ -51,6 +56,7 @@ class SheetEntity {
     required this.midiUrl,
     required this.musicXmlUrl,
     required this.score,
+    this.clip,
   });
 
   Iterable<SheetPartEntity> get includedParts => parts.where((p) => p.included);

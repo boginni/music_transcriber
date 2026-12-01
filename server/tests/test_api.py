@@ -3,7 +3,7 @@
 from .conftest import wav_bytes
 
 SHEET_KEYS = {
-    "id", "title", "engine", "separated", "separation", "detected", "simplify",
+    "id", "title", "engine", "separated", "separation", "detected", "simplify", "clip",
     "timing", "key", "parts", "skipped", "mix", "drums", "score", "midi", "musicxml",
 }
 
@@ -105,3 +105,10 @@ def test_given_bad_requests_then_errors_map_to_status_codes(client, legacy_job):
 def test_given_a_job_when_deleted_then_it_leaves_the_library(client, legacy_job):
     assert client.delete(f"/jobs/{legacy_job}").json() == {"deleted": legacy_job}
     assert client.get("/jobs").json() == []
+
+
+def test_given_idle_gpu_when_freed_then_the_models_are_unloaded(client):
+    r = client.post("/gpu/unload")
+
+    assert r.status_code == 200
+    assert isinstance(r.json()["unloaded"], list)

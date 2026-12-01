@@ -2,6 +2,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -29,6 +30,7 @@ class TranscribeStore extends ChangeNotifier
 
   bool get isBusy =>
       _state is TranscribeTranscribingState ||
+      _state is TranscribeOpeningState ||
       _state is TranscribeDetectingState ||
       _state is TranscribeLoadingSheetState;
 }
@@ -43,12 +45,16 @@ sealed class TranscribeState {
     TranscriptionOptionsEntity options,
   ) = TranscribeTranscribingState;
 
+  factory TranscribeState.opening(String title) = TranscribeOpeningState;
+
+  factory TranscribeState.clipping(ClipChoice choice) = TranscribeClippingState;
+
   factory TranscribeState.detecting(String title) = TranscribeDetectingState;
 
   factory TranscribeState.choosing(
+    ClipChoice choice,
     InstrumentDetectionEntity detection, {
     required Set<String> initial,
-    SheetEntity? previous,
   }) = TranscribeChoosingState;
 
   factory TranscribeState.loadingSheet() = TranscribeLoadingSheetState;
@@ -70,7 +76,32 @@ class TranscribeTranscribingState extends TranscribeState {
   final TranscriptionOptionsEntity options;
 }
 
-/// Finding which instruments a recording has (seconds).
+/// An opened recording and the part of it chosen to transcribe.
+class ClipChoice {
+  const ClipChoice(this.recording, this.clip, {this.previous});
+
+  final RecordingEntity recording;
+  final ClipEntity clip;
+
+  /// The sheet shown before, back on cancel.
+  final SheetEntity? previous;
+}
+
+/// Uploading and decoding a recording (seconds, no AI).
+class TranscribeOpeningState extends TranscribeState {
+  const TranscribeOpeningState(this.title);
+
+  final String title;
+}
+
+/// The user picks the part of the recording to transcribe.
+class TranscribeClippingState extends TranscribeState {
+  const TranscribeClippingState(this.choice);
+
+  final ClipChoice choice;
+}
+
+/// Finding which instruments play in the chosen part (seconds).
 class TranscribeDetectingState extends TranscribeState {
   const TranscribeDetectingState(this.title);
 
@@ -80,18 +111,16 @@ class TranscribeDetectingState extends TranscribeState {
 /// The user chooses which detected instruments to isolate and transcribe.
 class TranscribeChoosingState extends TranscribeState {
   const TranscribeChoosingState(
+    this.choice,
     this.detection, {
     required this.initial,
-    this.previous,
   });
 
+  final ClipChoice choice;
   final InstrumentDetectionEntity detection;
 
   /// Ticked to begin with.
   final Set<String> initial;
-
-  /// The sheet shown before, back on cancel.
-  final SheetEntity? previous;
 }
 
 /// Reopening or re-scoring: no AI, seconds.

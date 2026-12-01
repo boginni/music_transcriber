@@ -18,6 +18,7 @@ class TranscribeProgressComponent extends StatelessWidget {
     this.title,
     this.options,
     this.detecting = false,
+    this.opening = false,
     this.status,
   });
 
@@ -29,6 +30,9 @@ class TranscribeProgressComponent extends StatelessWidget {
 
   /// Finding the instruments rather than transcribing.
   final bool detecting;
+
+  /// Uploading and decoding the recording (no AI, no live progress).
+  final bool opening;
 
   /// Live from the server; null when not connected.
   final ServerStatusEntity? status;
@@ -85,23 +89,36 @@ class TranscribeProgressComponent extends StatelessWidget {
     final l10n = context.l10n;
     final remaining = task.remaining;
     final elapsed = formatDuration(task.elapsed);
+    final loading = task.loadingModel;
     return [
-      LinearProgressIndicator(
-        value: task.fraction,
-        minHeight: 8,
-        borderRadius: BorderRadius.circular(4),
-      ),
       Row(
+        spacing: 8,
         children: [
+          if (loading != null)
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
           Expanded(
             child: Text(
-              task.label(context),
+              loading != null
+                  ? l10n.loading_model(loading)
+                  : task.label(context),
               style: context.textTheme.bodyLarge,
             ),
           ),
           Text('${(task.fraction * 100).round()}%'),
         ],
       ),
+      // One bar per phase (isolating, transcribing), or one for the task.
+      if (task.phases.isEmpty)
+        LinearProgressIndicator(
+          value: task.fraction,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+        )
+      else
+        for (final phase in task.phases) _phase(context, phase),
       Row(
         children: [
           Expanded(
@@ -122,6 +139,39 @@ class TranscribeProgressComponent extends StatelessWidget {
         ],
       ),
     ];
+  }
+
+  Widget _phase(BuildContext context, TaskPhaseEntity phase) {
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: 4,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(switch (phase.phase) {
+                TaskPhase.isolate => l10n.phase_isolate,
+                TaskPhase.transcribe => l10n.phase_transcribe,
+              }, style: context.textTheme.labelLarge),
+            ),
+            Text(
+              l10n.phase_count(phase.done, phase.total),
+              style: context.textTheme.labelMedium,
+            ),
+          ],
+        ),
+        LinearProgressIndicator(
+          key: ValueKey('phase-${phase.phase.name}'),
+          value: phase.fraction,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+          color: phase.phase == TaskPhase.isolate
+              ? context.colorScheme.tertiary
+              : context.colorScheme.primary,
+        ),
+      ],
+    );
   }
 
   String _outline(BuildContext context, TranscriptionOptionsEntity options) {

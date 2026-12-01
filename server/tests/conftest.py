@@ -55,9 +55,11 @@ class FakePipeline:
 
     def __init__(self):
         self.calls: list[Options] = []
+        self.mixes: list[np.ndarray] = []
 
     def __call__(self, mix: np.ndarray, options: Options, log=print) -> Transcription:
         self.calls.append(options)
+        self.mixes.append(mix)
         silence = np.zeros((2, mix.shape[1]), dtype=np.float32)
         if options.separation == "instruments":
             return Transcription(
@@ -100,6 +102,7 @@ def svc(store, pipeline) -> TranscriberService:
         transcribe=pipeline,
         detect_timing=lambda mix: TIMING,
         detect_instruments=lambda mix: list(DETECTED),
+        unload_when_idle=lambda: None,
     )
 
 

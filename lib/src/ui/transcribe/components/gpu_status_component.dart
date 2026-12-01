@@ -7,10 +7,13 @@ import '../../app/extensions/context_extensions.dart';
 /// The server's GPU at a glance: memory in use and load, or that the server
 /// is offline. Details in the tooltip.
 class GpuStatusComponent extends StatelessWidget {
-  const GpuStatusComponent({super.key, required this.status});
+  const GpuStatusComponent({super.key, required this.status, this.onFree});
 
   /// null: not connected.
   final ServerStatusEntity? status;
+
+  /// Unloads the models; offered while some are loaded and nothing runs.
+  final VoidCallback? onFree;
 
   static String _gb(int mb) => (mb / 1024).toStringAsFixed(1);
 
@@ -73,6 +76,13 @@ class GpuStatusComponent extends StatelessWidget {
               style: context.textTheme.bodySmall,
             ),
           ),
+          if (onFree != null && gpu.models.isNotEmpty && status?.task == null)
+            IconButton(
+              tooltip: '${l10n.free_gpu}: ${l10n.free_gpu_tooltip}',
+              visualDensity: VisualDensity.compact,
+              onPressed: onFree,
+              icon: const Icon(Icons.eject, size: 18),
+            ),
         ],
       ),
     );

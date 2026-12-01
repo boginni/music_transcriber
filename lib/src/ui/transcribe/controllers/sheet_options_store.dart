@@ -17,6 +17,17 @@ class SheetOptionsStore extends ChangeNotifier
 
   bool get simplify => _simplify;
 
+  /// Each note's name written above its staff (drawn by the app: applies
+  /// at once, no rebuild).
+  bool _noteNames = false;
+
+  bool get noteNames => _noteNames;
+
+  set noteNames(bool value) {
+    _noteNames = value;
+    notifyListeners();
+  }
+
   set simplify(bool value) {
     _simplify = value;
     notifyListeners();
