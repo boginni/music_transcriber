@@ -6,7 +6,9 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-/// What a track plays: nothing, the transcription through a synth instrument,
+import 'synth.dart';
+
+/// What a track plays: nothing, the transcription through the app's synth,
 /// or the original separated audio (to compare against).
 enum TrackSource { off, synth, original }
 
@@ -15,7 +17,7 @@ class MixTrack {
     required this.id,
     required this.name,
     this.originalUrl,
-    this.synthUrl,
+    this.notes,
     this.program,
     this.source = TrackSource.synth,
   });
@@ -25,8 +27,12 @@ class MixTrack {
 
   /// The real recording of this part (a separated stem), if there is one.
   final String? originalUrl;
-  String? synthUrl; // null: original-only track (full recording, drums)
+
+  /// The transcribed notes, flat: start_s, end_s, midi, start_s, ...
+  /// null: original-only track (full recording, drums).
+  final Float64List? notes;
   int? program;
+  bool get hasSynth => notes != null;
   TrackSource source;
   double volume = 0.8;
   bool loading = false;
@@ -98,31 +104,35 @@ class MixPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Swaps the synth audio after the server re-rendered it.
-  Future<void> replaceSynth(MixTrack t, String url, int program) async {
+  /// Plays a track's notes with another General MIDI instrument.
+  Future<void> setProgram(MixTrack t, int program) async {
     t
-      ..synthUrl = url
       ..program = program
       ..pcm.remove(TrackSource.synth);
     await _ensureLoaded(t);
   }
 
   Future<void> _ensureLoaded(MixTrack t) async {
-    final url = switch (t.source) {
-      TrackSource.off => null,
-      TrackSource.synth => t.synthUrl,
-      TrackSource.original => t.originalUrl,
-    };
-    if (url == null || t.pcm.containsKey(t.source)) return;
     final source = t.source;
+    if (source == TrackSource.off || t.pcm.containsKey(source)) return;
+    final notes = t.notes;
+    final url = t.originalUrl;
+    if (source == TrackSource.synth ? notes == null : url == null) return;
+    final program = t.program ?? 0;
     t.loading = true;
     notifyListeners();
     try {
-      final res = await _dio.get<List<int>>(
-        url,
-        options: Options(responseType: ResponseType.bytes),
-      );
-      t.pcm[source] = parseWav(Uint8List.fromList(res.data!));
+      if (source == TrackSource.synth) {
+        final pcm = await renderPart(notes!, program);
+        // Changed instrument again while rendering: keep only the latest.
+        if (t.program == program) t.pcm[source] = pcm;
+      } else {
+        final res = await _dio.get<List<int>>(
+          url!,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        t.pcm[source] = parseWav(Uint8List.fromList(res.data!));
+      }
     } catch (e) {
       error = 'Could not load ${t.name}: $e';
     } finally {

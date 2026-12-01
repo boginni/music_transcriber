@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
@@ -8,7 +9,8 @@ import '../../domain/environment.dart';
 import 'mix_player.dart';
 import 'library_list.dart';
 import 'player_panel.dart';
-import 'score_follow.dart';
+import 'score_model.dart';
+import 'score_view.dart';
 
 /// Transcription engines the server offers.
 const _engines = {
@@ -17,7 +19,7 @@ const _engines = {
 };
 
 /// Proof of concept: pick an audio file, send it to the local transcription
-/// server and show the rendered sheet music pages.
+/// server, then draw the sheet music and play it back in the app.
 class TranscribePage extends StatefulWidget {
   const TranscribePage({super.key});
 
@@ -76,11 +78,8 @@ class _TranscribePageState extends State<TranscribePage> {
   String? _error;
   Map<String, dynamic>? _result;
   MixPlayer? _player;
-  FollowData? _follow;
+  Score? _score;
   final _scroll = ScrollController();
-  final _viewportKey = GlobalKey();
-  List<GlobalKey> _pageKeys = const [];
-  (int, double)? _followedSystem;
 
   bool get _busy => _loading || _rescoring;
 
@@ -89,43 +88,6 @@ class _TranscribePageState extends State<TranscribePage> {
     _player?.dispose();
     _scroll.dispose();
     super.dispose();
-  }
-
-  /// While playing, keeps the line of music under the cursor in view.
-  void _autoScroll() {
-    final player = _player;
-    final follow = _follow;
-    if (player == null || follow == null || !player.playing) return;
-    final cursor = follow.cursorAt(player.audiblePositionSeconds);
-    if (cursor == null || cursor.system == _followedSystem) return;
-    _followedSystem = cursor.system;
-
-    final pageBox =
-        _pageKeys[cursor.page].currentContext?.findRenderObject() as RenderBox?;
-    final viewBox =
-        _viewportKey.currentContext?.findRenderObject() as RenderBox?;
-    if (pageBox == null || viewBox == null || !_scroll.hasClients) {
-      // Page not built yet (far away in the list): jump roughly there first.
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(
-          (_scroll.position.maxScrollExtent * cursor.page / _pageKeys.length)
-              .clamp(0, _scroll.position.maxScrollExtent),
-        );
-        _followedSystem = null; // retry precisely on the next tick
-      }
-      return;
-    }
-    final pageTop = pageBox.localToGlobal(Offset.zero, ancestor: viewBox).dy;
-    final systemTop = pageTop + cursor.top * pageBox.size.height;
-    final target = (_scroll.offset + systemTop - 24).clamp(
-      0.0,
-      _scroll.position.maxScrollExtent,
-    );
-    _scroll.animateTo(
-      target,
-      duration: const Duration(milliseconds: 350),
-      curve: Curves.easeOut,
-    );
   }
 
   List<Map<String, dynamic>> get _parts =>
@@ -150,7 +112,10 @@ class _TranscribePageState extends State<TranscribePage> {
             id: p['id'] as String,
             name: p['name'] as String,
             originalUrl: p['original'] as String?,
-            synthUrl: p['synth'] as String,
+            notes: Float64List.fromList([
+              for (final n in (p['play'] as List).cast<List<dynamic>>())
+                for (final v in n) (v as num).toDouble(),
+            ]),
             program: p['program'] as int,
           ),
       MixTrack(
@@ -168,10 +133,10 @@ class _TranscribePageState extends State<TranscribePage> {
         ),
     ]);
     _player = player;
-    _follow = FollowData.fromJson(result['follow'] as Map<String, dynamic>);
-    _pageKeys = [for (final _ in result['pages'] as List) GlobalKey()];
-    _followedSystem = null;
-    player.addListener(_autoScroll);
+    _score = Score.fromJson(
+      result['score'] as Map<String, dynamic>,
+      result['timing'] as Map<String, dynamic>,
+    );
     player.loadActive().then((_) {
       if (keepPosition != null) player.seek(keepPosition);
     });
@@ -181,17 +146,14 @@ class _TranscribePageState extends State<TranscribePage> {
     final player = _player;
     final jobId = _result?['id'];
     if (player == null || jobId == null) return;
-    player.setLoading(track, true);
-    try {
-      final res = await _dio.post<Map<String, dynamic>>(
-        '/jobs/$jobId/instrument',
-        data: FormData.fromMap({'part': track.id, 'program': program}),
-      );
-      await player.replaceSynth(track, res.data!['synth'] as String, program);
-    } on DioException catch (e) {
-      player.error = 'Could not change instrument: ${e.message}';
-      player.setLoading(track, false);
-    }
+    // Synthesized here; the server only remembers the choice for next time.
+    _dio
+        .post<void>(
+          '/jobs/$jobId/instrument',
+          data: FormData.fromMap({'part': track.id, 'program': program}),
+        )
+        .ignore();
+    await player.setProgram(track, program);
   }
 
   Future<void> _pickFile() async {
@@ -219,7 +181,7 @@ class _TranscribePageState extends State<TranscribePage> {
     _player?.dispose();
     setState(() {
       _player = null;
-      _follow = null;
+      _score = null;
       _result = null;
       _error = null;
       _file = null;
@@ -243,7 +205,7 @@ class _TranscribePageState extends State<TranscribePage> {
     _player?.dispose();
     setState(() {
       _player = null;
-      _follow = null;
+      _score = null;
       _result = null;
     });
   }
@@ -263,7 +225,7 @@ class _TranscribePageState extends State<TranscribePage> {
     _player?.dispose();
     setState(() {
       _player = null;
-      _follow = null;
+      _score = null;
       _loading = true;
       _error = null;
       _result = null;
@@ -431,17 +393,11 @@ class _TranscribePageState extends State<TranscribePage> {
             PlayerPanel(
               player: player,
               timing: result!['timing'] as Map<String, dynamic>,
-              programs: {
-                for (final e in (result['programs'] as Map).entries)
-                  int.parse(e.key as String): e.value as String,
-              },
               onProgram: _changeInstrument,
             ),
             const Divider(height: 1),
           ],
-          Expanded(
-            child: KeyedSubtree(key: _viewportKey, child: _body(context)),
-          ),
+          Expanded(child: _body(context)),
         ],
       ),
     );
@@ -519,12 +475,10 @@ class _TranscribePageState extends State<TranscribePage> {
     }
 
     const base = Environment.transcriberUrl;
-    final pages = (result['pages'] as List).cast<String>();
     final skipped = (result['skipped'] as List).cast<Map<String, dynamic>>();
     final timing = result['timing'] as Map<String, dynamic>;
 
-    final player = _player;
-    final follow = _follow;
+    final score = _score;
     return ListView(
       controller: _scroll,
       padding: const EdgeInsets.all(16),
@@ -558,23 +512,17 @@ class _TranscribePageState extends State<TranscribePage> {
           ),
         ],
         const SizedBox(height: 16),
-        for (final (i, page) in pages.indexed)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Material(
-                  key: i < _pageKeys.length ? _pageKeys[i] : null,
-                  elevation: 2,
-                  child: player != null && follow != null
-                      ? FollowedPage(
-                          imageUrl: '$base$page',
-                          pageIndex: i,
-                          follow: follow,
-                          player: player,
-                        )
-                      : Image.network('$base$page'),
+        if (score != null)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              // Paper: sheet music stays black on white in dark mode too.
+              child: Material(
+                color: Colors.white,
+                elevation: 2,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 24, 24, 24),
+                  child: ScoreView(score: score, player: _player),
                 ),
               ),
             ),

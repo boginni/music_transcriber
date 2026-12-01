@@ -40,10 +40,10 @@ void main() {
   });
 
   test('mixRange sums active tracks with gains, skips off, and clips', () {
-    final a = MixTrack(id: 'a', name: 'A', originalUrl: '', synthUrl: '')
+    final a = MixTrack(id: 'a', name: 'A', originalUrl: '')
       ..volume = 1
       ..pcm[TrackSource.synth] = Int16List.fromList([1000, 1000, 30000, 30000]);
-    final b = MixTrack(id: 'b', name: 'B', originalUrl: '', synthUrl: '')
+    final b = MixTrack(id: 'b', name: 'B', originalUrl: '')
       ..volume = 0.5
       ..pcm[TrackSource.synth] = Int16List.fromList([2000, -2000, 30000, 30000]);
     final off = MixTrack(

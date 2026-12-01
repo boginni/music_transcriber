@@ -5,7 +5,7 @@ POST   /transcribe            audio -> notes (expensive: AI models on the
 POST   /jobs/{id}/transcribe  same, reusing a saved job's recording
 POST   /jobs/{id}/score       rebuild the sheet from saved notes with another
                               choice of parts / simplify (cheap, no AI)
-POST   /jobs/{id}/instrument  re-synthesize one part with another instrument
+POST   /jobs/{id}/instrument  remember the instrument a part is played with
 GET    /jobs                  the library: every saved transcription
 GET    /jobs/{id}             reopen one (its last sheet, instantly)
 DELETE /jobs/{id}             delete one and its files
@@ -16,9 +16,9 @@ sheet.json (the last sheet response) make a job reopenable.
 Pipeline (see pipeline/):
   engines   recording [-> Demucs stems] -> MuScriptor or piano model -> notes;
             beat-this -> tempo, meter, downbeats
-  score     notes -> one staff per part (music21) -> MusicXML
-  render    MusicXML -> PNG pages + note positions/timing (verovio)
-  playback  staves -> MIDI -> audio per part (FluidSynth)
+  score     notes -> one staff per part (music21)
+  notation  staves -> JSON the app engraves and synthesizes itself (plus
+            MusicXML / MIDI files for exporting)
 
 Run:  uv run uvicorn server:app --port 8765
 """
@@ -37,7 +37,7 @@ import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 
-from pipeline import engines, playback, render
+from pipeline import engines, notation
 from pipeline.engines import SR, Timing
 from pipeline.score import (
     INSTRUMENT_SPECS,
@@ -114,7 +114,7 @@ def _refresh_timing(job_dir: Path, job: dict) -> bool:
 
 
 def _make_sheet(job_dir: Path, job: dict) -> dict:
-    """Builds score, pages and playback for the job's current selection and
+    """Builds the score and playback events for the job's current selection and
     returns the full response for the app."""
     timer = _Timer()
     job["version"] = job.get("version", 0) + 1
@@ -128,21 +128,11 @@ def _make_sheet(job_dir: Path, job: dict) -> dict:
         {p: job["parts"][p] for p in selected}, timing, job["title"], job["simplify"]
     )
     timer.lap("build score")
-    xml_path = job_dir / "score.musicxml"
-    score.write("musicxml", fp=str(xml_path))
-    playback.write_midi([s for p in staves for s in staves[p]], timing, 0, job_dir / "score.mid")
-
-    def synth(part: str):
-        down = -12 if spec_for(part).written_octave_up else 0
-        playback.write_midi(staves[part], timing, down, job_dir / f"play_{part}.mid")
-        playback.render_synth(job_dir, part, job["programs"][part], timing)
-
-    with ThreadPoolExecutor() as pool:
-        list(pool.map(synth, staves))
-    timer.lap("synthesize playback")
-
-    pages, follow = render.render_pages(xml_path, job_dir, timing)
-    timer.lap(f"render {len(pages)} pages")
+    score.write("musicxml", fp=str(job_dir / "score.musicxml"))
+    transposes = {p: 12 for p in staves if spec_for(p).written_octave_up}
+    drawn, play = notation.score_json(staves, timing, detected_key.sharps, transposes)
+    notation.write_midi(play, job["programs"], job_dir / "score.mid")
+    timer.lap("notation + playback events")
     _save_job(job_dir, job)
 
     sheet = {
@@ -160,19 +150,18 @@ def _make_sheet(job_dir: Path, job: dict) -> dict:
                 "notes": len(job["parts"][p]),
                 "included": p in staves,
                 "original": job["originals"].get(p),
-                "synth": _url(job_dir, f"synth_{p}.wav", v) if p in staves else None,
                 "program": job["programs"][p],
+                # What the app synthesizes: [[start_s, end_s, midi], ...]
+                "play": play.get(p),
             }
             for p in score_order(job["parts"])
         ],
         "skipped": job["skipped"],
         "mix": job["mix"],
         "drums": job["drums"],
-        "pages": [_url(job_dir, p, v) for p in pages],
+        "score": drawn,
         "midi": _url(job_dir, "score.mid", v),
         "musicxml": _url(job_dir, "score.musicxml", v),
-        "follow": follow,
-        "programs": playback.GM_CHOICES,
     }
     (job_dir / "sheet.json").write_text(json.dumps(sheet))
     return sheet
@@ -359,27 +348,24 @@ def rescore(
 
 @app.post("/jobs/{job_id}/instrument")
 def change_instrument(job_id: str, part: str = Form(...), program: int = Form(...)):
-    """Re-synthesize one part with a different General MIDI instrument."""
+    """Remembers which General MIDI instrument the app plays a part with (the
+    app synthesizes it), so reopening the job keeps it."""
     job_dir = _job_dir(job_id)
     job = _load_job(job_dir)
-    if part not in job["parts"] or not (job_dir / f"play_{part}.mid").exists():
+    if part not in job["parts"]:
         raise HTTPException(404, "Unknown part")
     if not 0 <= program <= 127:
         raise HTTPException(400, "program must be 0-127")
-    playback.render_synth(job_dir, part, program, Timing.from_json(job["timing"]))
     job["programs"][part] = program
-    job["version"] = job.get("version", 0) + 1
     _save_job(job_dir, job)
-    synth = _url(job_dir, f"synth_{part}.wav", job["version"])
-
     sheet_path = job_dir / "sheet.json"
-    if sheet_path.exists():  # so reopening the job keeps the new instrument
+    if sheet_path.exists():
         sheet = json.loads(sheet_path.read_text())
         for p in sheet["parts"]:
             if p["id"] == part:
-                p["program"], p["synth"] = program, synth
+                p["program"] = program
         sheet_path.write_text(json.dumps(sheet))
-    return {"synth": synth}
+    return {"program": program}
 
 
 # -------------------------------------------------------------------- library
@@ -414,10 +400,12 @@ def open_job(job_id: str):
     job_dir = _job_dir(job_id)
     job = _load_job(job_dir)
     sheet_path = job_dir / "sheet.json"
-    # Saved before sheets were kept, or with an outdated beat grid: rebuild.
-    if _refresh_timing(job_dir, job) or not sheet_path.exists():
+    # Saved before sheets were kept (or as images, before the app drew them
+    # itself), or with an outdated beat grid: rebuild.
+    sheet = json.loads(sheet_path.read_text()) if sheet_path.exists() else {}
+    if _refresh_timing(job_dir, job) or "score" not in sheet:
         return _make_sheet(job_dir, job)
-    return json.loads(sheet_path.read_text())
+    return sheet
 
 
 @app.delete("/jobs/{job_id}")

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
 import 'mix_player.dart';
+import 'synth.dart';
 
 /// Transport (play/seek/bar counter) plus one mixer strip per instrument.
 class PlayerPanel extends StatelessWidget {
   const PlayerPanel({
     required this.player,
     required this.timing,
-    required this.programs,
     required this.onProgram,
     super.key,
   });
@@ -17,8 +17,6 @@ class PlayerPanel extends StatelessWidget {
   /// Server's beat grid: bpm, beatsPerBar, lead (see pipeline/engines.py).
   final Map<String, dynamic> timing;
 
-  /// General MIDI program -> instrument name, as offered by the server.
-  final Map<int, String> programs;
   final Future<void> Function(MixTrack track, int program) onProgram;
 
   @override
@@ -101,7 +99,6 @@ class PlayerPanel extends StatelessWidget {
                     _TrackStrip(
                       track: t,
                       player: player,
-                      programs: programs,
                       onProgram: onProgram,
                     ),
                 ],
@@ -121,18 +118,16 @@ class _TrackStrip extends StatelessWidget {
   const _TrackStrip({
     required this.track,
     required this.player,
-    required this.programs,
     required this.onProgram,
   });
 
   final MixTrack track;
   final MixPlayer player;
-  final Map<int, String> programs;
   final Future<void> Function(MixTrack track, int program) onProgram;
 
   @override
   Widget build(BuildContext context) {
-    final hasSynth = track.synthUrl != null;
+    final hasSynth = track.hasSynth;
     return Card.outlined(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -172,7 +167,7 @@ class _TrackStrip extends StatelessWidget {
                 DropdownButton<int>(
                   isExpanded: true,
                   isDense: true,
-                  value: programs.containsKey(track.program)
+                  value: instruments.containsKey(track.program)
                       ? track.program
                       : null,
                   hint: const Text('Instrument'),
@@ -184,8 +179,8 @@ class _TrackStrip extends StatelessWidget {
                           }
                         },
                   items: [
-                    for (final e in programs.entries)
-                      DropdownMenuItem(value: e.key, child: Text(e.value)),
+                    for (final e in instruments.entries)
+                      DropdownMenuItem(value: e.key, child: Text(e.value.$1)),
                   ],
                 ),
               Row(
