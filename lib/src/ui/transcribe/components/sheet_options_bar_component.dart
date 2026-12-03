@@ -83,6 +83,21 @@ class SheetViewBarComponent extends StatelessWidget {
             selected: store.noteNames,
             onSelected: (on) => store.noteNames = on,
           ),
+          Tooltip(
+            message: context.l10n.follow_playback_tooltip,
+            child: Row(
+              mainAxisSize: .min,
+              spacing: 4,
+              children: [
+                Text(context.l10n.follow_playback),
+                Switch(
+                  key: const ValueKey('follow'),
+                  value: store.follow,
+                  onChanged: (on) => store.follow = on,
+                ),
+              ],
+            ),
+          ),
           const SizedBox(width: 8),
           SegmentedButton<bool>(
             showSelectedIcon: false,

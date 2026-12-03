@@ -26,7 +26,7 @@ It has two parts:
 - **About 35 GB of disk**: roughly 9 GB for the Python environment and 26 GB of model
   weights, downloaded on first use into `~/.cache/huggingface`.
 
-**Software**
+**Software**ad
 
 - [uv](https://docs.astral.sh/uv/) runs the server. It installs Python 3.12 and every
   Python package itself, so you don't need a system Python setup.

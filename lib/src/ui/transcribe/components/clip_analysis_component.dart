@@ -65,6 +65,9 @@ class ClipAnalysisComponent extends StatefulWidget {
 
 class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
   late final Set<String> _chosen = {...widget.initial};
+
+  /// Chosen by hand: the instruments list can be filtered by name.
+  String _filter = '';
   late SeparationMode _separation = widget.separation;
 
   bool get _isolating => _separation == SeparationMode.instruments;
@@ -93,7 +96,16 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final detection = widget.detection;
+    final manual = detection.manual;
     final recommended = detection.recommended;
+    final filter = _filter.trim().toLowerCase();
+    final listed = [
+      for (final i in detection.instruments)
+        if (filter.isEmpty ||
+            _chosen.contains(i.id) ||
+            i.name.toLowerCase().contains(filter))
+          i,
+    ];
     final estimate = detection.estimate.forMode(
       _separation,
       _sent,
@@ -106,11 +118,16 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
           padding: const .all(24),
           children: [
             Text(
-              l10n.analysis_title(detection.title),
+              manual
+                  ? l10n.manual_title(detection.title)
+                  : l10n.analysis_title(detection.title),
               style: context.textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            Text(_style(context), style: context.textTheme.titleMedium),
+            if (manual)
+              Text(l10n.manual_content)
+            else
+              Text(_style(context), style: context.textTheme.titleMedium),
             if (recommended != null)
               Text(switch (recommended.reason) {
                 RecommendationReason.electronic => l10n.reason_electronic,
@@ -142,9 +159,11 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
               children: [
                 Expanded(
                   child: Text(
-                    _canTranscribe
-                        ? l10n.estimated_time(formatDuration(estimate))
-                        : l10n.choose_needs_pitched,
+                    !_canTranscribe
+                        ? l10n.choose_needs_pitched
+                        : manual
+                        ? l10n.instruments_chosen(_chosen.length)
+                        : l10n.estimated_time(formatDuration(estimate)),
                     style: _canTranscribe
                         ? null
                         : TextStyle(color: context.colorScheme.error),
@@ -193,18 +212,34 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
               ],
             ] else ...[
               Text(
-                _isolating
+                _isolating && !manual
                     ? l10n.instruments_to_isolate(
                         formatDuration(detection.estimate.isolate),
                       )
+                    : _isolating
+                    ? l10n.instruments_to_isolate_manual
                     : l10n.instruments_to_name,
                 style: context.textTheme.titleSmall,
               ),
-              Text(
-                l10n.detector_overhears,
-                style: context.textTheme.bodySmall,
-              ),
-              for (final i in detection.instruments)
+              if (manual)
+                Padding(
+                  padding: const .only(top: 8),
+                  child: TextField(
+                    key: const ValueKey('instrument-filter'),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search),
+                      hintText: l10n.filter_instruments,
+                      isDense: true,
+                    ),
+                    onChanged: (v) => setState(() => _filter = v),
+                  ),
+                )
+              else
+                Text(
+                  l10n.detector_overhears,
+                  style: context.textTheme.bodySmall,
+                ),
+              for (final i in listed)
                 CheckboxListTile(
                   key: ValueKey('instrument-${i.id}'),
                   value: _chosen.contains(i.id),
@@ -219,13 +254,15 @@ class _ClipAnalysisComponentState extends State<ClipAnalysisComponent> {
                       if (i.isDrums) l10n.drums_playback_only,
                     ].join(' · '),
                   ),
-                  secondary: SizedBox(
-                    width: 48,
-                    child: LinearProgressIndicator(
-                      value: i.share,
-                      minHeight: 4,
-                    ),
-                  ),
+                  secondary: manual
+                      ? null
+                      : SizedBox(
+                          width: 48,
+                          child: LinearProgressIndicator(
+                            value: i.share,
+                            minHeight: 4,
+                          ),
+                        ),
                 ),
             ],
             const SizedBox(height: 16),

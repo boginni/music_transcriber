@@ -45,6 +45,36 @@ class SheetOptionsStore extends ChangeNotifier
     notifyListeners();
   }
 
+  /// Parts muted in the mixer are left off the sheet too.
+  bool _hideMuted = false;
+
+  bool get hideMuted => _hideMuted;
+
+  set hideMuted(bool value) {
+    _hideMuted = value;
+    notifyListeners();
+  }
+
+  /// The instruments panel leaves out the tracks that are off.
+  bool _hideDisabled = false;
+
+  bool get hideDisabled => _hideDisabled;
+
+  set hideDisabled(bool value) {
+    _hideDisabled = value;
+    notifyListeners();
+  }
+
+  /// While playing, keep the cursor in view (else scroll freely).
+  bool _follow = true;
+
+  bool get follow => _follow;
+
+  set follow(bool value) {
+    _follow = value;
+    notifyListeners();
+  }
+
   /// All the music on one line scrolling sideways, instead of pages.
   bool _horizontal = false;
 
@@ -87,11 +117,25 @@ class SheetOptionsStore extends ChangeNotifier
 
   /// Starts from what [sheet] shows.
   void reset(SheetEntity sheet) {
+    if (sheet.id != _sheet?.id) {
+      _hidden.clear(); // a re-scored sheet keeps what was hidden
+    }
     _sheet = sheet;
     _selection
       ..clear()
       ..addAll(sheet.includedParts.map((p) => p.id));
     _simplify = sheet.simplify;
+    notifyListeners();
+  }
+
+  /// Parts on the sheet but hidden from view (the eye in the mixer); they
+  /// still play.
+  final Set<String> _hidden = {};
+
+  Set<String> get hiddenParts => Set.unmodifiable(_hidden);
+
+  void setHidden(String id, {required bool hidden}) {
+    hidden ? _hidden.add(id) : _hidden.remove(id);
     notifyListeners();
   }
 

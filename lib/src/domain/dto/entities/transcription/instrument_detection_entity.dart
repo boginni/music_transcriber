@@ -40,6 +40,9 @@ class InstrumentDetectionEntity {
     this.recommended,
   });
 
+  /// Chosen by hand: no detector listened (no shares, style or estimate).
+  bool get manual => id.isEmpty;
+
   Set<String> get suggested => {
     for (final i in instruments)
       if (i.suggested) i.id,

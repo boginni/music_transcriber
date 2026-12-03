@@ -172,60 +172,73 @@ class SystemPainter extends CustomPainter {
   /// of a grand staff), a chord's stacked highest on top like its heads.
   /// A note held over from before (tied) is named faded.
   void _noteNames(Canvas canvas) {
+    if (noteNames == null || system.nameBands == null) {
+      return;
+    }
+    for (var s = 0; s < score.staves.length; s++) {
+      for (final el in system.elements[s]) {
+        drawNoteNames(canvas, s, el);
+      }
+    }
+  }
+
+  /// [el]'s note names (see [_noteNames]); [color] instead of the part's
+  /// (also for the tied ones), [scale]d about each name's center. Also used
+  /// to light up the names of sounding notes.
+  void drawNoteNames(
+    Canvas canvas,
+    int s,
+    ElementLayout el, {
+    Color? color,
+    double scale = 1,
+  }) {
     final names = noteNames;
     final bands = system.nameBands;
     if (names == null || names.length != 7 || bands == null) {
       return;
     }
+    final band = bands[s];
+    final notes = [...el.element.notes]
+      ..sort((a, b) => b.diatonic.compareTo(a.diatonic));
+    if (band == null || notes.isEmpty || el.heads.isEmpty) {
+      return;
+    }
     final row = sp * 1.25;
-    for (var s = 0; s < score.staves.length; s++) {
-      final band = bands[s];
-      if (band == null) {
-        continue;
-      }
-      final style = TextStyle(
-        color: colors.part(score.staves[s].part),
-        fontFamily: colors.fontFamily,
-        fontSize: sp * 1.05,
-        height: 1,
-        fontWeight: FontWeight.w600,
+    final style = TextStyle(
+      color: color ?? colors.part(score.staves[s].part),
+      fontFamily: colors.fontFamily,
+      fontSize: sp * 1.05 * scale,
+      height: 1,
+      fontWeight: FontWeight.w600,
+    );
+    final top = system.staffTops[s];
+    // Right past the note's own head or stem, never into the staff.
+    final positions = el.heads.map((h) => h.position);
+    double y;
+    if (band.below) {
+      final low = staffY(s, positions.reduce(math.min));
+      y = math.max(low + sp * (el.stemUp ? 1.0 : 3.8), top + sp * 4.6);
+    } else {
+      final high = staffY(s, positions.reduce(math.max));
+      y =
+          math.min(high - sp * (el.stemUp ? 3.8 : 1.0), top - sp * 0.6) -
+          notes.length * row;
+    }
+    for (final n in notes) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: noteName(names, n),
+          style: n.tiedFromBefore && color == null
+              ? style.copyWith(color: style.color?.withValues(alpha: 0.4))
+              : style,
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(
+        canvas,
+        Offset(el.x - tp.width / 2, y + (row - tp.height) / 2),
       );
-      final top = system.staffTops[s];
-      for (final el in system.elements[s]) {
-        final notes = [...el.element.notes]
-          ..sort((a, b) => b.diatonic.compareTo(a.diatonic));
-        if (notes.isEmpty || el.heads.isEmpty) {
-          continue;
-        }
-        // Right past the note's own head or stem, never into the staff.
-        final positions = el.heads.map((h) => h.position);
-        double y;
-        if (band.below) {
-          final low = staffY(s, positions.reduce(math.min));
-          y = math.max(low + sp * (el.stemUp ? 1.0 : 3.8), top + sp * 4.6);
-        } else {
-          final high = staffY(s, positions.reduce(math.max));
-          y =
-              math.min(high - sp * (el.stemUp ? 3.8 : 1.0), top - sp * 0.6) -
-              notes.length * row;
-        }
-        for (final n in notes) {
-          final tp = TextPainter(
-            text: TextSpan(
-              text: noteName(names, n),
-              style: n.tiedFromBefore
-                  ? style.copyWith(color: style.color?.withValues(alpha: 0.4))
-                  : style,
-            ),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          tp.paint(
-            canvas,
-            Offset(el.x - tp.width / 2, y + (row - tp.height) / 2),
-          );
-          y += row;
-        }
-      }
+      y += row;
     }
   }
 

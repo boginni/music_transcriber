@@ -225,9 +225,22 @@ void main() {
       // Playback at the bottom, with the keyboard shortcuts.
       expect(find.byType(PlayerPanelComponent), findsOneWidget);
       expect(find.byKey(const ValueKey('keyboard-hints')), findsOneWidget);
-      // The instruments panel is open: parts and mixer.
+      // The instruments panel is open: the mixer, each part with its notes.
       expect(find.byType(TrackStripComponent), findsNWidgets(4));
       expect(find.text('Full recording'), findsOneWidget);
+      expect(find.text('300 notes'), findsOneWidget);
+      // The title is on the page; following the cursor can be turned off.
+      expect(find.byKey(const ValueKey('sheet-title')), findsOneWidget);
+      final score = find.byType(ScoreViewComponent);
+      expect(tester.widget<ScoreViewComponent>(score).follow, isTrue);
+      await tester.tap(find.byKey(const ValueKey('follow')));
+      await tester.pump();
+      expect(tester.widget<ScoreViewComponent>(score).follow, isFalse);
+
+      // Post-processing: what goes on the sheet, then the cleanup steps.
+      await tester.tap(find.text('Post-processing'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrackStripComponent), findsNothing);
       expect(find.text('Piano · 300'), findsOneWidget);
       // Nothing changed yet: "Update sheet" is disabled.
       final update = find.widgetWithText(FilledButton, 'Update sheet');
@@ -235,11 +248,6 @@ void main() {
       await tester.tap(find.text('Vocals · 40'));
       await tester.pump();
       expect(tester.widget<FilledButton>(update).onPressed, isNotNull);
-
-      // The other panels, from the icon rail.
-      await tester.tap(find.text('Cleanup'));
-      await tester.pumpAndSettle();
-      expect(find.byType(TrackStripComponent), findsNothing);
       expect(find.text('Remove doubled notes'), findsOneWidget);
       expect(find.text('History · v1'), findsOneWidget);
       await tester.tap(find.text('Info'));
@@ -264,8 +272,9 @@ void main() {
 
   testWidgets(
     'given an open sheet '
-    'when a part is muted in the mixer '
-    'then it leaves the sheet, and the arrow keys move the playhead',
+    'when a part is muted in the mixer, then hidden with its eye '
+    'then muted it stays on the sheet, hidden it leaves it; and the arrow '
+    'keys move the playhead',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 1600);
       tester.view.devicePixelRatio = 1;
@@ -288,7 +297,26 @@ void main() {
       final piano = controller.playerController.store.tracks.first;
       await controller.playerController.setSource(piano, TrackSource.off);
       await tester.pumpAndSettle();
+      expect(view().hiddenParts, isEmpty);
+      // Unless muted parts are chosen to leave the sheet.
+      await tester.tap(find.byKey(const ValueKey('hide-muted')));
+      await tester.pumpAndSettle();
       expect(view().hiddenParts, {'piano'});
+      await tester.tap(find.byKey(const ValueKey('hide-muted')));
+      await tester.pumpAndSettle();
+      expect(view().hiddenParts, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('eye-piano')));
+      await tester.pumpAndSettle();
+      expect(view().hiddenParts, {'piano'});
+      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
+      // The ones that are off can be left out of the panel.
+      expect(find.byKey(const ValueKey('strip-piano')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hide-disabled')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('strip-piano')), findsNothing);
+      expect(find.textContaining(' hidden'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('hide-disabled')));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Note names'));
       await tester.pumpAndSettle();
@@ -297,12 +325,12 @@ void main() {
       // Zoom (buttons and Ctrl +) and the one-line view.
       await tester.tap(find.byIcon(Icons.zoom_in));
       await tester.pumpAndSettle();
-      expect(view().staffSpace, 10);
+      expect(view().staffSpace, 12.5);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
       await tester.sendKeyEvent(LogicalKeyboardKey.equal);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
       await tester.pumpAndSettle();
-      expect(view().staffSpace, 12);
+      expect(view().staffSpace, 15);
       await tester.tap(find.byIcon(Icons.view_week_outlined));
       await tester.pumpAndSettle();
       expect(view().horizontal, isTrue);
@@ -354,7 +382,7 @@ void main() {
       expect(find.byKey(const ValueKey('detector')), findsNothing);
       expect(find.byKey(const ValueKey('fast')), findsNothing);
 
-      await tester.tap(find.text('Analyze this part'));
+      await tester.tap(find.text('Detect instruments'));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('detector')), findsOneWidget);
       verifyNever(() => repository.analyzeClip(any()));
@@ -370,7 +398,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('to-project')));
       await tester.pumpAndSettle();
       expect(controller.store.state, isA<TranscribeProjectState>());
-      await tester.tap(find.text('Analyze this part'));
+      await tester.tap(find.text('Detect instruments'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detector')));
       await tester.pumpAndSettle();
@@ -435,6 +463,70 @@ void main() {
       expect(params.options.separation, SeparationMode.none);
       expect(params.options.muscriptor, MuscriptorSize.small);
       expect(params.options.fast, isTrue);
+      expect(params.analysisId, isNull);
+    },
+  );
+
+  testWidgets(
+    'given a project '
+    'when its instruments are chosen by hand '
+    'then nothing is detected, and the ticked ones are isolated and named '
+    'with no analysis',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      when(() => repository.addClip(any())).thenAnswer(
+        (_) async => const Result.success(
+          ProjectClipEntity(
+            id: 'c0000001',
+            start: Duration.zero,
+            end: Duration(seconds: 95),
+          ),
+        ),
+      );
+      when(() => repository.transcribeClip(any())).thenAnswer(
+        (_) async => Result.success(
+          SheetModel.fromJson(sheetJson(), baseUrl: 'http://s'),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => TranscribePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('choose-instruments')));
+      await tester.pumpAndSettle();
+      verifyNever(() => repository.analyzeClip(any()));
+      expect(find.byKey(const ValueKey('instrument-filter')), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('instrument-filter')),
+        'zzz',
+      );
+      await tester.pump();
+      expect(find.byKey(const ValueKey('instrument-voice')), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('instrument-filter')),
+        'voi',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('instrument-voice')));
+      await tester.pump();
+      expect(find.text('1 chosen'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Transcribe'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-transcription')));
+      await tester.pumpAndSettle();
+
+      final params =
+          verify(() => repository.transcribeClip(captureAny())).captured.single
+              as TranscribeClipParamsEntity;
+      expect(params.options.separation, SeparationMode.instruments);
+      expect(params.options.hints, ['voice']);
       expect(params.analysisId, isNull);
     },
   );

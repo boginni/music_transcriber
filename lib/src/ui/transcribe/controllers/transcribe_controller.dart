@@ -342,6 +342,44 @@ class TranscribeController {
     );
   }
 
+  /// Choosing [range]'s instruments by hand, from every instrument the
+  /// server knows, instead of detecting them.
+  Future<void> prepareManual(ClipEntity range) async {
+    final previous = _choice;
+    if (previous == null) {
+      return;
+    }
+    playerController.pause();
+    final choice = ClipChoice(previous.project, range);
+    final clip = await _clipFor(choice, range);
+    if (clip == null) {
+      return;
+    }
+    final hints = optionsStore.hintsApply ? optionsStore.hints : <String>{};
+    store.state = TranscribeState.choosing(
+      choice,
+      clip,
+      InstrumentDetectionEntity(
+        id: '',
+        clipId: clip.id,
+        title: previous.project.title,
+        duration: range.length,
+        instruments: [
+          for (final h in optionsStore.availableHints)
+            DetectedInstrumentEntity(id: h.id, name: h.name, share: 0),
+        ],
+        estimate: const TranscriptionEstimateEntity(
+          fixed: Duration.zero,
+          isolate: Duration.zero,
+          transcribe: Duration.zero,
+          transcribeFast: Duration.zero,
+        ),
+      ),
+      separation: SeparationMode.instruments,
+      initial: hints,
+    );
+  }
+
   /// Before transcribing [range] of the open project as it is (raw
   /// recording, no analysis): the setup page, to pick the models.
   void prepareRaw(ClipEntity range) {
@@ -416,7 +454,10 @@ class TranscribeController {
             state.choice,
             clip,
             options,
-            analysisId: state.detection?.id,
+            analysisId: switch (state.detection) {
+              final d? when !d.manual => d.id,
+              _ => null,
+            },
             before: state,
           );
         }

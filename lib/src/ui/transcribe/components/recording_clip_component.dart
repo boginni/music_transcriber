@@ -25,6 +25,7 @@ class RecordingClipComponent extends StatefulWidget {
     required this.onPlayClip,
     required this.onAnalyze,
     required this.onTranscribeRaw,
+    required this.onChooseInstruments,
   });
 
   final RecordingEntity recording;
@@ -41,6 +42,9 @@ class RecordingClipComponent extends StatefulWidget {
   /// Transcribes the part straight away, the engine hearing the raw mix (no
   /// analysis: the user already knows the song works that way).
   final ValueChanged<ClipEntity> onTranscribeRaw;
+
+  /// Pick the instruments by hand (no detection).
+  final ValueChanged<ClipEntity> onChooseInstruments;
 
   /// Shorter parts are refused by the server.
   static const minLength = Duration(seconds: 2);
@@ -197,6 +201,15 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
                 onPressed: () => widget.onTranscribeRaw(_clip),
                 icon: const Icon(Icons.graphic_eq),
                 label: Text(l10n.transcribe_raw),
+              ),
+            ),
+            Tooltip(
+              message: l10n.choose_instruments_tooltip,
+              child: OutlinedButton.icon(
+                key: const ValueKey('choose-instruments'),
+                onPressed: () => widget.onChooseInstruments(_clip),
+                icon: const Icon(Icons.checklist),
+                label: Text(l10n.choose_instruments),
               ),
             ),
             FilledButton.icon(

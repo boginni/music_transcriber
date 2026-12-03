@@ -25,8 +25,8 @@ import '../components/transcribe_welcome_component.dart';
 import '../components/transport_component.dart';
 import '../controllers/library_store.dart';
 import '../controllers/player_controller.dart';
-import '../controllers/player_store.dart';
 import '../controllers/server_status_store.dart';
+import '../controllers/player_store.dart';
 import '../controllers/sheet_options_store.dart';
 import '../controllers/transcribe_controller.dart';
 import '../controllers/transcribe_store.dart';
@@ -56,26 +56,34 @@ class _TranscribePageState extends State<TranscribePage> {
 
   SheetOptionsStore get sheetOptions => controller.sheetOptionsStore;
 
-  /// Parts muted in the mixer: left off the sheet.
-  final _hiddenParts = ValueNotifier<Set<String>>(const {});
+  /// Parts left off the sheet: hidden with their eye, and (if chosen)
+  /// muted in the mixer. Updated only when it changes, not on every
+  /// playback tick.
+  final _sheetHidden = ValueNotifier<Set<String>>(const {});
+
+  /// Tracks that play but aren't on the sheet.
+  static const _notAPart = {MixTrack.mixId, MixTrack.drumsId};
+
+  void _updateSheetHidden() {
+    final hidden = {
+      ...sheetOptions.hiddenParts,
+      if (sheetOptions.hideMuted)
+        for (final t in player.store.tracks)
+          if (t.source == TrackSource.off && !_notAPart.contains(t.id)) t.id,
+    };
+    if (!setEquals(hidden, _sheetHidden.value)) {
+      _sheetHidden.value = hidden;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    player.store.addListener(_updateHiddenParts);
+    player.store.addListener(_updateSheetHidden);
+    sheetOptions.addListener(_updateSheetHidden);
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
       init();
     });
-  }
-
-  void _updateHiddenParts() {
-    final hidden = {
-      for (final t in player.store.tracks)
-        if (t.hasSynth && t.source == TrackSource.off) t.id,
-    };
-    if (!setEquals(hidden, _hiddenParts.value)) {
-      _hiddenParts.value = hidden;
-    }
   }
 
   Future<void> init() async {
@@ -84,8 +92,9 @@ class _TranscribePageState extends State<TranscribePage> {
 
   @override
   void dispose() {
-    player.store.removeListener(_updateHiddenParts);
-    _hiddenParts.dispose();
+    player.store.removeListener(_updateSheetHidden);
+    sheetOptions.removeListener(_updateSheetHidden);
+    _sheetHidden.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -251,13 +260,7 @@ class _TranscribePageState extends State<TranscribePage> {
                     : controller.close,
                 icon: const Icon(Icons.arrow_back),
               ),
-        title: Text(
-          sheet == null
-              ? l10n.transcribe_title
-              : sheet.name.isEmpty
-              ? sheet.title
-              : '${sheet.title} — ${sheet.name}',
-        ),
+        title: Text(l10n.transcribe_title),
         actions: [
           _gpu(),
           const SizedBox(width: 8),
@@ -283,6 +286,121 @@ class _TranscribePageState extends State<TranscribePage> {
     );
   }
 
+  /// The sheet as a page on a black desk, under its title and what it is
+  /// (the transcription's name, the part of the recording).
+  Widget _sheetDesk(SheetEntity sheet) {
+    final dark = sheetScheme(context.colorScheme);
+    final clip = sheet.clip;
+    final ink = ScoreColors.of(context.colorScheme, const []).ink;
+    final small = context.textTheme.bodySmall?.copyWith(
+      color: dark.onSurfaceVariant,
+    );
+    return ColoredBox(
+      key: const ValueKey('sheet-desk'),
+      color: sheetDesk,
+      child: ListView(
+        padding: const .fromLTRB(32, 24, 32, 40),
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: sheetOptions.horizontal
+                    ? double.infinity
+                    : sheetOptions.width.maxWidth,
+              ),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: sheetPaper,
+                  borderRadius: BorderRadius.circular(4),
+                  border: Border.all(color: dark.outlineVariant),
+                ),
+                child: Padding(
+                  padding: const .fromLTRB(16, 32, 24, 32),
+                  child: Column(
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      // As on printed music: the title centered, what it
+                      // is under it; the tempo on the left, the part of
+                      // the recording on the right (where a composer goes).
+                      Text(
+                        sheet.title,
+                        key: const ValueKey('sheet-title'),
+                        textAlign: TextAlign.center,
+                        style: context.textTheme.headlineMedium?.copyWith(
+                          color: ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (sheet.name.isNotEmpty)
+                        Padding(
+                          padding: const .only(top: 4),
+                          child: Text(
+                            sheet.name,
+                            textAlign: TextAlign.center,
+                            style: context.textTheme.titleMedium?.copyWith(
+                              color: dark.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Text(
+                            context.l10n.tempo_marking(
+                              sheet.timing.bpm.round(),
+                            ),
+                            style: small,
+                          ),
+                          const Spacer(),
+                          if (clip != null)
+                            Text(
+                              context.l10n.clip_range(
+                                formatClipTime(clip.start),
+                                formatClipTime(clip.end),
+                                formatClipTime(clip.length),
+                              ),
+                              style: small,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          sheetOptions,
+                          _sheetHidden,
+                        ]),
+                        builder: (context, child) => ScoreViewComponent(
+                          score: sheet.score,
+                          timing: sheet.timing,
+                          player: player.store,
+                          onSeek: player.seek,
+                          hiddenParts: _sheetHidden.value,
+                          noteNames: sheetOptions.noteNames
+                              ? context.l10n.note_letters.split(',')
+                              : null,
+                          staffSpace: baseStaffSpace * sheetOptions.zoom,
+                          horizontal: sheetOptions.horizontal,
+                          follow: sheetOptions.follow,
+                          background: sheetPaper,
+                          partOrder: [for (final p in sheet.parts) p.id],
+                          allHiddenText: context.l10n.all_parts_muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Pixels between staff lines at 100% (big enough for crisp heads and
+  /// symbols on a 1x screen).
+  static const baseStaffSpace = 10.0;
+
   /// The side panel open next to the sheet (null: closed).
   _SheetPanel? _panel = _SheetPanel.instruments;
 
@@ -292,15 +410,33 @@ class _TranscribePageState extends State<TranscribePage> {
     final l10n = context.l10n;
     final history = sheet.history;
     final cleanup = history != null && sheetOptions.availableSteps.isNotEmpty;
-    final panels = [
-      _SheetPanel.instruments,
-      if (cleanup) _SheetPanel.cleanup,
-      _SheetPanel.info,
-    ];
+    const panels = _SheetPanel.values;
     final open = panels.contains(_panel) ? _panel : null;
     final panel = switch (open) {
       null => null,
-      _SheetPanel.instruments => Column(
+      _SheetPanel.instruments => ListenableBuilder(
+        listenable: Listenable.merge([player.store, sheetOptions]),
+        builder: (context, child) => MixerComponent(
+          store: player.store,
+          notes: {for (final p in sheet.parts) p.id: p.noteCount},
+          hiddenParts: sheetOptions.hiddenParts,
+          hideDisabled: sheetOptions.hideDisabled,
+          onHideDisabled: (on) => sheetOptions.hideDisabled = on,
+          hideMuted: sheetOptions.hideMuted,
+          onHideMuted: (on) => sheetOptions.hideMuted = on,
+          onShow: (track, shown) =>
+              sheetOptions.setHidden(track.id, hidden: !shown),
+          instruments: player.repository.instruments,
+          partColors: ScoreColors.of(
+            context.colorScheme,
+            [for (final p in sheet.parts) p.id],
+          ).parts,
+          onSource: player.setSource,
+          onVolume: player.setVolume,
+          onInstrument: controller.setInstrument,
+        ),
+      ),
+      _SheetPanel.cleanup => Column(
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
@@ -310,31 +446,19 @@ class _TranscribePageState extends State<TranscribePage> {
             enabled: !busy,
             onApply: controller.rescore,
           ),
-          const Divider(height: 1),
-          ListenableBuilder(
-            listenable: player.store,
-            builder: (context, child) => MixerComponent(
-              store: player.store,
-              instruments: player.repository.instruments,
-              partColors: ScoreColors.of(
-                context.colorScheme,
-                [for (final p in sheet.parts) p.id],
-              ).parts,
-              onSource: player.setSource,
-              onVolume: player.setVolume,
-              onInstrument: controller.setInstrument,
+          if (cleanup) ...[
+            const Divider(height: 1),
+            EditHistoryBarComponent(
+              title: sheet.title,
+              history: history,
+              steps: sheetOptions.availableSteps,
+              enabled: !busy,
+              onStep: controller.runStep,
+              onRestore: controller.restoreVersion,
+              onUndo: controller.undo,
             ),
-          ),
+          ],
         ],
-      ),
-      _SheetPanel.cleanup => EditHistoryBarComponent(
-        title: sheet.title,
-        history: history!,
-        steps: sheetOptions.availableSteps,
-        enabled: !busy,
-        onStep: controller.runStep,
-        onRestore: controller.restoreVersion,
-        onUndo: controller.undo,
       ),
       _SheetPanel.info => SheetHeaderComponent(
         sheet: sheet,
@@ -472,6 +596,7 @@ class _TranscribePageState extends State<TranscribePage> {
             onPlayClip: (clip) => player.playRange(clip.start, clip.end),
             onAnalyze: controller.prepareAnalysis,
             onTranscribeRaw: controller.prepareRaw,
+            onChooseInstruments: controller.prepareManual,
           ),
         ),
       ),
@@ -528,45 +653,7 @@ class _TranscribePageState extends State<TranscribePage> {
       TranscribeFailureState(:final failure) => TranscribeFailureComponent(
         failure: failure,
       ),
-      TranscribeReadyState(:final sheet) => ListView(
-        padding: const .all(16),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: sheetOptions.horizontal
-                    ? double.infinity
-                    : sheetOptions.width.maxWidth,
-              ),
-              child: Card.filled(
-                margin: .zero,
-                color: context.colorScheme.surfaceContainerLow,
-                child: Padding(
-                  padding: const .fromLTRB(16, 24, 24, 24),
-                  child: ValueListenableBuilder(
-                    valueListenable: _hiddenParts,
-                    builder: (context, hidden, child) => ScoreViewComponent(
-                      score: sheet.score,
-                      timing: sheet.timing,
-                      player: player.store,
-                      onSeek: player.seek,
-                      hiddenParts: hidden,
-                      noteNames: sheetOptions.noteNames
-                          ? context.l10n.note_letters.split(',')
-                          : null,
-                      staffSpace: 8 * sheetOptions.zoom,
-                      horizontal: sheetOptions.horizontal,
-                      background: context.colorScheme.surfaceContainerLow,
-                      partOrder: [for (final p in sheet.parts) p.id],
-                      allHiddenText: context.l10n.all_parts_muted,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      TranscribeReadyState(:final sheet) => _sheetDesk(sheet),
     };
   }
 }

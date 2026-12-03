@@ -21,6 +21,7 @@ void main() {
   ClipEntity? transcribed;
   ClipEntity? played;
   ClipEntity? raw;
+  ClipEntity? manual;
 
   Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1000, 900);
@@ -44,6 +45,7 @@ void main() {
                 onPlayClip: (clip) => played = clip,
                 onAnalyze: (clip) => transcribed = clip,
                 onTranscribeRaw: (clip) => raw = clip,
+                onChooseInstruments: (clip) => manual = clip,
               ),
             ),
           ),
@@ -86,7 +88,7 @@ void main() {
       expect(find.text('0:20.0 – 1:20.0 (1:00.0)'), findsOneWidget);
 
       await tester.tap(find.text('Play the part'));
-      await tester.tap(find.text('Analyze this part'));
+      await tester.tap(find.text('Detect instruments'));
       const part = ClipEntity(
         start: Duration(seconds: 20),
         end: Duration(seconds: 80),
@@ -119,9 +121,20 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Analyze this part'));
+      await tester.tap(find.text('Detect instruments'));
       expect(transcribed!.start.inSeconds, 50);
       expect(transcribed!.end.inSeconds, closeTo(75, 1));
+    },
+  );
+
+  testWidgets(
+    'given the whole recording selected '
+    'when "Choose instruments" is tapped '
+    'then the part is handed over to choose its instruments by hand',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('choose-instruments')));
+      expect(manual, _recording.whole);
     },
   );
 }

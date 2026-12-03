@@ -163,11 +163,33 @@ class MixerComponent extends StatelessWidget {
     required this.onSource,
     required this.onVolume,
     required this.onInstrument,
+    required this.onShow,
     this.partColors = const {},
+    this.notes = const {},
+    this.hiddenParts = const {},
+    this.hideDisabled = false,
+    this.onHideDisabled,
+    this.hideMuted = false,
+    this.onHideMuted,
   });
 
+  /// Muted parts are left off the sheet.
+  final bool hideMuted;
+  final ValueChanged<bool>? onHideMuted;
+
   final PlayerStore store;
+
+  /// Leave out the tracks that are off (see [TrackStripComponent.enabled]).
+  final bool hideDisabled;
+  final ValueChanged<bool>? onHideDisabled;
   final List<SynthInstrumentEntity> instruments;
+
+  /// Notes per part on the sheet.
+  final Map<String, int> notes;
+
+  /// Parts hidden from the sheet (they still play).
+  final Set<String> hiddenParts;
+  final void Function(MixTrack track, bool shown) onShow;
 
   /// Each part's color on the sheet, for its strip.
   final Map<String, Color> partColors;
@@ -175,16 +197,49 @@ class MixerComponent extends StatelessWidget {
   final void Function(MixTrack track, double volume) onVolume;
   final void Function(MixTrack track, int program) onInstrument;
 
+  bool? _shown(MixTrack t) =>
+      notes.containsKey(t.id) ? !hiddenParts.contains(t.id) : null;
+
   @override
   Widget build(BuildContext context) {
-    return Wrap(
+    final tracks = [
+      for (final t in store.tracks)
+        if (!hideDisabled || TrackStripComponent.isEnabled(t, _shown(t))) t,
+    ];
+    final off = store.tracks.length - tracks.length;
+    return Column(
+      crossAxisAlignment: .stretch,
       spacing: 8,
-      runSpacing: 8,
       children: [
-        for (final t in store.tracks)
+        if (onHideMuted case final onHide?)
+          SwitchListTile(
+            key: const ValueKey('hide-muted'),
+            contentPadding: .zero,
+            dense: true,
+            title: Text(context.l10n.hide_muted_on_sheet),
+            value: hideMuted,
+            onChanged: onHide,
+          ),
+        if (onHideDisabled case final onHide?)
+          SwitchListTile(
+            key: const ValueKey('hide-disabled'),
+            contentPadding: .zero,
+            dense: true,
+            title: Text(context.l10n.hide_disabled),
+            subtitle: hideDisabled && off > 0
+                ? Text(context.l10n.tracks_hidden(off))
+                : null,
+            value: hideDisabled,
+            onChanged: onHide,
+          ),
+        for (final t in tracks)
           TrackStripComponent(
+            key: ValueKey('strip-${t.id}'),
             track: t,
             color: partColors[t.id],
+            notes: notes[t.id],
+            shown: _shown(t),
+            onShow: (shown) => onShow(t, shown),
             instruments: instruments,
             onSource: (s) => onSource(t, s),
             onVolume: (v) => onVolume(t, v),
@@ -203,11 +258,21 @@ class TrackStripComponent extends StatelessWidget {
     required this.instruments,
     required this.onSource,
     this.color,
+    this.notes,
+    this.shown,
+    this.onShow,
     required this.onVolume,
     required this.onInstrument,
   });
 
   final MixTrack track;
+
+  /// Its notes on the sheet (null: not a sheet part).
+  final int? notes;
+
+  /// Whether the sheet shows it (null: not a sheet part, no eye).
+  final bool? shown;
+  final ValueChanged<bool>? onShow;
 
   /// The part's color on the sheet.
   final Color? color;
@@ -215,6 +280,12 @@ class TrackStripComponent extends StatelessWidget {
   final ValueChanged<TrackSource> onSource;
   final ValueChanged<double> onVolume;
   final ValueChanged<int> onInstrument;
+
+  /// On: it plays and (a sheet part) its eye is open.
+  static bool isEnabled(MixTrack track, bool? shown) =>
+      track.source != TrackSource.off && shown != false;
+
+  bool get enabled => isEnabled(track, shown);
 
   String _name(BuildContext context) => switch (track.id) {
     MixTrack.mixId when !track.hasSynth => context.l10n.full_recording,
@@ -226,8 +297,34 @@ class TrackStripComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasSynth = track.hasSynth;
     final known = instruments.any((i) => i.program == track.program);
-    return Card.outlined(
-      margin: .zero,
+    final on = enabled;
+    final scheme = context.colorScheme;
+    final tint = color ?? scheme.primary;
+    // On: tinted with the part's color, outlined in it, with a soft
+    // shadow. Off: a plain card, so which are on shows at a glance.
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        color: on
+            ? Color.alphaBlend(
+                tint.withValues(alpha: 0.10),
+                scheme.surfaceContainerHigh,
+              )
+            : scheme.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: on ? tint.withValues(alpha: 0.7) : scheme.outlineVariant,
+          width: on ? 1.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: on ? tint.withValues(alpha: 0.30) : Colors.transparent,
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Padding(
         padding: const .all(8),
         child: SizedBox(
@@ -248,12 +345,41 @@ class TrackStripComponent extends StatelessWidget {
                         shape: BoxShape.circle,
                       ),
                     ),
-                  Text(_name(context), style: context.textTheme.titleSmall),
+                  Expanded(
+                    child: Text(
+                      _name(context),
+                      style: context.textTheme.titleSmall,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (notes case final n?)
+                    Text(
+                      context.l10n.notes_count(n),
+                      style: context.textTheme.bodySmall?.copyWith(
+                        color: context.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  if (shown case final shown?)
+                    IconButton(
+                      key: ValueKey('eye-${track.id}'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: shown
+                          ? context.l10n.hide_on_sheet
+                          : context.l10n.show_on_sheet,
+                      onPressed: () => onShow?.call(!shown),
+                      icon: Icon(
+                        shown
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
                 ],
               ),
               SegmentedButton<TrackSource>(
                 showSelectedIcon: false,
-                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                style: const ButtonStyle(
+                  visualDensity: VisualDensity.compact,
+                ),
                 segments: [
                   ButtonSegment(
                     value: TrackSource.off,
