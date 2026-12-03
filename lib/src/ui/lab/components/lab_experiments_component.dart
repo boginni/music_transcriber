@@ -23,7 +23,7 @@ class LabExperimentsComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (experiments.isEmpty) {
-      return Padding(padding: const .all(16), child: Text(l10n.lab_empty));
+      return Padding(padding: const .all(16), child: Text(l10n.no_experiments_yet));
     }
     return ListView(
       children: [
@@ -35,7 +35,7 @@ class LabExperimentsComponent extends StatelessWidget {
             subtitle: Text(
               '${e.projectTitle} · ${e.start.clipTime}–${e.end.clipTime} · '
               '${e.isolator.isolatorName(context)}'
-              '\n${l10n.lab_summary(e.done, e.cuts, e.rated)}',
+              '\n${l10n.x_y_extracted_z_rated(e.done, e.cuts, e.rated)}',
             ),
             isThreeLine: true,
             onTap: enabled ? () => onOpen(e.id) : null,

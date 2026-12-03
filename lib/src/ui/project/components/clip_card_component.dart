@@ -26,7 +26,7 @@ class ClipCardComponent extends StatelessWidget {
   bool get _whole =>
       clip.start == Duration.zero && clip.end >= project.duration;
 
-  String _range(BuildContext context) => context.l10n.clip_range(
+  String _range(BuildContext context) => context.l10n.x_y_z(
     clip.start.clipTime,
     clip.end.clipTime,
     clip.length.clipTime,
@@ -37,7 +37,7 @@ class ClipCardComponent extends StatelessWidget {
       context,
       title: context.l10n.rename,
       initial: clip.name,
-      label: context.l10n.name_label,
+      label: context.l10n.name,
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
@@ -49,8 +49,8 @@ class ClipCardComponent extends StatelessWidget {
   Future<void> _delete(BuildContext context, int analyses, int jobs) async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: context.l10n.delete_clip_title,
-      content: context.l10n.delete_clip_content(analyses, jobs),
+      title: context.l10n.delete_this_clip,
+      content: context.l10n.its_x_detections_and_y_transcriptions_will_be_deleted_too(analyses, jobs),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -88,7 +88,7 @@ class ClipCardComponent extends StatelessWidget {
                 mainAxisSize: .min,
                 children: [
                   IconButton(
-                    tooltip: l10n.select_clip,
+                    tooltip: l10n.select_on_the_waveform,
                     onPressed: () => actions.onSelectClip(clip),
                     icon: const Icon(Icons.highlight_alt),
                   ),

@@ -49,7 +49,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
 
   Future<void> onCreate() async {
     final projectId = await controller.create(
-      fileTypeLabel: context.l10n.audio_files,
+      fileTypeLabel: context.l10n.audio,
     );
     if (projectId != null && mounted) {
       context.goToRoute(ProjectRoute(projectId: projectId));
@@ -63,8 +63,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
   Future<void> onDelete(ProjectSummaryEntity project) async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: context.l10n.delete_project_title,
-      content: context.l10n.delete_project_content(project.title),
+      title: context.l10n.delete_this_project,
+      content: context.l10n.x_its_recording_and_all_its_detections_will_be_removed(project.title),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -82,7 +82,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
         final busy = state is ProjectsStoreCreatingState;
         return Scaffold(
           appBar: AppBar(
-            title: Text(l10n.transcribe_title),
+            title: Text(l10n.music_transcriber),
             actions: [
               ValueListenableBuilder(
                 valueListenable: controller.statusController.store,
@@ -94,7 +94,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
               const SizedBox(width: 8),
               IconButton(
                 key: const ValueKey('open-lab'),
-                tooltip: l10n.lab_tooltip,
+                tooltip: l10n.sam_lab_try_descriptions_on_a_clip,
                 onPressed: busy ? null : () => context.pushRoute(LabRoute()),
                 icon: const Icon(Icons.science_outlined),
               ),

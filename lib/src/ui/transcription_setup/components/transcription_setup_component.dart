@@ -55,12 +55,12 @@ class TranscriptionSetupComponent extends StatelessWidget {
           padding: const .all(24),
           children: [
             Text(
-              l10n.transcribe_setup_title,
+              l10n.transcribe,
               style: context.textTheme.titleLarge,
             ),
             Text(
               [
-                l10n.clip_range(
+                l10n.x_y_z(
                   range.start.clipTime,
                   range.end.clipTime,
                   range.length.clipTime,
@@ -77,8 +77,8 @@ class TranscriptionSetupComponent extends StatelessWidget {
                 if (state.isolating)
                   LabeledDropdown<ModelSize>(
                     key: const ValueKey('isolator'),
-                    label: l10n.isolator_label,
-                    tooltip: l10n.isolator_tooltip,
+                    label: l10n.isolator,
+                    tooltip: l10n.which_sam_audio_cuts_each_instrument_out,
                     value: state.isolator,
                     values: ModelSize.values,
                     nameOf: (size) => size.isolatorName(context),
@@ -86,8 +86,8 @@ class TranscriptionSetupComponent extends StatelessWidget {
                   ),
                 LabeledDropdown<(TranscriptionEngine, MuscriptorSize?)>(
                   key: const ValueKey('transcriber'),
-                  label: l10n.transcriber_label,
-                  tooltip: l10n.transcriber_tooltip,
+                  label: l10n.transcriber,
+                  tooltip: l10n.which_model_writes_the_notes,
                   value: (
                     state.engine,
                     state.usesMuscriptor ? state.muscriptor : null,
@@ -98,7 +98,7 @@ class TranscriptionSetupComponent extends StatelessWidget {
                 ),
                 if (state.usesMuscriptor)
                   Tooltip(
-                    message: l10n.fast_mode_tooltip,
+                    message: l10n.transcribes_4_chunks_at_once,
                     child: Row(
                       mainAxisSize: .min,
                       children: [
@@ -122,7 +122,7 @@ class TranscriptionSetupComponent extends StatelessWidget {
                 FilledButton(
                   key: const ValueKey('start-transcription'),
                   onPressed: onStart,
-                  child: Text(l10n.start_transcription),
+                  child: Text(l10n.transcribe),
                 ),
               ],
             ),
@@ -130,13 +130,13 @@ class TranscriptionSetupComponent extends StatelessWidget {
               const SizedBox(height: 24),
               if (state.isolating)
                 Tooltip(
-                  message: l10n.labels_tooltip,
+                  message: l10n.what_muscriptor_is_told,
                   child: Wrap(
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text(
-                        l10n.labels_default,
+                        l10n.labels_for_every_instrument,
                         style: context.textTheme.titleSmall,
                       ),
                       DropdownButton<LabelMode>(
@@ -158,7 +158,7 @@ class TranscriptionSetupComponent extends StatelessWidget {
                 )
               else
                 Text(
-                  l10n.instruments_named_title,
+                  l10n.instruments_named_to_the_engine,
                   style: context.textTheme.titleSmall,
                 ),
               for (final i in state.instruments)
@@ -184,7 +184,7 @@ class TranscriptionSetupComponent extends StatelessWidget {
                         Flexible(
                           flex: 3,
                           child: Text(
-                            l10n.drums_playback_only,
+                            l10n.drums_for_playback_only,
                             style: context.textTheme.bodySmall,
                           ),
                         ),

@@ -25,7 +25,7 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return AlertDialog(
-      title: Text(l10n.lab_add),
+      title: Text(l10n.add_descriptions),
       content: SizedBox(
         width: 560,
         child: Column(
@@ -33,7 +33,7 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
           crossAxisAlignment: .stretch,
           spacing: 12,
           children: [
-            Text(l10n.lab_from(widget.source ?? l10n.lab_original)),
+            Text(l10n.from_x(widget.source ?? l10n.original_clip)),
             LabDescriptionsFieldWidget(controller: _descriptions),
           ],
         ),
@@ -50,7 +50,7 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
             onPressed: labLines(_descriptions.text).isEmpty
                 ? null
                 : () => Navigator.of(context).pop(labLines(_descriptions.text)),
-            child: Text(l10n.lab_add),
+            child: Text(l10n.add_descriptions),
           ),
         ),
       ],

@@ -28,7 +28,7 @@ class ProjectSuccessComponent extends StatelessWidget {
       context,
       title: context.l10n.rename,
       initial: project.title,
-      label: context.l10n.title_label,
+      label: context.l10n.title,
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
       isRequired: true,
@@ -41,8 +41,8 @@ class ProjectSuccessComponent extends StatelessWidget {
   Future<void> _delete(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: context.l10n.delete_project_title,
-      content: context.l10n.delete_project_content(project.title),
+      title: context.l10n.delete_this_project,
+      content: context.l10n.x_its_recording_and_all_its_detections_will_be_removed(project.title),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -85,9 +85,9 @@ class ProjectSuccessComponent extends StatelessWidget {
             const SizedBox(height: 8),
             waveform,
             const SizedBox(height: 32),
-            Text(l10n.clips_title, style: context.textTheme.titleMedium),
+            Text(l10n.clips, style: context.textTheme.titleMedium),
             const SizedBox(height: 8),
-            if (project.clips.isEmpty) Text(l10n.clips_empty),
+            if (project.clips.isEmpty) Text(l10n.no_clips_yet),
             for (final clip in project.clips)
               ClipCardComponent(
                 key: ValueKey('clip-${clip.id}'),
@@ -98,7 +98,7 @@ class ProjectSuccessComponent extends StatelessWidget {
               ),
             if (unclipped.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(l10n.unclipped_title, style: context.textTheme.titleMedium),
+              Text(l10n.other_transcriptions, style: context.textTheme.titleMedium),
               for (final job in unclipped)
                 TranscriptionTile(job: job, actions: actions),
             ],

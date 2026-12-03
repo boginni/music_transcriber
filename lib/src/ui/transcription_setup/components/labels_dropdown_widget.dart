@@ -36,7 +36,7 @@ class LabelsDropdownWidget extends StatelessWidget {
       items: [
         DropdownMenuItem(
           child: Text(
-            context.l10n.labels_by_default(byDefault.label(context)),
+            context.l10n.default_x(byDefault.label(context)),
             overflow: TextOverflow.ellipsis,
           ),
         ),

@@ -26,7 +26,7 @@ class TranscriptionTile extends StatelessWidget {
     job.engine.transcriberName(context, job.muscriptor),
     job.separation.shortLabel(context),
     if (job.isolator case final size?) size.isolatorName(context),
-    if (job.fast) context.l10n.mode_fast,
+    if (job.fast) context.l10n.fast,
   ].join(', ');
 
   Future<void> _rename(BuildContext context) async {
@@ -34,8 +34,8 @@ class TranscriptionTile extends StatelessWidget {
       context,
       title: context.l10n.rename,
       initial: job.name,
-      label: context.l10n.name_label,
-      hint: context.l10n.name_hint,
+      label: context.l10n.name,
+      hint: context.l10n.empty_described_by_its_settings,
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
@@ -47,8 +47,8 @@ class TranscriptionTile extends StatelessWidget {
   Future<void> _delete(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: context.l10n.delete_transcription_title,
-      content: context.l10n.delete_transcription_content,
+      title: context.l10n.delete_this_transcription,
+      content: context.l10n.its_notes_versions_and_isolated_audio_will_be_removed,
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -76,11 +76,11 @@ class TranscriptionTile extends StatelessWidget {
             if (job.name.isNotEmpty) settings,
             job.parts.join(', '),
             if (job.hints.isNotEmpty)
-              l10n.told_instruments(job.hints.join(', ')),
+              l10n.told_x(job.hints.join(', ')),
           ].join(' · '),
           [
             created,
-            if (job.analysisId != null) l10n.from_analysis,
+            if (job.analysisId != null) l10n.from_a_detection,
             for (final MapEntry(:key, :value) in job.labels.entries)
               '$key: ${value.label(context)}',
           ].join(' · '),

@@ -34,8 +34,8 @@ class LabProgressComponent extends StatelessWidget {
             children: [
               Text(
                 task == null || partName == null
-                    ? l10n.lab_running
-                    : l10n.lab_running_part(partName, task.step + 1, steps),
+                    ? l10n.extracting
+                    : l10n.extracting_x_y_of_z(partName, task.step + 1, steps),
               ),
               LinearProgressIndicator(value: done),
             ],

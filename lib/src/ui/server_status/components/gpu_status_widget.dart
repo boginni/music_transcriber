@@ -19,7 +19,7 @@ class GpuStatusWidget extends StatelessWidget {
     final gpu = status?.gpu;
     if (status == null) {
       return Tooltip(
-        message: l10n.server_offline_tooltip,
+        message: l10n.the_transcription_server_is_not_running,
         child: Row(
           mainAxisSize: .min,
           spacing: 6,
@@ -38,13 +38,13 @@ class GpuStatusWidget extends StatelessWidget {
     }
     final full = gpu.memoryFraction > 0.9;
     return Tooltip(
-      message: l10n.gpu_tooltip(
+      message: l10n.x_y_of_z_gb_in_use(
         gpu.name,
         _gb(gpu.usedMb),
         _gb(gpu.totalMb),
         _gb(gpu.serverMb),
         gpu.utilization,
-        gpu.models.isEmpty ? l10n.gpu_no_models : gpu.models.join(', '),
+        gpu.models.isEmpty ? l10n.none : gpu.models.join(', '),
       ),
       child: Row(
         mainAxisSize: .min,
@@ -61,7 +61,7 @@ class GpuStatusWidget extends StatelessWidget {
             ),
           ),
           Text(
-            l10n.gpu_memory(_gb(gpu.usedMb), _gb(gpu.totalMb)),
+            l10n.x_of_y_gb(_gb(gpu.usedMb), _gb(gpu.totalMb)),
             style: context.textTheme.bodySmall,
           ),
           SizedBox(
@@ -74,7 +74,7 @@ class GpuStatusWidget extends StatelessWidget {
           ),
           if (onFree != null && gpu.models.isNotEmpty && status?.task == null)
             IconButton(
-              tooltip: '${l10n.free_gpu}: ${l10n.free_gpu_tooltip}',
+              tooltip: '${l10n.free_gpu_memory}: ${l10n.unload_the_ai_models_now}',
               visualDensity: VisualDensity.compact,
               onPressed: onFree,
               icon: const Icon(Icons.eject, size: 18),

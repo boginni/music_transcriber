@@ -8,16 +8,16 @@ extension TaskProgressL10n on TaskProgressEntity {
     final l10n = context.l10n;
     final name = partName;
     return switch (stage) {
-      TaskStage.decode => l10n.stage_decode,
-      TaskStage.beats => l10n.stage_beats,
-      TaskStage.detect => l10n.stage_detect,
-      TaskStage.isolate => l10n.stage_isolate(name ?? ''),
-      TaskStage.verify => l10n.stage_verify(name ?? ''),
-      TaskStage.separate => l10n.stage_separate,
+      TaskStage.decode => l10n.reading_the_recording,
+      TaskStage.beats => l10n.finding_the_beat,
+      TaskStage.detect => l10n.finding_the_instruments,
+      TaskStage.isolate => l10n.isolating_x(name ?? ''),
+      TaskStage.verify => l10n.checking_the_x_cut(name ?? ''),
+      TaskStage.separate => l10n.separating_stems,
       TaskStage.transcribe =>
-        name == null ? l10n.stage_transcribe_all : l10n.stage_transcribe(name),
-      TaskStage.sheet => l10n.stage_sheet,
-      TaskStage.unknown => l10n.stage_working,
+        name == null ? l10n.transcribing : l10n.transcribing_x(name),
+      TaskStage.sheet => l10n.writing_the_sheet,
+      TaskStage.unknown => l10n.working,
     };
   }
 }

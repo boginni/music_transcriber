@@ -26,13 +26,13 @@ class TransportWidget extends StatelessWidget {
       mainAxisSize: .min,
       children: [
         IconButton(
-          tooltip: l10n.skip_back(skipBy.inSeconds),
+          tooltip: l10n.back_x_s(skipBy.inSeconds),
           onPressed: enabled ? () => onSkip(-skipBy) : null,
           icon: const Icon(Icons.replay_5),
         ),
         IconButton.filled(
           iconSize: 32,
-          tooltip: l10n.play_pause_key(playing ? l10n.pause : l10n.play),
+          tooltip: l10n.x_space(playing ? l10n.pause : l10n.play),
           onPressed: enabled ? onTogglePlay : null,
           icon: Icon(playing ? Icons.pause : Icons.play_arrow),
         ),
@@ -42,7 +42,7 @@ class TransportWidget extends StatelessWidget {
           icon: const Icon(Icons.stop),
         ),
         IconButton(
-          tooltip: l10n.skip_forward(skipBy.inSeconds),
+          tooltip: l10n.forward_x_s(skipBy.inSeconds),
           onPressed: enabled ? () => onSkip(skipBy) : null,
           icon: const Icon(Icons.forward_5),
         ),

@@ -53,7 +53,7 @@ class MixerComponent extends StatelessWidget {
           key: const ValueKey('hide-muted'),
           contentPadding: .zero,
           dense: true,
-          title: Text(l10n.hide_muted_on_sheet),
+          title: Text(l10n.hide_muted_parts_on_the_sheet),
           value: view.hideMuted,
           onChanged: onHideMuted,
         ),
@@ -61,9 +61,9 @@ class MixerComponent extends StatelessWidget {
           key: const ValueKey('hide-disabled'),
           contentPadding: .zero,
           dense: true,
-          title: Text(l10n.hide_disabled),
+          title: Text(l10n.hide_the_ones_that_are_off),
           subtitle: view.hideDisabled && hidden > 0
-              ? Text(l10n.tracks_hidden(hidden))
+              ? Text(l10n.x_hidden(hidden))
               : null,
           value: view.hideDisabled,
           onChanged: onHideDisabled,

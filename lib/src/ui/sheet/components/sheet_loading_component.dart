@@ -12,7 +12,7 @@ class SheetLoadingComponent extends StatelessWidget {
         spacing: 16,
         children: [
           const CircularProgressIndicator(),
-          Text(context.l10n.loading_sheet),
+          Text(context.l10n.loading_the_sheet),
         ],
       ),
     );

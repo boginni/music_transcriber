@@ -28,22 +28,22 @@ class TranscriptionProgressComponent extends StatelessWidget {
     return [
       ...switch (options.separation) {
         SeparationMode.none => const <String>[],
-        SeparationMode.stems => [l10n.step_separating],
-        SeparationMode.instruments => [l10n.step_isolating],
+        SeparationMode.stems => [l10n.separating_stems_step],
+        SeparationMode.instruments => [l10n.isolating_each_one],
       },
       switch (options.engine) {
-        TranscriptionEngine.muscriptor => l10n.step_muscriptor(
+        TranscriptionEngine.muscriptor => l10n.muscriptor_about_x_s_per_minute(
           options.fast ? 15 : 35,
         ),
-        TranscriptionEngine.piano => l10n.step_piano,
+        TranscriptionEngine.piano => l10n.piano_model_a_few_seconds,
       },
-    ].join(l10n.steps_then);
+    ].join(l10n.then);
   }
 
   @override
   Widget build(BuildContext context) {
     return ServerTaskProgressWidget(
-      title: context.l10n.transcribing_x(title),
+      title: context.l10n.transcribing_x_title(title),
       outline: _outline(context),
       status: status,
       cancelling: cancelling,

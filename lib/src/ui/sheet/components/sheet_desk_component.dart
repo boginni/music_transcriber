@@ -84,13 +84,13 @@ class SheetDeskComponent extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            l10n.tempo_marking(sheet.timing.bpm.round()),
+                            l10n.quarter_note_equals_x(sheet.timing.bpm.round()),
                             style: small,
                           ),
                           const Spacer(),
                           if (clip != null)
                             Text(
-                              l10n.clip_range(
+                              l10n.x_y_z(
                                 clip.start.clipTime,
                                 clip.end.clipTime,
                                 clip.length.clipTime,
@@ -107,14 +107,14 @@ class SheetDeskComponent extends StatelessWidget {
                         onSeek: onSeek,
                         hiddenParts: view.hiddenOnSheet,
                         noteNames: view.noteNames
-                            ? l10n.note_letters.split(',')
+                            ? l10n.c_d_e_f_g_a_b.split(',')
                             : null,
                         staffSpace: baseStaffSpace * view.zoom,
                         horizontal: view.horizontal,
                         follow: view.follow,
                         background: sheetPaper,
                         partOrder: [for (final p in sheet.parts) p.id],
-                        allHiddenText: l10n.all_parts_muted,
+                        allHiddenText: l10n.every_part_is_muted_in_the_mixer,
                       ),
                     ],
                   ),

@@ -66,7 +66,7 @@ class LabTransportComponent extends StatelessWidget {
             ],
           ),
           Text(
-            context.l10n.lab_keys,
+            context.l10n.space_play_pause_previous_next_rate,
             style: context.textTheme.bodySmall?.copyWith(
               color: context.colorScheme.onSurfaceVariant,
             ),

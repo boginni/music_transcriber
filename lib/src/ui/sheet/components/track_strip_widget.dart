@@ -98,7 +98,7 @@ class TrackStripWidget extends StatelessWidget {
                   ),
                   if (notes case final n?)
                     Text(
-                      l10n.notes_count(n),
+                      l10n.x_notes(n),
                       style: context.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -107,7 +107,7 @@ class TrackStripWidget extends StatelessWidget {
                     IconButton(
                       key: ValueKey('eye-${track.id}'),
                       visualDensity: VisualDensity.compact,
-                      tooltip: shown ? l10n.hide_on_sheet : l10n.show_on_sheet,
+                      tooltip: shown ? l10n.hide_on_the_sheet : l10n.show_on_the_sheet,
                       onPressed: () => onShow?.call(!shown),
                       icon: Icon(
                         shown
@@ -123,19 +123,19 @@ class TrackStripWidget extends StatelessWidget {
                 segments: [
                   ButtonSegment(
                     value: TrackSource.off,
-                    label: Text(l10n.source_off),
+                    label: Text(l10n.off),
                   ),
                   if (hasSynth)
                     ButtonSegment(
                       value: TrackSource.synth,
-                      label: Text(l10n.source_synth),
-                      tooltip: l10n.source_synth_tooltip,
+                      label: Text(l10n.synth),
+                      tooltip: l10n.play_the_transcribed_notes,
                     ),
                   if (track.originalUrl != null)
                     ButtonSegment(
                       value: TrackSource.original,
-                      label: Text(l10n.source_original),
-                      tooltip: l10n.source_original_tooltip,
+                      label: Text(l10n.original),
+                      tooltip: l10n.play_the_real_recording,
                     ),
                 ],
                 selected: {track.source},

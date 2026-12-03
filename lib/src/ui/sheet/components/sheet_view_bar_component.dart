@@ -39,17 +39,17 @@ class SheetViewBarComponent extends StatelessWidget {
           FilterChip(
             avatar: const Icon(Icons.abc),
             label: Text(l10n.note_names),
-            tooltip: l10n.note_names_tooltip,
+            tooltip: l10n.write_each_notes_name_above_its_staff,
             selected: state.noteNames,
             onSelected: onNoteNames,
           ),
           Tooltip(
-            message: l10n.follow_playback_tooltip,
+            message: l10n.while_playing_scroll_to_keep_the_cursor_in_view,
             child: Row(
               mainAxisSize: .min,
               spacing: 4,
               children: [
-                Text(l10n.follow_playback),
+                Text(l10n.follow),
                 Switch(
                   key: const ValueKey('follow'),
                   value: state.follow,
@@ -66,12 +66,12 @@ class SheetViewBarComponent extends StatelessWidget {
               ButtonSegment(
                 value: false,
                 icon: const Icon(Icons.view_agenda_outlined),
-                tooltip: l10n.view_pages,
+                tooltip: l10n.pages,
               ),
               ButtonSegment(
                 value: true,
                 icon: const Icon(Icons.view_week_outlined),
-                tooltip: l10n.view_line,
+                tooltip: l10n.one_line_scrolling_sideways,
               ),
             ],
             selected: {state.horizontal},
@@ -86,17 +86,17 @@ class SheetViewBarComponent extends StatelessWidget {
                 ButtonSegment(
                   value: SheetWidth.normal,
                   icon: const Icon(Icons.crop_portrait),
-                  tooltip: l10n.width_normal,
+                  tooltip: l10n.normal_width,
                 ),
                 ButtonSegment(
                   value: SheetWidth.wide,
                   icon: const Icon(Icons.crop_landscape),
-                  tooltip: l10n.width_wide,
+                  tooltip: l10n.wide,
                 ),
                 ButtonSegment(
                   value: SheetWidth.full,
                   icon: const Icon(Icons.fit_screen_outlined),
-                  tooltip: l10n.width_full,
+                  tooltip: l10n.full_width,
                 ),
               ],
               selected: {state.width},

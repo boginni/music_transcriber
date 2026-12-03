@@ -31,7 +31,7 @@ class SheetInfoComponent extends StatelessWidget {
             sheet.engine.label(context),
             sheet.separation.shortLabel(context),
             if (sheet.clip case final clip?)
-              l10n.clip_of(
+              l10n.part_x_y(
                 clip.start.clipTime,
                 clip.end.clipTime,
               ),
@@ -39,7 +39,7 @@ class SheetInfoComponent extends StatelessWidget {
         ),
         if (sheet.detected.isNotEmpty)
           Text(
-            l10n.detected_instruments(
+            l10n.found_x(
               [
                 for (final d in sheet.detected)
                   d.share > 0
@@ -49,7 +49,7 @@ class SheetInfoComponent extends StatelessWidget {
             ),
           ),
         Text(
-          l10n.sheet_summary(
+          l10n.about_x_bpm_y_4_z(
                 timing.bpm.toStringAsFixed(1),
                 timing.beatsPerBar,
                 sheet.key,
@@ -63,19 +63,19 @@ class SheetInfoComponent extends StatelessWidget {
           children: [
             ActionChip(
               avatar: const Icon(Icons.music_note, size: 18),
-              label: Text(l10n.open_midi),
+              label: Text(l10n.midi),
               onPressed: () => onOpenExternally(sheet.midiUrl),
             ),
             ActionChip(
               avatar: const Icon(Icons.description_outlined, size: 18),
-              label: Text(l10n.open_musicxml),
-              tooltip: l10n.open_musicxml_tooltip,
+              label: Text(l10n.musicxml),
+              tooltip: l10n.open_in_musescore,
               onPressed: () => onOpenExternally(sheet.musicXmlUrl),
             ),
             for (final s in sheet.skipped)
               ActionChip(
                 avatar: const Icon(Icons.block, size: 18),
-                label: Text(l10n.skipped_part(s.name, s.reason)),
+                label: Text(l10n.x_skipped_y(s.name, s.reason)),
                 tooltip: s.originalUrl != null ? l10n.listen_anyway : null,
                 onPressed: switch (s.originalUrl) {
                   final url? => () => onOpenExternally(url),
@@ -84,7 +84,7 @@ class SheetInfoComponent extends StatelessWidget {
               ),
           ],
         ),
-        Text(l10n.seek_tip, style: context.textTheme.bodySmall),
+        Text(l10n.click_anywhere_on_the_sheet_to_play, style: context.textTheme.bodySmall),
       ],
     );
   }

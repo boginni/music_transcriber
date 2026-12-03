@@ -73,7 +73,7 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
         appBar: AppBar(
           leading: IconButton(
             key: const ValueKey('to-project'),
-            tooltip: l10n.back_to_project,
+            tooltip: l10n.project,
             onPressed: state is TranscriptionSetupStoreTranscribingState
                 ? null
                 : onBack,
@@ -83,7 +83,7 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
             TranscriptionSetupStoreSetupState(:final project) => project.title,
             TranscriptionSetupStoreTranscribingState(:final setup) =>
               setup.project.title,
-            _ => l10n.transcribe_setup_title,
+            _ => l10n.transcribe,
           }),
           actions: [
             ValueListenableBuilder(

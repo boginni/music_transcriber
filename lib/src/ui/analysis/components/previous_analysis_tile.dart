@@ -24,7 +24,7 @@ class PreviousAnalysisTile extends StatelessWidget {
     final described = [
       analysis.style?.label(context) ?? l10n.style_unclear,
       if (analysis.recommended case final mode?)
-        l10n.analysis_recommends(mode.shortLabel(context)),
+        l10n.recommends_x(mode.shortLabel(context)),
       analysis.detector.detectorName(context),
     ].join(' · ');
     final created = DateFormat(
@@ -40,7 +40,7 @@ class PreviousAnalysisTile extends StatelessWidget {
         [
           if (analysis.name.isNotEmpty) described,
           if (analysis.suggested.isNotEmpty)
-            l10n.analysis_suggested(analysis.suggested.join(', ')),
+            l10n.suggested_x(analysis.suggested.join(', ')),
           created,
         ].join(' · '),
       ),
@@ -48,7 +48,7 @@ class PreviousAnalysisTile extends StatelessWidget {
       trailing: FilledButton.tonal(
         key: ValueKey('use-${analysis.id}'),
         onPressed: onUse,
-        child: Text(l10n.use_analysis),
+        child: Text(l10n.use_this),
       ),
     );
   }

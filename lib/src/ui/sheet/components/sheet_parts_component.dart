@@ -30,7 +30,7 @@ class SheetPartsComponent extends StatelessWidget {
           FilterChip(
             key: ValueKey('part-${p.id}'),
             label: Text('${p.name} · ${p.noteCount}'),
-            tooltip: l10n.notes_detected(p.noteCount),
+            tooltip: l10n.x_notes_detected(p.noteCount),
             selected: state.selection.contains(p.id),
             onSelected: (on) => onPart(p.id, on),
           ),

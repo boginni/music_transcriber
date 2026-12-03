@@ -24,7 +24,7 @@ class ProjectsFailureComponent extends StatelessWidget {
           mainAxisSize: .min,
           spacing: 8,
           children: [
-            Text(context.l10n.could_not_load_projects, textAlign: .center),
+            Text(context.l10n.could_not_load_the_projects, textAlign: .center),
             SelectableText(
               failure.message(context),
               textAlign: .center,

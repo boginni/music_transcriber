@@ -67,7 +67,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        Text(l10n.choose_part_text),
+        Text(l10n.drag_over_the_waveform_to_select_a_part),
         const SizedBox(height: 16),
         LayoutBuilder(
           builder: (context, constraints) {
@@ -125,7 +125,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
           crossAxisAlignment: .center,
           children: [
             Text(
-              l10n.clip_range(
+              l10n.x_y_z(
                 selection.start.clipTime,
                 selection.end.clipTime,
                 selection.length.clipTime,
@@ -135,15 +135,15 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
             const SizedBox(width: 8),
             OutlinedButton(
               onPressed: () => widget.onSelect(position, selection.end),
-              child: Text(l10n.clip_start_here),
+              child: Text(l10n.start_here),
             ),
             OutlinedButton(
               onPressed: () => widget.onSelect(selection.start, position),
-              child: Text(l10n.clip_end_here),
+              child: Text(l10n.end_here),
             ),
             TextButton(
               onPressed: () => widget.onSelect(Duration.zero, _total),
-              child: Text(l10n.clip_whole),
+              child: Text(l10n.whole_recording),
             ),
           ],
         ),
@@ -165,7 +165,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
             FilledButton.tonalIcon(
               onPressed: widget.player.isEmpty ? null : widget.onPlayClip,
               icon: const Icon(Icons.play_circle_outline),
-              label: Text(l10n.play_part),
+              label: Text(l10n.play_the_part),
             ),
             if (widget.player.loading)
               const SizedBox.square(
@@ -180,7 +180,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
           spacing: 8,
           children: [
             Tooltip(
-              message: l10n.transcribe_raw_tooltip,
+              message: l10n.skip_detection_the_engine_hears_the_whole_mix,
               child: OutlinedButton.icon(
                 key: const ValueKey('transcribe-raw'),
                 onPressed: widget.onTranscribeRaw,
@@ -189,7 +189,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
               ),
             ),
             Tooltip(
-              message: l10n.choose_instruments_tooltip,
+              message: l10n.skip_detection_tick_the_instruments_yourself,
               child: OutlinedButton.icon(
                 key: const ValueKey('choose-instruments'),
                 onPressed: widget.onChooseInstruments,
@@ -201,7 +201,7 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
               key: const ValueKey('analyze'),
               onPressed: widget.onAnalyze,
               icon: const Icon(Icons.search),
-              label: Text(l10n.analyze_part),
+              label: Text(l10n.detect_instruments),
             ),
           ],
         ),

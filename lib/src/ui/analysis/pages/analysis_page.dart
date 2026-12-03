@@ -89,14 +89,14 @@ class _AnalysisPageState extends State<AnalysisPage> {
         appBar: AppBar(
           leading: IconButton(
             key: const ValueKey('to-project'),
-            tooltip: l10n.back_to_project,
+            tooltip: l10n.project,
             onPressed: state is AnalysisStoreDetectingState ? null : onBack,
             icon: const Icon(Icons.arrow_back),
           ),
           title: Text(switch (state) {
             AnalysisStoreSetupState(:final project) => project.title,
             AnalysisStoreDetectingState(:final setup) => setup.project.title,
-            _ => l10n.analyze_setup_title,
+            _ => l10n.detect_instruments,
           }),
           actions: [
             ValueListenableBuilder(
@@ -131,7 +131,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
             ValueListenableBuilder(
               valueListenable: status,
               builder: (context, value, child) => ServerTaskProgressWidget(
-                title: l10n.analyzing_x(setup.project.title),
+                title: l10n.detecting_instruments_in_x(setup.project.title),
                 status: value.status,
                 cancelling: cancelling,
                 onCancel: controller.cancel,

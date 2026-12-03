@@ -66,7 +66,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
       FilteringTextInputFormatter.allow(RegExp('[0-9.,]')),
     ];
     return AlertDialog(
-      title: Text(l10n.lab_new),
+      title: Text(l10n.new_experiment),
       content: SizedBox(
         width: 560,
         child: SingleChildScrollView(
@@ -80,7 +80,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
                   key: const ValueKey('lab-project'),
                   initialValue: _project,
                   isExpanded: true,
-                  decoration: InputDecoration(labelText: l10n.lab_project),
+                  decoration: InputDecoration(labelText: l10n.project),
                   items: [
                     for (final p in widget.projects)
                       DropdownMenuItem(value: p, child: Text(p.title)),
@@ -95,7 +95,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
                         key: const ValueKey('lab-start'),
                         controller: _start,
                         inputFormatters: number,
-                        decoration: InputDecoration(labelText: l10n.lab_start),
+                        decoration: InputDecoration(labelText: l10n.start_seconds),
                       ),
                     ),
                     Expanded(
@@ -104,7 +104,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
                         controller: _length,
                         inputFormatters: number,
                         decoration: InputDecoration(
-                          labelText: l10n.lab_length,
+                          labelText: l10n.length_seconds,
                         ),
                       ),
                     ),
@@ -126,7 +126,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
                 TextField(
                   key: const ValueKey('lab-name'),
                   controller: _name,
-                  decoration: InputDecoration(labelText: l10n.lab_name),
+                  decoration: InputDecoration(labelText: l10n.name_optional),
                 ),
                 LabDescriptionsFieldWidget(controller: _descriptions),
               ],
@@ -146,7 +146,7 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
             onPressed: _params == null
                 ? null
                 : () => Navigator.of(context).pop(_params),
-            child: Text(l10n.lab_create),
+            child: Text(l10n.create),
           ),
         ),
       ],

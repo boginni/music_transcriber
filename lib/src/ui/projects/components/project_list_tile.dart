@@ -31,7 +31,7 @@ class ProjectListTile extends StatelessWidget {
       title: Text(project.title),
       subtitle: Text(
         [
-          l10n.project_counts(
+          l10n.x_clips_y_detections_z_transcriptions(
             project.clips,
             project.analyses,
             project.transcriptions,

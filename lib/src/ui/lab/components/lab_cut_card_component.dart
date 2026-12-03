@@ -58,7 +58,7 @@ class LabCutCardComponent extends StatelessWidget {
           IconButton.filledTonal(
             key: ValueKey('hear-${cut.id}'),
             isSelected: heard,
-            tooltip: l10n.lab_hear,
+            tooltip: l10n.hear_this_one,
             onPressed: done ? onHear : null,
             icon: const Icon(Icons.headphones_outlined),
             selectedIcon: const Icon(Icons.headphones),
@@ -89,7 +89,7 @@ class LabCutCardComponent extends StatelessWidget {
                         onDerive: onDerive,
                       ),
                     IconButton(
-                      tooltip: l10n.lab_cut_delete,
+                      tooltip: l10n.remove_this_description,
                       visualDensity: VisualDensity.compact,
                       onPressed: enabled ? onDelete : null,
                       icon: const Icon(Icons.close, size: 18),
@@ -97,9 +97,9 @@ class LabCutCardComponent extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  l10n.lab_from(
+                  l10n.from_x(
                     source == null
-                        ? l10n.lab_original
+                        ? l10n.original_clip
                         : labCutName(context, source!),
                   ),
                   style: context.textTheme.bodySmall?.copyWith(
@@ -108,11 +108,11 @@ class LabCutCardComponent extends StatelessWidget {
                 ),
                 switch (cut.status) {
                   LabCutStatus.pending => Text(
-                    l10n.lab_pending,
+                    l10n.not_extracted_yet,
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
                   LabCutStatus.failed => Text(
-                    l10n.lab_failed(cut.error),
+                    l10n.failed_x(cut.error),
                     style: TextStyle(color: scheme.error),
                   ),
                   LabCutStatus.done => _Metrics(cut: cut),
@@ -178,10 +178,10 @@ class _Metrics extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final names = [
-      l10n.lab_band_low,
-      l10n.lab_band_body,
-      l10n.lab_band_crunch,
-      l10n.lab_band_air,
+      l10n.low,
+      l10n.body,
+      l10n.crunch,
+      l10n.air,
     ];
     return Wrap(
       spacing: 16,
@@ -189,12 +189,12 @@ class _Metrics extends StatelessWidget {
       crossAxisAlignment: .center,
       children: [
         Text(
-          l10n.lab_level(m.levelDb.toStringAsFixed(1)),
+          l10n.x_db_vs_the_clip(m.levelDb.toStringAsFixed(1)),
           style: small,
         ),
         for (final (i, share) in m.bands.indexed)
           Tooltip(
-            message: l10n.lab_band_tooltip,
+            message: l10n.share_of_the_clips_energy_in_this_band,
             child: Row(
               mainAxisSize: .min,
               spacing: 4,
@@ -214,9 +214,9 @@ class _Metrics extends StatelessWidget {
           ),
         if (m.closestDescription case final other?)
           Tooltip(
-            message: l10n.lab_closest_tooltip,
+            message: l10n.the_most_similar_other_cut,
             child: Text(
-              l10n.lab_closest(
+              l10n.approximately_x_y(
                 other,
                 (m.closestCorrelation ?? 0).toStringAsFixed(2),
               ),
@@ -228,7 +228,7 @@ class _Metrics extends StatelessWidget {
                   : small,
             ),
           ),
-        Text(l10n.lab_took(cut.took.inSeconds), style: small),
+        Text(l10n.x_s(cut.took.inSeconds), style: small),
       ],
     );
   }
@@ -281,7 +281,7 @@ class _NotesFieldState extends State<_NotesField> {
       minLines: 1,
       maxLines: 4,
       decoration: InputDecoration(
-        hintText: context.l10n.lab_notes,
+        hintText: context.l10n.notes_what_you_hear_in_it,
         isDense: true,
       ),
       onSubmitted: widget.onNote,

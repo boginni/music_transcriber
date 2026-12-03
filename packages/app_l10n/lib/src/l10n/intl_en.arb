@@ -13,96 +13,96 @@
   "loading": "Loading",
   "end_of_history": "End of history",
   "showing_x_history": "{count, plural, =0{Empty history} =1{one item in the history} other{showing {count} items in History}}",
-  "transcribe_title": "Music Transcriber",
+  "music_transcriber": "Music Transcriber",
   "pick_audio_file": "Pick audio file",
-  "audio_files": "Audio",
+  "audio": "Audio",
   "saved_scores": "Saved scores",
   "engine_label": "Engine:",
-  "engine_muscriptor": "MuScriptor (2026, any instruments)",
-  "engine_piano": "Piano model (2020, piano only)",
+  "muscriptor_any_instruments": "MuScriptor (2026, any instruments)",
+  "piano_model_piano_only": "Piano model (2020, piano only)",
   "engine_muscriptor_short": "MuScriptor",
   "engine_piano_short": "Piano model",
   "separation_label": "Hear:",
-  "separation_none": "Raw recording",
-  "separation_stems": "Demucs stems",
-  "separation_instruments": "Each instrument isolated",
+  "raw_recording": "Raw recording",
+  "demucs_stems": "Demucs stems",
+  "each_instrument_isolated": "Each instrument isolated",
   "separation_tooltip": "Raw recording: the engine hears the mix as it is (best for solo pieces).\nDemucs stems: split into vocals/guitar/piano/bass/other first, each transcribed on its own.\nEach instrument isolated: an AI finds which instruments play, another cuts each one out of the mix, and each is transcribed knowing what it is. Slowest, cleanest parts.",
   "fast_mode": "Fast mode",
-  "fast_mode_tooltip": "Transcribes 4 chunks at once: ~2.5x faster, slightly worse where the 5-second chunks meet.",
+  "transcribes_4_chunks_at_once": "Transcribes 4 chunks at once: ~2.5x faster, slightly worse where the 5-second chunks meet.",
   "transcribe_again": "Transcribe again",
   "on_the_sheet": "On the sheet:",
-  "notes_detected": "{count} notes detected",
-  "@notes_detected": {
+  "x_notes_detected": "{x} notes detected",
+  "@x_notes_detected": {
     "placeholders": {
-      "count": {
+      "x": {
         "type": "int"
       }
     }
   },
   "simplify": "Simplify",
   "update_sheet": "Update sheet",
-  "transcribing_x": "Transcribing {title}...",
-  "@transcribing_x": {
+  "transcribing_x_title": "Transcribing {x}...",
+  "@transcribing_x_title": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "step_separating": "separating stems",
+  "separating_stems_step": "separating stems",
   "step_detecting": "finding the instruments",
-  "step_isolating": "isolating each one (about a minute per instrument per minute of music)",
-  "step_muscriptor": "MuScriptor: about {seconds} s per minute of busy music",
-  "@step_muscriptor": {
+  "isolating_each_one": "isolating each one (about a minute per instrument per minute of music)",
+  "muscriptor_about_x_s_per_minute": "MuScriptor: about {x} s per minute of busy music",
+  "@muscriptor_about_x_s_per_minute": {
     "placeholders": {
-      "seconds": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "step_piano": "piano model: a few seconds",
-  "steps_then": ", then ",
-  "loading_sheet": "Loading the sheet...",
-  "welcome_text": "Pick a recording to start: you'll choose the part to transcribe and how it's transcribed.",
-  "reopen_saved": "Or reopen a saved score",
-  "mode_stems": "stems",
-  "mode_instruments": "isolated",
-  "detected_instruments": "Found: {names}",
-  "@detected_instruments": {
+  "piano_model_a_few_seconds": "piano model: a few seconds",
+  "then": ", then ",
+  "loading_the_sheet": "Loading the sheet...",
+  "pick_a_recording_to_start": "Pick a recording to start: you'll choose the part to transcribe and how it's transcribed.",
+  "or_reopen_a_saved_score": "Or reopen a saved score",
+  "stems": "stems",
+  "isolated": "isolated",
+  "found_x": "Found: {x}",
+  "@found_x": {
     "placeholders": {
-      "names": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "mode_raw": "raw",
-  "mode_fast": "fast",
-  "sheet_summary": "~{bpm} BPM, {beats}/4, {key}",
-  "@sheet_summary": {
+  "raw": "raw",
+  "fast": "fast",
+  "about_x_bpm_y_4_z": "~{x} BPM, {y}/4, {z}",
+  "@about_x_bpm_y_4_z": {
     "placeholders": {
-      "bpm": {
+      "x": {
         "type": "String"
       },
-      "beats": {
+      "y": {
         "type": "int"
       },
-      "key": {
+      "z": {
         "type": "String"
       }
     }
   },
   "tempo_varies": "tempo varies",
-  "seek_tip": "Tip: click anywhere on the sheet to play from there.",
-  "open_midi": "MIDI",
-  "open_musicxml": "MusicXML",
-  "open_musicxml_tooltip": "Open in MuseScore or another notation app",
-  "skipped_part": "{name}: skipped ({reason})",
-  "@skipped_part": {
+  "click_anywhere_on_the_sheet_to_play": "Tip: click anywhere on the sheet to play from there.",
+  "midi": "MIDI",
+  "musicxml": "MusicXML",
+  "open_in_musescore": "Open in MuseScore or another notation app",
+  "x_skipped_y": "{x}: skipped ({y})",
+  "@x_skipped_y": {
     "placeholders": {
-      "name": {
+      "x": {
         "type": "String"
       },
-      "reason": {
+      "y": {
         "type": "String"
       }
     }
@@ -110,19 +110,19 @@
   "listen_anyway": "Listen anyway",
   "play": "Play",
   "pause": "Pause",
-  "bar_x": "Bar {bar}",
+  "bar_x": "Bar {x}",
   "@bar_x": {
     "placeholders": {
-      "bar": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "source_off": "Off",
-  "source_synth": "Synth",
-  "source_synth_tooltip": "Play the transcribed notes",
-  "source_original": "Original",
-  "source_original_tooltip": "Play the real recording",
+  "off": "Off",
+  "synth": "Synth",
+  "play_the_transcribed_notes": "Play the transcribed notes",
+  "original": "Original",
+  "play_the_real_recording": "Play the real recording",
   "instrument": "Instrument",
   "full_recording": "Full recording",
   "drums": "Drums",
@@ -141,153 +141,153 @@
       }
     }
   },
-  "told_instruments": "told: {names}",
-  "@told_instruments": {
+  "told_x": "told: {x}",
+  "@told_x": {
     "placeholders": {
-      "names": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "transcriber_unreachable": "{error}\n\nIs the transcription server running at {url}?",
-  "@transcriber_unreachable": {
+  "x_is_the_transcription_server_running_at_y": "{x}\n\nIs the transcription server running at {y}?",
+  "@x_is_the_transcription_server_running_at_y": {
     "placeholders": {
-      "error": {
+      "x": {
         "type": "String"
       },
-      "url": {
+      "y": {
         "type": "String"
       }
     }
   },
-  "playback_failed": "Playback problem: {error}",
-  "@playback_failed": {
+  "playback_problem_x": "Playback problem: {x}",
+  "@playback_problem_x": {
     "placeholders": {
-      "error": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "stage_decode": "Reading the recording",
-  "stage_beats": "Finding the beat",
-  "stage_detect": "Finding the instruments",
-  "stage_isolate": "Isolating {name}",
-  "@stage_isolate": {
+  "reading_the_recording": "Reading the recording",
+  "finding_the_beat": "Finding the beat",
+  "finding_the_instruments": "Finding the instruments",
+  "isolating_x": "Isolating {x}",
+  "@isolating_x": {
     "placeholders": {
-      "name": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "stage_verify": "Checking the {name} cut",
-  "@stage_verify": {
+  "checking_the_x_cut": "Checking the {x} cut",
+  "@checking_the_x_cut": {
     "placeholders": {
-      "name": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "stage_separate": "Separating stems",
-  "stage_transcribe": "Transcribing {name}",
-  "@stage_transcribe": {
+  "separating_stems": "Separating stems",
+  "transcribing_x": "Transcribing {x}",
+  "@transcribing_x": {
     "placeholders": {
-      "name": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "stage_transcribe_all": "Transcribing",
-  "stage_sheet": "Writing the sheet",
-  "stage_working": "Working",
-  "step_x_of_y": "Step {step} of {steps}",
+  "transcribing": "Transcribing",
+  "writing_the_sheet": "Writing the sheet",
+  "working": "Working",
+  "step_x_of_y": "Step {x} of {y}",
   "@step_x_of_y": {
     "placeholders": {
-      "step": {
+      "x": {
         "type": "int"
       },
-      "steps": {
-        "type": "int"
-      }
-    }
-  },
-  "time_elapsed_remaining": "{elapsed} elapsed · about {remaining} left",
-  "@time_elapsed_remaining": {
-    "placeholders": {
-      "elapsed": {
-        "type": "String"
-      },
-      "remaining": {
-        "type": "String"
-      }
-    }
-  },
-  "time_elapsed": "{elapsed} elapsed",
-  "@time_elapsed": {
-    "placeholders": {
-      "elapsed": {
-        "type": "String"
-      }
-    }
-  },
-  "instrument_share": "Heard in {percent}% of the song",
-  "@instrument_share": {
-    "placeholders": {
-      "percent": {
+      "y": {
         "type": "int"
       }
     }
   },
-  "drums_playback_only": "For playback only: drums aren't written on the sheet",
-  "estimated_time": "Estimated time: {time}",
-  "@estimated_time": {
+  "x_elapsed_about_y_left": "{x} elapsed · about {y} left",
+  "@x_elapsed_about_y_left": {
     "placeholders": {
-      "time": {
+      "x": {
+        "type": "String"
+      },
+      "y": {
         "type": "String"
       }
     }
   },
-  "choose_needs_pitched": "Choose at least one instrument besides drums",
-  "gpu_memory": "{used} / {total} GB",
-  "@gpu_memory": {
+  "x_elapsed": "{x} elapsed",
+  "@x_elapsed": {
     "placeholders": {
-      "used": {
-        "type": "String"
-      },
-      "total": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "gpu_tooltip": "{name}: {used} of {total} GB in use ({server} GB by the transcriber), {util}% load.\nModels loaded: {models}",
-  "@gpu_tooltip": {
+  "heard_in_x_percent_of_the_song": "Heard in {x}% of the song",
+  "@heard_in_x_percent_of_the_song": {
     "placeholders": {
-      "name": {
+      "x": {
+        "type": "int"
+      }
+    }
+  },
+  "drums_for_playback_only": "For playback only: drums aren't written on the sheet",
+  "estimated_time_x": "Estimated time: {x}",
+  "@estimated_time_x": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "choose_at_least_one_instrument_besides_drums": "Choose at least one instrument besides drums",
+  "x_of_y_gb": "{x} / {y} GB",
+  "@x_of_y_gb": {
+    "placeholders": {
+      "x": {
         "type": "String"
       },
-      "used": {
+      "y": {
+        "type": "String"
+      }
+    }
+  },
+  "x_y_of_z_gb_in_use": "{x}: {y} of {z} GB in use ({w} GB by the transcriber), {v}% load.\nModels loaded: {u}",
+  "@x_y_of_z_gb_in_use": {
+    "placeholders": {
+      "x": {
         "type": "String"
       },
-      "total": {
+      "y": {
         "type": "String"
       },
-      "server": {
+      "z": {
         "type": "String"
       },
-      "util": {
+      "w": {
+        "type": "String"
+      },
+      "v": {
         "type": "int"
       },
-      "models": {
+      "u": {
         "type": "String"
       }
     }
   },
-  "gpu_no_models": "none",
+  "none": "none",
   "server_offline": "Server offline",
-  "server_offline_tooltip": "The transcription server isn't running. Start it in server/: uv run uvicorn transcriber.api:app --port 8765",
-  "opening_x": "Opening {title}...",
+  "the_transcription_server_is_not_running": "The transcription server isn't running. Start it in server/: uv run uvicorn transcriber.api:app --port 8765",
+  "opening_x": "Opening {x}...",
   "@opening_x": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
@@ -300,569 +300,556 @@
       }
     }
   },
-  "choose_part_text": "Drag over the waveform (or the slider's ends) to select a part, and listen to it. A minute or so transcribes much faster than a whole song.",
-  "clip_range": "{start} – {end} ({length})",
-  "@clip_range": {
+  "drag_over_the_waveform_to_select_a_part": "Drag over the waveform (or the slider's ends) to select a part, and listen to it. A minute or so transcribes much faster than a whole song.",
+  "x_y_z": "{x} – {y} ({z})",
+  "@x_y_z": {
     "placeholders": {
-      "start": {
+      "x": {
         "type": "String"
       },
-      "end": {
+      "y": {
         "type": "String"
       },
-      "length": {
+      "z": {
         "type": "String"
       }
     }
   },
-  "clip_start_here": "Start here",
-  "clip_end_here": "End here",
-  "clip_whole": "Whole recording",
-  "play_part": "Play the part",
+  "start_here": "Start here",
+  "end_here": "End here",
+  "whole_recording": "Whole recording",
+  "play_the_part": "Play the part",
   "back": "Back",
   "stop": "Stop",
-  "skip_back": "Back {seconds} s (←)",
-  "@skip_back": {
+  "back_x_s": "Back {x} s (←)",
+  "@back_x_s": {
     "placeholders": {
-      "seconds": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "skip_forward": "Forward {seconds} s (→)",
-  "@skip_forward": {
+  "forward_x_s": "Forward {x} s (→)",
+  "@forward_x_s": {
     "placeholders": {
-      "seconds": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "play_pause_key": "{action} (space)",
-  "@play_pause_key": {
+  "x_space": "{x} (space)",
+  "@x_space": {
     "placeholders": {
-      "action": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "all_parts_muted": "Every part is muted in the mixer: turn one on to see it here.",
-  "clip_of": "part {start} – {end}",
-  "@clip_of": {
+  "every_part_is_muted_in_the_mixer": "Every part is muted in the mixer: turn one on to see it here.",
+  "part_x_y": "part {x} – {y}",
+  "@part_x_y": {
     "placeholders": {
-      "start": {
+      "x": {
         "type": "String"
       },
-      "end": {
+      "y": {
         "type": "String"
       }
     }
   },
-  "loading_model": "Loading {model}...",
-  "@loading_model": {
+  "loading_x": "Loading {x}...",
+  "@loading_x": {
     "placeholders": {
-      "model": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "phase_isolate": "Isolating",
-  "phase_transcribe": "Transcribing",
-  "phase_count": "{done} of {total}",
-  "@phase_count": {
+  "isolating": "Isolating",
+  "x_of_y": "{x} of {y}",
+  "@x_of_y": {
     "placeholders": {
-      "done": {
+      "x": {
         "type": "int"
       },
-      "total": {
+      "y": {
         "type": "int"
       }
     }
   },
-  "free_gpu": "Free GPU memory",
-  "free_gpu_tooltip": "Unload the AI models now (they also unload after a minute idle; the next transcription loads them again)",
+  "free_gpu_memory": "Free GPU memory",
+  "unload_the_ai_models_now": "Unload the AI models now (they also unload after a minute idle; the next transcription loads them again)",
   "note_names": "Note names",
-  "note_names_tooltip": "Write each note's name above its staff",
-  "note_letters": "C,D,E,F,G,A,B",
-  "analyze_part": "Detect instruments",
+  "write_each_notes_name_above_its_staff": "Write each note's name above its staff",
+  "c_d_e_f_g_a_b": "C,D,E,F,G,A,B",
+  "detect_instruments": "Detect instruments",
   "transcribe_raw": "Transcribe raw",
-  "transcribe_raw_tooltip": "Skip detection: the engine hears the whole mix as it is (instruments named in the options are still used)",
-  "analyzing_x": "Detecting instruments in {title}...",
-  "@analyzing_x": {
+  "skip_detection_the_engine_hears_the_whole_mix": "Skip detection: the engine hears the whole mix as it is (instruments named in the options are still used)",
+  "detecting_instruments_in_x": "Detecting instruments in {x}...",
+  "@detecting_instruments_in_x": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "analysis_title": "How to transcribe {title}",
-  "@analysis_title": {
+  "how_to_transcribe_x": "How to transcribe {x}",
+  "@how_to_transcribe_x": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "sounds_like": "Sounds like {style}",
-  "@sounds_like": {
+  "sounds_like_x": "Sounds like {x}",
+  "@sounds_like_x": {
     "placeholders": {
-      "style": {
+      "x": {
         "type": "String"
       }
     }
   },
   "style_unclear": "Style unclear",
-  "style_electronic": "electronic music",
-  "style_rock_pop": "pop / rock",
-  "style_jazz": "jazz",
-  "style_orchestral": "orchestral music",
-  "style_solo_piano": "solo piano",
-  "reason_electronic": "Recommended: the raw recording with the instruments named. Synths blur when cut out of the mix.",
-  "reason_solo": "Recommended: the raw recording. With one instrument, cutting it out only loses detail.",
-  "reason_ensemble": "Recommended: each instrument isolated, then transcribed on its own.",
-  "raw_instruments_named": "The transcriber is told about: {names}",
-  "@raw_instruments_named": {
+  "electronic_music": "electronic music",
+  "pop_rock": "pop / rock",
+  "jazz": "jazz",
+  "orchestral_music": "orchestral music",
+  "solo_piano": "solo piano",
+  "recommended_the_raw_recording_with_the_instruments_named": "Recommended: the raw recording with the instruments named. Synths blur when cut out of the mix.",
+  "recommended_the_raw_recording": "Recommended: the raw recording. With one instrument, cutting it out only loses detail.",
+  "recommended_each_instrument_isolated": "Recommended: each instrument isolated, then transcribed on its own.",
+  "the_transcriber_is_told_about_x": "The transcriber is told about: {x}",
+  "@the_transcriber_is_told_about_x": {
     "placeholders": {
-      "names": {
+      "x": {
         "type": "String"
       }
     }
   },
   "recommended": "Recommended",
   "instruments_to_name": "Instruments to tell the transcriber about (none ticked: it decides)",
-  "instruments_to_isolate": "Instruments to isolate: about {time} each on your GPU",
-  "@instruments_to_isolate": {
+  "instruments_to_isolate_about_x_each": "Instruments to isolate: about {x} each on your GPU",
+  "@instruments_to_isolate_about_x_each": {
     "placeholders": {
-      "time": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "stems_fixed": "Demucs splits the recording into fixed stems (vocals, drums, bass, guitar, piano, other): no instruments to choose.",
-  "detector_overhears": "The detector also hears instruments that aren't there: leave those out.",
-  "start_transcription": "Transcribe",
-  "view_pages": "Pages",
-  "view_line": "One line, scrolling sideways",
+  "demucs_splits_the_recording_into_fixed_stems": "Demucs splits the recording into fixed stems (vocals, drums, bass, guitar, piano, other): no instruments to choose.",
+  "the_detector_also_hears_instruments_not_there": "The detector also hears instruments that aren't there: leave those out.",
+  "transcribe": "Transcribe",
+  "pages": "Pages",
+  "one_line_scrolling_sideways": "One line, scrolling sideways",
   "zoom_in": "Zoom in (Ctrl +)",
   "zoom_out": "Zoom out (Ctrl −)",
-  "speed_tooltip": "Playback speed: the parts are synthesized at that tempo, so they sound as clean and at the same pitch",
-  "speed_value": "{percent}% · {bpm} BPM",
-  "@speed_value": {
+  "playback_speed": "Playback speed: the parts are synthesized at that tempo, so they sound as clean and at the same pitch",
+  "x_percent_y_bpm": "{x}% · {y} BPM",
+  "@x_percent_y_bpm": {
     "placeholders": {
-      "percent": {
+      "x": {
         "type": "int"
       },
-      "bpm": {
+      "y": {
         "type": "int"
       }
     }
   },
-  "recordings_silenced": "Recordings are silent at {percent}%: only the synthesized parts change speed.",
-  "@recordings_silenced": {
+  "recordings_are_silent_at_x_percent": "Recordings are silent at {x}%: only the synthesized parts change speed.",
+  "@recordings_are_silent_at_x_percent": {
     "placeholders": {
-      "percent": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "cleanup_label": "Clean-up:",
-  "step_transcription": "Transcription",
-  "step_merge_restrikes": "Merge re-struck notes",
-  "step_merge_restrikes_tooltip": "A note that ends and starts again at once, with no new attack in the audio, becomes one held note.",
-  "step_remove_doubled": "Remove doubled notes",
-  "step_remove_doubled_tooltip": "A note two parts play at the same moment stays only in the part with more notes (isolated parts leak into each other).",
-  "undo_version": "Undo (back to version {id})",
-  "@undo_version": {
+  "clean_up": "Clean-up:",
+  "transcription": "Transcription",
+  "merge_re_struck_notes": "Merge re-struck notes",
+  "a_note_that_ends_and_starts_again_at_once": "A note that ends and starts again at once, with no new attack in the audio, becomes one held note.",
+  "remove_doubled_notes": "Remove doubled notes",
+  "a_note_two_parts_play_at_the_same_moment": "A note two parts play at the same moment stays only in the part with more notes (isolated parts leak into each other).",
+  "undo_back_to_version_x": "Undo (back to version {x})",
+  "@undo_back_to_version_x": {
     "placeholders": {
-      "id": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "history_button": "History · v{id}",
-  "@history_button": {
+  "history_v_x": "History · v{x}",
+  "@history_v_x": {
     "placeholders": {
-      "id": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "history_title": "Versions of {title}",
-  "@history_title": {
+  "versions_of_x": "Versions of {x}",
+  "@versions_of_x": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "history_text": "Each clean-up step saves a new version. Restoring an older one keeps the rest; a step run from it starts a new branch.",
-  "version_title": "v{id} · {step}",
-  "@version_title": {
+  "each_clean_up_step_saves_a_new_version": "Each clean-up step saves a new version. Restoring an older one keeps the rest; a step run from it starts a new branch.",
+  "v_x_y": "v{x} · {y}",
+  "@v_x_y": {
     "placeholders": {
-      "id": {
+      "x": {
         "type": "int"
       },
-      "step": {
+      "y": {
         "type": "String"
       }
     }
   },
-  "version_current": "current",
-  "version_from": "from v{id}",
-  "@version_from": {
+  "current": "current",
+  "from_v_x": "from v{x}",
+  "@from_v_x": {
     "placeholders": {
-      "id": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "version_notes": "{count} notes",
-  "@version_notes": {
+  "x_notes": "{x} notes",
+  "@x_notes": {
     "placeholders": {
-      "count": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "version_unchanged": "no notes changed",
+  "no_notes_changed": "no notes changed",
   "restore": "Restore",
   "close": "Close",
   "new_transcription": "New transcription",
-  "version_change": "{change} notes",
-  "@version_change": {
+  "x_notes_changed": "{x} notes",
+  "@x_notes_changed": {
     "placeholders": {
-      "change": {
+      "x": {
         "type": "String"
       }
     }
   },
   "projects": "Projects",
   "new_project": "New project",
-  "project_counts": "{clips} clips · {analyses} detections · {transcriptions} transcriptions",
-  "@project_counts": {
+  "x_clips_y_detections_z_transcriptions": "{x} clips · {y} detections · {z} transcriptions",
+  "@x_clips_y_detections_z_transcriptions": {
     "placeholders": {
-      "clips": {
+      "x": {
         "type": "int"
       },
-      "analyses": {
+      "y": {
         "type": "int"
       },
-      "transcriptions": {
+      "z": {
         "type": "int"
       }
     }
   },
   "delete_project": "Delete project",
-  "delete_project_title": "Delete this project?",
-  "delete_project_content": "\"{title}\", its recording and all its detections and transcriptions will be removed from the server.",
-  "@delete_project_content": {
+  "delete_this_project": "Delete this project?",
+  "x_its_recording_and_all_its_detections_will_be_removed": "\"{x}\", its recording and all its detections and transcriptions will be removed from the server.",
+  "@x_its_recording_and_all_its_detections_will_be_removed": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
   "rename": "Rename",
   "save": "Save",
-  "name_label": "Name",
-  "name_hint": "Empty: described by its settings",
-  "title_label": "Title",
-  "clips_title": "Clips",
-  "clips_empty": "No clips yet: select a part above, then detect its instruments or transcribe it.",
-  "whole_recording": "Whole recording",
-  "select_clip": "Select on the waveform",
-  "delete_clip_title": "Delete this clip?",
-  "delete_clip_content": "Its {analyses} detections and {transcriptions} transcriptions will be deleted too.",
-  "@delete_clip_content": {
+  "name": "Name",
+  "empty_described_by_its_settings": "Empty: described by its settings",
+  "title": "Title",
+  "clips": "Clips",
+  "no_clips_yet": "No clips yet: select a part above, then detect its instruments or transcribe it.",
+  "select_on_the_waveform": "Select on the waveform",
+  "delete_this_clip": "Delete this clip?",
+  "its_x_detections_and_y_transcriptions_will_be_deleted_too": "Its {x} detections and {y} transcriptions will be deleted too.",
+  "@its_x_detections_and_y_transcriptions_will_be_deleted_too": {
     "placeholders": {
-      "analyses": {
+      "x": {
         "type": "int"
       },
-      "transcriptions": {
+      "y": {
         "type": "int"
       }
     }
   },
-  "analysis_recommends": "recommends {mode}",
-  "@analysis_recommends": {
+  "recommends_x": "recommends {x}",
+  "@recommends_x": {
     "placeholders": {
-      "mode": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "analysis_suggested": "suggested: {names}",
-  "@analysis_suggested": {
+  "suggested_x": "suggested: {x}",
+  "@suggested_x": {
     "placeholders": {
-      "names": {
+      "x": {
         "type": "String"
       }
     }
   },
   "analysis_open_tooltip": "Transcribe from this detection",
-  "delete_analysis_title": "Delete this detection?",
-  "delete_analysis_content": "Transcriptions made from it are kept.",
-  "delete_transcription_title": "Delete this transcription?",
-  "delete_transcription_content": "Its notes, versions and isolated audio will be removed from the server.",
-  "from_analysis": "from a detection",
-  "unclipped_title": "Other transcriptions",
-  "back_to_project": "Project",
-  "could_not_load_projects": "Could not load the projects.",
-  "no_projects": "No projects yet.",
+  "delete_this_detection": "Delete this detection?",
+  "transcriptions_made_from_it_are_kept": "Transcriptions made from it are kept.",
+  "delete_this_transcription": "Delete this transcription?",
+  "its_notes_versions_and_isolated_audio_will_be_removed": "Its notes, versions and isolated audio will be removed from the server.",
+  "from_a_detection": "from a detection",
+  "other_transcriptions": "Other transcriptions",
+  "project": "Project",
+  "could_not_load_the_projects": "Could not load the projects.",
+  "no_projects_yet": "No projects yet.",
   "open_project": "Or open a project",
   "welcome_projects": "Pick a recording to start a project: you'll select parts of it, detect their instruments and transcribe them as often as you like.",
-  "isolator_label": "Isolator:",
-  "isolator_large": "SAM Audio large",
-  "isolator_base": "SAM Audio base",
-  "isolator_small": "SAM Audio small",
-  "isolator_tooltip": "Which SAM Audio cuts each instrument out when isolating.\nLarge: the cleanest cuts; ~12 GB of VRAM, ~30 s to load.\nBase: ~8 GB, ~20 s to load.\nSmall: ~7 GB, ~15 s to load, about twice as fast.",
-  "detector_label": "Detector:",
-  "detector_large": "PE-A-Frame large",
-  "detector_base": "PE-A-Frame base",
-  "detector_small": "PE-A-Frame small",
-  "detector_tooltip": "Which PE-A-Frame listens when detecting a part's instruments (which play, what style).\nLarge is the most accurate; base and small load faster and need less VRAM.",
-  "previous_analyses_title": "Already detected",
-  "previous_analyses_content": "Earlier detections of this part: use one instead of detecting again.",
-  "model_loading_memory": "Loading {model}: {memory} of VRAM",
-  "model_working_memory": "{model} working: {memory} of VRAM",
-  "@model_loading_memory": {
+  "isolator": "Isolator:",
+  "sam_audio_large": "SAM Audio large",
+  "sam_audio_base": "SAM Audio base",
+  "sam_audio_small": "SAM Audio small",
+  "which_sam_audio_cuts_each_instrument_out": "Which SAM Audio cuts each instrument out when isolating.\nLarge: the cleanest cuts; ~12 GB of VRAM, ~30 s to load.\nBase: ~8 GB, ~20 s to load.\nSmall: ~7 GB, ~15 s to load, about twice as fast.",
+  "detector": "Detector:",
+  "pe_a_frame_large": "PE-A-Frame large",
+  "pe_a_frame_base": "PE-A-Frame base",
+  "pe_a_frame_small": "PE-A-Frame small",
+  "which_pe_a_frame_listens": "Which PE-A-Frame listens when detecting a part's instruments (which play, what style).\nLarge is the most accurate; base and small load faster and need less VRAM.",
+  "already_detected": "Already detected",
+  "earlier_detections_of_this_part": "Earlier detections of this part: use one instead of detecting again.",
+  "loading_x_y_of_vram": "Loading {x}: {y} of VRAM",
+  "x_working_y_of_vram": "{x} working: {y} of VRAM",
+  "@loading_x_y_of_vram": {
     "placeholders": {
-      "model": {
+      "x": {
         "type": "String"
       },
-      "memory": {
+      "y": {
         "type": "String"
       }
     }
   },
-  "@model_working_memory": {
+  "@x_working_y_of_vram": {
     "placeholders": {
-      "model": {
+      "x": {
         "type": "String"
       },
-      "memory": {
+      "y": {
         "type": "String"
       }
     }
   },
-  "labels_default": "Labels for every instrument:",
-  "labels_all": "All chosen instruments",
-  "labels_own": "Only itself",
-  "labels_none": "No labels",
-  "labels_by_default": "Default ({mode})",
-  "labels_tooltip": "What MuScriptor is told when it transcribes each isolated instrument.\nAll chosen instruments: notes that leaked in from another instrument get its name and are dropped.\nOnly itself: every note is written as this instrument.\nNo labels: MuScriptor names notes freely, and all of them go to this instrument.\nEach instrument can differ from this default.",
-  "@labels_by_default": {
+  "labels_for_every_instrument": "Labels for every instrument:",
+  "all_chosen_instruments": "All chosen instruments",
+  "only_itself": "Only itself",
+  "no_labels": "No labels",
+  "default_x": "Default ({x})",
+  "what_muscriptor_is_told": "What MuScriptor is told when it transcribes each isolated instrument.\nAll chosen instruments: notes that leaked in from another instrument get its name and are dropped.\nOnly itself: every note is written as this instrument.\nNo labels: MuScriptor names notes freely, and all of them go to this instrument.\nEach instrument can differ from this default.",
+  "@default_x": {
     "placeholders": {
-      "mode": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "analyze_setup_title": "Detect instruments",
-  "start_analysis": "Start detection",
-  "use_analysis": "Use this",
-  "transcribe_setup_title": "Transcribe",
-  "instruments_named_title": "Instruments named to the engine",
-  "transcriber_label": "Transcriber:",
-  "transcriber_muscriptor": "MuScriptor {size}",
-  "transcriber_piano": "Piano model",
-  "transcriber_tooltip": "Which model writes the notes.\nMuScriptor: any instruments; large is the most accurate, medium and small are faster and lighter.\nPiano model: everything it hears becomes piano.",
-  "@transcriber_muscriptor": {
+  "start_detection": "Start detection",
+  "use_this": "Use this",
+  "instruments_named_to_the_engine": "Instruments named to the engine",
+  "transcriber": "Transcriber:",
+  "muscriptor_x": "MuScriptor {x}",
+  "piano_model": "Piano model",
+  "which_model_writes_the_notes": "Which model writes the notes.\nMuScriptor: any instruments; large is the most accurate, medium and small are faster and lighter.\nPiano model: everything it hears becomes piano.",
+  "@muscriptor_x": {
     "placeholders": {
-      "size": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "panel_instruments": "Instruments",
-  "panel_cleanup": "Post-processing",
-  "panel_info": "Info",
-  "width_normal": "Normal width",
-  "width_wide": "Wide",
-  "width_full": "Full width",
-  "keyboard_hints": "Space: play/pause · ←/→: 5 s back/forward · Ctrl +/−/0: zoom · Click a note to play from there",
-  "notes_count": "{count} notes",
-  "hide_on_sheet": "Hide on the sheet (it still plays)",
-  "show_on_sheet": "Show on the sheet",
-  "@notes_count": {
+  "instruments": "Instruments",
+  "post_processing": "Post-processing",
+  "info": "Info",
+  "normal_width": "Normal width",
+  "wide": "Wide",
+  "full_width": "Full width",
+  "space_play_pause_back_forward_zoom": "Space: play/pause · ←/→: 5 s back/forward · Ctrl +/−/0: zoom · Click a note to play from there",
+  "hide_on_the_sheet": "Hide on the sheet (it still plays)",
+  "show_on_the_sheet": "Show on the sheet",
+  "follow": "Follow",
+  "while_playing_scroll_to_keep_the_cursor_in_view": "While playing, scroll to keep the cursor in view (off: scroll freely)",
+  "quarter_note_equals_x": "♩ = {x}",
+  "@quarter_note_equals_x": {
     "placeholders": {
-      "count": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "follow_playback": "Follow",
-  "follow_playback_tooltip": "While playing, scroll to keep the cursor in view (off: scroll freely)",
-  "tempo_marking": "♩ = {bpm}",
-  "@tempo_marking": {
+  "hide_the_ones_that_are_off": "Hide the ones that are off from this list",
+  "x_hidden": "{x} hidden",
+  "@x_hidden": {
     "placeholders": {
-      "bpm": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "hide_disabled": "Hide the ones that are off from this list",
-  "tracks_hidden": "{count} hidden",
-  "@tracks_hidden": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "hide_muted_on_sheet": "Hide muted parts on the sheet",
+  "hide_muted_parts_on_the_sheet": "Hide muted parts on the sheet",
   "choose_instruments": "Choose instruments",
-  "choose_instruments_tooltip": "Skip detection: tick the instruments that play yourself",
-  "manual_title": "Instruments in {title}",
-  "manual_content": "Tick the instruments that play in this part.",
-  "instruments_to_isolate_manual": "Instruments to isolate",
-  "instruments_chosen": "{count} chosen",
+  "skip_detection_tick_the_instruments_yourself": "Skip detection: tick the instruments that play yourself",
+  "instruments_in_x": "Instruments in {x}",
+  "tick_the_instruments_that_play_in_this_part": "Tick the instruments that play in this part.",
+  "instruments_to_isolate": "Instruments to isolate",
+  "x_chosen": "{x} chosen",
   "filter_instruments": "Filter instruments",
-  "@manual_title": {
+  "@instruments_in_x": {
     "placeholders": {
-      "title": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "@instruments_chosen": {
+  "@x_chosen": {
     "placeholders": {
-      "count": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "step_remove_quiet": "Remove quiet notes",
-  "step_remove_quiet_tooltip": "Removes notes much quieter in their part's audio than its loud notes. In an isolated part these are mostly other instruments leaking in (a guitar under a violin).",
-  "step_remove_quiet_value": "Notes {db} dB or more quieter than the part's loud notes",
-  "step_remove_strays": "Remove stray octaves",
-  "step_remove_strays_tooltip": "Removes notes far above or below where the part mostly plays (e.g. 3–4 octaves up): harmonics or noise detected as notes.",
-  "step_remove_strays_value": "Notes more than {octaves} octaves away from where the part mostly plays",
-  "run_step": "Run",
-  "@step_remove_quiet_value": {
+  "remove_quiet_notes": "Remove quiet notes",
+  "removes_notes_much_quieter_than_the_loud_notes": "Removes notes much quieter in their part's audio than its loud notes. In an isolated part these are mostly other instruments leaking in (a guitar under a violin).",
+  "notes_x_db_or_more_quieter": "Notes {x} dB or more quieter than the part's loud notes",
+  "remove_stray_octaves": "Remove stray octaves",
+  "removes_notes_far_above_or_below": "Removes notes far above or below where the part mostly plays (e.g. 3–4 octaves up): harmonics or noise detected as notes.",
+  "notes_more_than_x_octaves_away": "Notes more than {x} octaves away from where the part mostly plays",
+  "run": "Run",
+  "@notes_x_db_or_more_quieter": {
     "placeholders": {
-      "db": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "@step_remove_strays_value": {
+  "@notes_more_than_x_octaves_away": {
     "placeholders": {
-      "octaves": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "lab_title": "SAM lab",
-  "lab_tooltip": "SAM lab: try descriptions on a clip, listen and rate them",
-  "lab_new": "New experiment",
-  "lab_empty": "No experiments yet: make one from a clip of a project.",
-  "lab_pick": "Pick an experiment, or make a new one.",
-  "lab_project": "Project",
-  "lab_start": "Start (seconds)",
-  "lab_length": "Length (seconds)",
-  "lab_name": "Name (optional)",
-  "lab_descriptions": "Descriptions for SAM, one per line",
-  "lab_presets": "Add:",
-  "lab_preset_guitar": "Guitar wordings",
-  "lab_preset_roles": "Melody & rhythm",
-  "lab_preset_violin": "Violin",
-  "lab_preset_bass": "Bass",
-  "lab_create": "Create",
-  "lab_run": "Extract {count} pending",
-  "lab_add": "Add descriptions",
-  "lab_original": "Original clip",
-  "lab_hear": "Hear this one (↑/↓ to switch)",
-  "lab_pending": "Not extracted yet",
-  "lab_failed": "Failed: {error}",
-  "lab_level": "{db} dB vs the clip",
-  "lab_band_low": "Low",
-  "lab_band_body": "Body",
-  "lab_band_crunch": "Crunch",
-  "lab_band_air": "Air",
-  "lab_band_tooltip": "Share of the clip's energy in this band: low 40–250 Hz, body 250 Hz–1 kHz, crunch 1–4 kHz, air 4–10 kHz",
-  "lab_closest": "≈ {description} ({correlation})",
-  "lab_closest_tooltip": "The most similar other cut (waveform correlation). Near 1: nearly the same audio, e.g. a guitar cut that is really the bass",
-  "lab_took": "{seconds} s",
-  "lab_notes": "Notes: what you hear in it",
-  "lab_cut_delete": "Remove this description",
-  "lab_delete_title": "Delete this experiment?",
-  "lab_delete_content": "Its clip, cuts, ratings and notes will be removed.",
-  "lab_keys": "Space: play/pause · ↑/↓: previous/next · ←/→: 5 s · 1–5: rate the one heard",
-  "lab_summary": "{done}/{cuts} extracted · {rated} rated",
-  "lab_running": "Extracting…",
-  "lab_running_part": "Extracting \"{description}\" ({step} of {steps})",
-  "@lab_run": {
+  "sam_lab": "SAM lab",
+  "sam_lab_try_descriptions_on_a_clip": "SAM lab: try descriptions on a clip, listen and rate them",
+  "new_experiment": "New experiment",
+  "no_experiments_yet": "No experiments yet: make one from a clip of a project.",
+  "pick_an_experiment_or_make_a_new_one": "Pick an experiment, or make a new one.",
+  "start_seconds": "Start (seconds)",
+  "length_seconds": "Length (seconds)",
+  "name_optional": "Name (optional)",
+  "descriptions_for_sam_one_per_line": "Descriptions for SAM, one per line",
+  "add": "Add:",
+  "guitar_wordings": "Guitar wordings",
+  "melody_and_rhythm": "Melody & rhythm",
+  "violin": "Violin",
+  "bass": "Bass",
+  "create": "Create",
+  "extract_x_pending": "Extract {x} pending",
+  "add_descriptions": "Add descriptions",
+  "original_clip": "Original clip",
+  "hear_this_one": "Hear this one (↑/↓ to switch)",
+  "not_extracted_yet": "Not extracted yet",
+  "failed_x": "Failed: {x}",
+  "x_db_vs_the_clip": "{x} dB vs the clip",
+  "low": "Low",
+  "body": "Body",
+  "crunch": "Crunch",
+  "air": "Air",
+  "share_of_the_clips_energy_in_this_band": "Share of the clip's energy in this band: low 40–250 Hz, body 250 Hz–1 kHz, crunch 1–4 kHz, air 4–10 kHz",
+  "approximately_x_y": "≈ {x} ({y})",
+  "the_most_similar_other_cut": "The most similar other cut (waveform correlation). Near 1: nearly the same audio, e.g. a guitar cut that is really the bass",
+  "x_s": "{x} s",
+  "notes_what_you_hear_in_it": "Notes: what you hear in it",
+  "remove_this_description": "Remove this description",
+  "delete_this_experiment": "Delete this experiment?",
+  "its_clip_cuts_ratings_and_notes_will_be_removed": "Its clip, cuts, ratings and notes will be removed.",
+  "space_play_pause_previous_next_rate": "Space: play/pause · ↑/↓: previous/next · ←/→: 5 s · 1–5: rate the one heard",
+  "x_y_extracted_z_rated": "{x}/{y} extracted · {z} rated",
+  "extracting": "Extracting…",
+  "extracting_x_y_of_z": "Extracting \"{x}\" ({y} of {z})",
+  "@extract_x_pending": {
     "placeholders": {
-      "count": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "@lab_failed": {
+  "@failed_x": {
     "placeholders": {
-      "error": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "@lab_level": {
+  "@x_db_vs_the_clip": {
     "placeholders": {
-      "db": {
+      "x": {
         "type": "String"
       }
     }
   },
-  "@lab_closest": {
+  "@approximately_x_y": {
     "placeholders": {
-      "description": {
-        "type": "String"
-      },
-      "correlation": {
-        "type": "String"
-      }
-    }
-  },
-  "@lab_took": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
-  "@lab_summary": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "cuts": {
-        "type": "int"
-      },
-      "rated": {
-        "type": "int"
-      }
-    }
-  },
-  "@lab_running_part": {
-    "placeholders": {
-      "description": {
+      "x": {
         "type": "String"
       },
-      "step": {
-        "type": "int"
-      },
-      "steps": {
+      "y": {
+        "type": "String"
+      }
+    }
+  },
+  "@x_s": {
+    "placeholders": {
+      "x": {
         "type": "int"
       }
     }
   },
-  "lab_without_drums": "Without drums (Demucs)",
-  "lab_from": "From: {source}",
-  "lab_derive": "Make more cuts from this one",
-  "lab_derive_sam": "SAM descriptions from this…",
-  "lab_derive_drums": "Remove drums",
-  "@lab_from": {
+  "@x_y_extracted_z_rated": {
     "placeholders": {
-      "source": {
+      "x": {
+        "type": "int"
+      },
+      "y": {
+        "type": "int"
+      },
+      "z": {
+        "type": "int"
+      }
+    }
+  },
+  "@extracting_x_y_of_z": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      },
+      "y": {
+        "type": "int"
+      },
+      "z": {
+        "type": "int"
+      }
+    }
+  },
+  "without_drums_demucs": "Without drums (Demucs)",
+  "from_x": "From: {x}",
+  "make_more_cuts_from_this_one": "Make more cuts from this one",
+  "sam_descriptions_from_this": "SAM descriptions from this…",
+  "remove_drums": "Remove drums",
+  "@from_x": {
+    "placeholders": {
+      "x": {
         "type": "String"
       }
     }

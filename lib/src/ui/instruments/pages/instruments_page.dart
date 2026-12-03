@@ -79,7 +79,7 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
         appBar: AppBar(
           leading: IconButton(
             key: const ValueKey('to-project'),
-            tooltip: l10n.back_to_project,
+            tooltip: l10n.project,
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back),
           ),

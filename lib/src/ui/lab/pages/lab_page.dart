@@ -87,7 +87,7 @@ class _LabPageState extends State<LabPage> {
       context,
       title: context.l10n.rename,
       initial: experiment.name,
-      label: context.l10n.name_label,
+      label: context.l10n.name,
       saveLabel: context.l10n.rename,
       cancelLabel: context.l10n.cancel,
     );
@@ -99,8 +99,8 @@ class _LabPageState extends State<LabPage> {
   Future<void> onDelete() async {
     final confirmed = await ConfirmDialog.show(
       context,
-      title: context.l10n.lab_delete_title,
-      content: context.l10n.lab_delete_content,
+      title: context.l10n.delete_this_experiment,
+      content: context.l10n.its_clip_cuts_ratings_and_notes_will_be_removed,
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
       confirmKey: const ValueKey('lab-delete-confirm'),
@@ -136,7 +136,7 @@ class _LabPageState extends State<LabPage> {
           valueListenable: store,
           builder: (context, state, child) => Scaffold(
             appBar: AppBar(
-              title: Text(l10n.lab_title),
+              title: Text(l10n.sam_lab),
               actions: [
                 Padding(
                   padding: const .only(right: 12),
@@ -146,7 +146,7 @@ class _LabPageState extends State<LabPage> {
                         ? () => onNew(state)
                         : null,
                     icon: const Icon(Icons.add),
-                    label: Text(l10n.lab_new),
+                    label: Text(l10n.new_experiment),
                   ),
                 ),
               ],
@@ -185,7 +185,7 @@ class _LabPageState extends State<LabPage> {
     if (experiment == null) {
       return Center(
         child: Text(
-          context.l10n.lab_pick,
+          context.l10n.pick_an_experiment_or_make_a_new_one,
           style: TextStyle(color: context.colorScheme.onSurfaceVariant),
         ),
       );

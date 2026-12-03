@@ -39,9 +39,9 @@ class AnalysisSetupComponent extends StatelessWidget {
         child: ListView(
           padding: const .all(24),
           children: [
-            Text(l10n.analyze_setup_title, style: context.textTheme.titleLarge),
+            Text(l10n.detect_instruments, style: context.textTheme.titleLarge),
             Text(
-              l10n.clip_range(
+              l10n.x_y_z(
                 range.start.clipTime,
                 range.end.clipTime,
                 range.length.clipTime,
@@ -52,8 +52,8 @@ class AnalysisSetupComponent extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: LabeledDropdown<ModelSize>(
                 key: const ValueKey('detector'),
-                label: l10n.detector_label,
-                tooltip: l10n.detector_tooltip,
+                label: l10n.detector,
+                tooltip: l10n.which_pe_a_frame_listens,
                 value: detector,
                 values: ModelSize.values,
                 nameOf: (size) => size.detectorName(context),
@@ -70,17 +70,17 @@ class AnalysisSetupComponent extends StatelessWidget {
                   key: const ValueKey('start-analysis'),
                   onPressed: onStart,
                   icon: const Icon(Icons.search),
-                  label: Text(l10n.start_analysis),
+                  label: Text(l10n.start_detection),
                 ),
               ],
             ),
             if (previous.isNotEmpty) ...[
               const SizedBox(height: 32),
               Text(
-                l10n.previous_analyses_title,
+                l10n.already_detected,
                 style: context.textTheme.titleMedium,
               ),
-              Text(l10n.previous_analyses_content),
+              Text(l10n.earlier_detections_of_this_part),
               const SizedBox(height: 8),
               for (final analysis in previous)
                 PreviousAnalysisTile(

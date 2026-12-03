@@ -5,10 +5,10 @@ import 'lab_presets.dart';
 
 String labPresetName(BuildContext context, LabPreset preset) =>
     switch (preset) {
-      LabPreset.guitar => context.l10n.lab_preset_guitar,
-      LabPreset.roles => context.l10n.lab_preset_roles,
-      LabPreset.violin => context.l10n.lab_preset_violin,
-      LabPreset.bass => context.l10n.lab_preset_bass,
+      LabPreset.guitar => context.l10n.guitar_wordings,
+      LabPreset.roles => context.l10n.melody_and_rhythm,
+      LabPreset.violin => context.l10n.violin,
+      LabPreset.bass => context.l10n.bass,
     };
 
 class LabDescriptionsFieldWidget extends StatelessWidget {
@@ -41,7 +41,7 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
           runSpacing: 4,
           crossAxisAlignment: .center,
           children: [
-            Text(l10n.lab_presets),
+            Text(l10n.add),
             for (final p in LabPreset.values)
               ActionChip(
                 key: ValueKey('preset-${p.name}'),
@@ -57,7 +57,7 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
           minLines: 6,
           maxLines: 12,
           decoration: InputDecoration(
-            labelText: l10n.lab_descriptions,
+            labelText: l10n.descriptions_for_sam_one_per_line,
             alignLabelWithHint: true,
           ),
         ),

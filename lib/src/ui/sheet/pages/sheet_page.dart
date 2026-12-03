@@ -113,13 +113,13 @@ class _SheetPageState extends State<SheetPage> {
             appBar: AppBar(
               leading: IconButton(
                 key: const ValueKey('to-project'),
-                tooltip: l10n.back_to_project,
+                tooltip: l10n.project,
                 onPressed: state is SheetStoreLoadingState
                     ? null
                     : () => onBack(state),
                 icon: const Icon(Icons.arrow_back),
               ),
-              title: Text(l10n.transcribe_title),
+              title: Text(l10n.music_transcriber),
               actions: [
                 ValueListenableBuilder(
                   valueListenable: controller.statusController.store,
@@ -233,17 +233,17 @@ class _SheetPageState extends State<SheetPage> {
             SheetPanel.instruments => NavigationRailDestination(
               icon: const Icon(Icons.piano_outlined),
               selectedIcon: const Icon(Icons.piano),
-              label: Text(l10n.panel_instruments),
+              label: Text(l10n.instruments),
             ),
             SheetPanel.cleanup => NavigationRailDestination(
               icon: const Icon(Icons.auto_fix_high_outlined),
               selectedIcon: const Icon(Icons.auto_fix_high),
-              label: Text(l10n.panel_cleanup),
+              label: Text(l10n.post_processing),
             ),
             SheetPanel.info => NavigationRailDestination(
               icon: const Icon(Icons.info_outline),
               selectedIcon: const Icon(Icons.info),
-              label: Text(l10n.panel_info),
+              label: Text(l10n.info),
             ),
           },
       ],

@@ -9,7 +9,7 @@ extension FailureL10n on Failure {
     final l10n = context.l10n;
     return switch (this) {
       TimeoutFailure() => l10n.server_response_took_too_long,
-      ClientServerFailure() => l10n.transcriber_unreachable(
+      ClientServerFailure() => l10n.x_is_the_transcription_server_running_at_y(
         toString(),
         Environment.transcriberUrl,
       ),

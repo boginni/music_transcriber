@@ -37,14 +37,14 @@ class LabClipCardWidget extends StatelessWidget {
           IconButton.filledTonal(
             key: const ValueKey('hear-clip'),
             isSelected: heard,
-            tooltip: context.l10n.lab_hear,
+            tooltip: context.l10n.hear_this_one,
             onPressed: onHear,
             icon: const Icon(Icons.headphones_outlined),
             selectedIcon: const Icon(Icons.headphones),
           ),
           Expanded(
             child: Text(
-              context.l10n.lab_original,
+              context.l10n.original_clip,
               style: context.textTheme.titleMedium,
             ),
           ),

@@ -11,7 +11,7 @@ class ProjectsEmptyComponent extends StatelessWidget {
     return ProjectsWelcomeWidget(
       child: Padding(
         padding: const .all(16),
-        child: Text(context.l10n.no_projects, textAlign: .center),
+        child: Text(context.l10n.no_projects_yet, textAlign: .center),
       ),
     );
   }

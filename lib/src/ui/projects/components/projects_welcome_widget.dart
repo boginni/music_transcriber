@@ -17,10 +17,10 @@ class ProjectsWelcomeWidget extends StatelessWidget {
           mainAxisSize: .min,
           children: [
             const SizedBox(height: 24),
-            Text(context.l10n.welcome_text, textAlign: .center),
+            Text(context.l10n.pick_a_recording_to_start, textAlign: .center),
             const SizedBox(height: 24),
             Text(
-              context.l10n.reopen_saved,
+              context.l10n.or_reopen_a_saved_score,
               style: context.textTheme.titleMedium,
             ),
             Flexible(child: child),

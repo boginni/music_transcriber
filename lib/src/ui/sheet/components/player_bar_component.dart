@@ -98,11 +98,11 @@ class PlayerBarComponent extends StatelessWidget {
           if (player.speed != 1 &&
               player.tracks.any((t) => t.silencedAt(player.speed)))
             Text(
-              l10n.recordings_silenced((player.speed * 100).round()),
+              l10n.recordings_are_silent_at_x_percent((player.speed * 100).round()),
               style: context.textTheme.bodySmall,
             ),
           Text(
-            l10n.keyboard_hints,
+            l10n.space_play_pause_back_forward_zoom,
             key: const ValueKey('keyboard-hints'),
             style: context.textTheme.bodySmall?.copyWith(
               color: context.colorScheme.onSurfaceVariant,
@@ -110,7 +110,7 @@ class PlayerBarComponent extends StatelessWidget {
           ),
           if (failure != null)
             Text(
-              l10n.playback_failed(failure.toString()),
+              l10n.playback_problem_x(failure.toString()),
               style: TextStyle(color: context.colorScheme.error),
             ),
         ],
@@ -122,9 +122,9 @@ class PlayerBarComponent extends StatelessWidget {
     final l10n = context.l10n;
     final speed = player.speed;
     String label(double s) =>
-        l10n.speed_value((s * 100).round(), (timing.bpm * s).round());
+        l10n.x_percent_y_bpm((s * 100).round(), (timing.bpm * s).round());
     return PopupMenuButton<double>(
-      tooltip: l10n.speed_tooltip,
+      tooltip: l10n.playback_speed,
       initialValue: speed,
       onSelected: onSpeed,
       itemBuilder: (context) => [

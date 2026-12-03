@@ -82,7 +82,7 @@ class ServerTaskProgressWidget extends StatelessWidget {
           Expanded(
             child: Text(
               loading != null
-                  ? l10n.loading_model(loading)
+                  ? l10n.loading_x(loading)
                   : task.label(context),
               style: context.textTheme.bodyLarge,
             ),
@@ -94,8 +94,8 @@ class ServerTaskProgressWidget extends StatelessWidget {
         Text(
           key: const ValueKey('model-activity'),
           model.loading
-              ? l10n.model_loading_memory(model.name, model.memory)
-              : l10n.model_working_memory(model.name, model.memory),
+              ? l10n.loading_x_y_of_vram(model.name, model.memory)
+              : l10n.x_working_y_of_vram(model.name, model.memory),
           style: context.textTheme.bodySmall,
         ),
       if (task.phases.isEmpty)
@@ -111,8 +111,8 @@ class ServerTaskProgressWidget extends StatelessWidget {
           Expanded(
             child: Text(
               remaining == null
-                  ? l10n.time_elapsed(elapsed)
-                  : l10n.time_elapsed_remaining(elapsed, remaining.clockTime),
+                  ? l10n.x_elapsed(elapsed)
+                  : l10n.x_elapsed_about_y_left(elapsed, remaining.clockTime),
               style: context.textTheme.bodySmall,
             ),
           ),
@@ -135,12 +135,12 @@ class ServerTaskProgressWidget extends StatelessWidget {
           children: [
             Expanded(
               child: Text(switch (phase.phase) {
-                TaskPhase.isolate => l10n.phase_isolate,
-                TaskPhase.transcribe => l10n.phase_transcribe,
+                TaskPhase.isolate => l10n.isolating,
+                TaskPhase.transcribe => l10n.transcribing,
               }, style: context.textTheme.labelLarge),
             ),
             Text(
-              l10n.phase_count(phase.done, phase.total),
+              l10n.x_of_y(phase.done, phase.total),
               style: context.textTheme.labelMedium,
             ),
           ],
