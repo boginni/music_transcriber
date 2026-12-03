@@ -50,12 +50,20 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse
 
-from .audio.models import DEVICE, GpuUnavailable, NotEnoughGpuMemory, gpu_status, models
+from .audio.models import (
+    DEVICE,
+    GpuUnavailable,
+    ModelUnavailable,
+    NotEnoughGpuMemory,
+    gpu_status,
+    models,
+)
 from .audio.pipeline import (
     LABEL_MODES,
     Detector,
     Engine,
     Isolator,
+    MuscriptorSize,
     NoNotesFound,
     Options,
     Separation,
@@ -94,6 +102,7 @@ app.add_exception_handler(NothingSelected, _error(400))
 app.add_exception_handler(NoNotesFound, _error(422))
 app.add_exception_handler(NotEnoughGpuMemory, _error(503))
 app.add_exception_handler(GpuUnavailable, _error(503))
+app.add_exception_handler(ModelUnavailable, _error(503))
 app.add_exception_handler(Busy, _error(409))
 app.add_exception_handler(Cancelled, _error(409))
 
@@ -117,6 +126,8 @@ def _options(
     # "violin:own,electric_bass:none" (all: every chosen instrument, the
     # default; own: only itself; none: no labels).
     labels: str = Form(""),
+    # engine="muscriptor": which size (large is the most accurate).
+    muscriptor: MuscriptorSize = Form(MUSCRIPTOR_MODEL),
 ) -> Options:
     return Options(
         engine=engine,
@@ -125,6 +136,7 @@ def _options(
         hints=tuple(n.strip() for n in instruments.split(",") if n.strip()),
         isolator=isolator,
         labels=_labels(labels),
+        muscriptor=muscriptor,
     )
 
 

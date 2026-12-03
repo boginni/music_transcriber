@@ -103,7 +103,7 @@ def test_given_isolated_instruments_then_each_cut_is_told_every_chosen_one(monke
 
     told = {}
 
-    def muscriptor(audio, fast=False, labels=None):
+    def muscriptor(audio, fast=False, labels=None, size="large"):
         told[float(audio[0, 0])] = labels
         return {labels[0]: scale(count=pipeline.MIN_PART_NOTES)}
 
@@ -138,7 +138,7 @@ def test_given_labels_per_instrument_then_each_cut_is_told_only_itself_or_nothin
 
     told = {}
 
-    def muscriptor(audio, fast=False, labels=None):
+    def muscriptor(audio, fast=False, labels=None, size="large"):
         told[float(audio[0, 0])] = labels
         # Whatever it's told, it calls half the notes guitar.
         notes = scale(count=2 * pipeline.MIN_PART_NOTES)

@@ -621,15 +621,7 @@
     "detector_small": "PE-A-Frame small",
     "detector_tooltip": "Which PE-A-Frame listens when analyzing a part (which instruments play, what style).\nLarge is the most accurate; base and small load faster and need less VRAM.",
     "previous_analyses_title": "Already analyzed",
-    "previous_analyses_content": "This part has analyses already: open one, or analyze it again.",
-    "analyze_again": "Analyze again ({detector})",
-    "@analyze_again": {
-        "placeholders": {
-            "detector": {
-                "type": "String"
-            }
-        }
-    },
+    "previous_analyses_content": "Earlier analyses of this part: use one instead of analyzing again.",
     "model_loading_memory": "Loading {model}: {memory} of VRAM",
     "model_working_memory": "{model} working: {memory} of VRAM",
     "@model_loading_memory": {
@@ -661,6 +653,22 @@
     "@labels_by_default": {
         "placeholders": {
             "mode": {
+                "type": "String"
+            }
+        }
+    },
+    "analyze_setup_title": "Analyze this part",
+    "start_analysis": "Start analysis",
+    "use_analysis": "Use this",
+    "transcribe_setup_title": "Transcribe",
+    "instruments_named_title": "Instruments named to the engine",
+    "transcriber_label": "Transcriber:",
+    "transcriber_muscriptor": "MuScriptor {size}",
+    "transcriber_piano": "Piano model",
+    "transcriber_tooltip": "Which model writes the notes.\nMuScriptor: any instruments; large is the most accurate, medium and small are faster and lighter.\nPiano model: everything it hears becomes piano.",
+    "@transcriber_muscriptor": {
+        "placeholders": {
+            "size": {
                 "type": "String"
             }
         }

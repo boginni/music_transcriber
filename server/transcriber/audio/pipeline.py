@@ -31,6 +31,7 @@ from .timing import Timing, detect_timing
 Engine = Literal["muscriptor", "piano"]
 Separation = Literal["none", "stems", "instruments"]
 Isolator = Literal["large", "base", "small"]  # SAM Audio size
+MuscriptorSize = Literal["large", "medium", "small"]
 Detector = Literal["large", "base", "small"]  # PE-A-Frame size
 # What MuScriptor is told when transcribing an isolated cut: every chosen
 # instrument (leaked notes get their own label and are dropped), only the
@@ -99,6 +100,7 @@ class Options:
     # cut out instead of detected with separation="instruments".
     hints: tuple[str, ...] = ()
     isolator: Isolator = "large"  # separation="instruments": SAM Audio size
+    muscriptor: MuscriptorSize = "large"  # engine="muscriptor": its size
     # separation="instruments": per instrument, how its cut is labelled
     # (missing: "all").
     labels: tuple[tuple[str, Labels], ...] = ()
@@ -192,7 +194,9 @@ def _transcribe_part(audio: np.ndarray, options: Options, part: str | None) -> l
     instead of guessing between similar ones."""
     if options.engine == "piano":
         return engines.piano_notes(audio)
-    found = engines.muscriptor_notes(audio, options.fast, [part] if part else None)
+    found = engines.muscriptor_notes(
+        audio, options.fast, [part] if part else None, size=options.muscriptor
+    )
     return [e for evs in found.values() for e in evs]
 
 
@@ -218,11 +222,11 @@ def _transcribe_cut(
     if mode != "all":
         # The cut is taken as all `part`, whatever MuScriptor calls a note.
         told = [part] if mode == "own" else None
-        heard = engines.muscriptor_notes(cuts[part], options.fast, told)
+        heard = engines.muscriptor_notes(cuts[part], options.fast, told, size=options.muscriptor)
         notes = [n for ns in heard.values() for n in ns]
         return sorted(notes, key=lambda n: (n["onset_time"], n["midi_note"])), 0
     heard = engines.muscriptor_notes(
-        cuts[part], options.fast, [part, *(p for p in labels if p != part)]
+        cuts[part], options.fast, [part, *(p for p in labels if p != part)], size=options.muscriptor
     )
 
     def spectrum(p: str) -> Spectrum | None:
@@ -240,7 +244,9 @@ def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
     if options.engine == "piano":
         result.parts["piano"] = engines.piano_notes(mix)
     else:
-        result.parts = engines.muscriptor_notes(mix, options.fast, list(options.hints) or None)
+        result.parts = engines.muscriptor_notes(
+            mix, options.fast, list(options.hints) or None, size=options.muscriptor
+        )
     log(f"transcribe ({options.engine}, raw): {sorted(result.parts)}")
 
 

@@ -13,3 +13,13 @@ enum ModelSize {
     _ => null,
   };
 }
+
+/// MuScriptor's sizes (it has no "base").
+enum MuscriptorSize {
+  large,
+  medium,
+  small;
+
+  static MuscriptorSize? fromJson(Object? value) =>
+      MuscriptorSize.values.asNameMap()[value];
+}

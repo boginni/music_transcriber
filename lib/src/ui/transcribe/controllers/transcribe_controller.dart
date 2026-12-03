@@ -192,7 +192,9 @@ class TranscribeController {
 
   /// The project shown, and the part selected.
   ClipChoice? get _choice => switch (store.state) {
-    TranscribeProjectState(:final choice) => choice,
+    TranscribeProjectState(:final choice) ||
+    TranscribeAnalyzeSetupState(:final choice) ||
+    TranscribeSetupState(:final choice) => choice,
     _ => null,
   };
 
@@ -324,6 +326,102 @@ class TranscribeController {
       result.failure.throwError();
     }
     return result.success;
+  }
+
+  /// Before analyzing [range] of the open project: the setup page, to
+  /// pick the detector or use one of the part's earlier analyses.
+  void prepareAnalysis(ClipEntity range) {
+    final previous = _choice;
+    if (previous == null) {
+      return;
+    }
+    playerController.pause();
+    store.state = TranscribeState.analyzeSetup(
+      ClipChoice(previous.project, range),
+      previous.project.analysesOfRange(range),
+    );
+  }
+
+  /// Before transcribing [range] of the open project as it is (raw
+  /// recording, no analysis): the setup page, to pick the models.
+  void prepareRaw(ClipEntity range) {
+    final previous = _choice;
+    if (previous == null) {
+      return;
+    }
+    playerController.pause();
+    final choice = ClipChoice(previous.project, range);
+    store.state = TranscribeState.setup(
+      choice,
+      separation: SeparationMode.none,
+      back: TranscribeState.project(choice),
+    );
+  }
+
+  /// From choosing instruments ([chosen], with [separation]) to the setup
+  /// page: the models and, isolating, how each one is labelled.
+  void prepareChosen(Set<String> chosen, SeparationMode separation) {
+    final state = store.state;
+    if (state is! TranscribeChoosingState) {
+      return;
+    }
+    playerController.pause();
+    final ids = _inDetectionOrder(chosen, state.detection);
+    final byId = {for (final i in state.detection.instruments) i.id: i};
+    store.state = TranscribeState.setup(
+      state.choice,
+      separation: separation,
+      // Back to the same choice.
+      back: TranscribeState.choosing(
+        state.choice,
+        state.clip,
+        state.detection,
+        separation: separation,
+        initial: chosen,
+      ),
+      instruments: [
+        for (final id in ids)
+          byId[id] ?? DetectedInstrumentEntity(id: id, name: id, share: 0),
+      ],
+      detection: state.detection,
+      clip: state.clip,
+    );
+  }
+
+  /// Starts what the setup page shows: the analysis, or the transcription
+  /// with the options picked there ([labels]: per isolated instrument).
+  Future<void> startSetup({Map<String, LabelMode> labels = const {}}) async {
+    switch (store.state) {
+      case TranscribeAnalyzeSetupState(:final choice):
+        await analyzeClip(choice.clip);
+      case final TranscribeSetupState state:
+        optionsStore.separation = state.separation;
+        var options = optionsStore.options(
+          simplify: sheetOptionsStore.simplify,
+        );
+        if (state.detection != null) {
+          options = options.withHints(
+            [for (final i in state.instruments) i.id],
+            labels: state.isolating ? labels : const {},
+          );
+        }
+        store.state = TranscribeState.transcribing(
+          state.choice.project.title,
+          options,
+        );
+        final clip =
+            state.clip ?? await _clipFor(state.choice, state.choice.clip);
+        if (clip != null) {
+          await _transcribeClip(
+            state.choice,
+            clip,
+            options,
+            analysisId: state.detection?.id,
+            before: state,
+          );
+        }
+      default:
+    }
   }
 
   /// Analyzes [range] of the open project (seconds): its instruments, style
@@ -485,12 +583,17 @@ class TranscribeController {
     return [...detected, ...chosen.where((id) => !detected.contains(id))];
   }
 
-  /// Back from choosing instruments to the project, the clip selected.
+  /// One page back: from a setup page to where it was opened from, from
+  /// choosing instruments to the project (the clip selected).
   void backToClip() {
-    final state = store.state;
-    if (state is TranscribeChoosingState) {
-      store.state = TranscribeState.project(state.choice);
-    }
+    store.state = switch (store.state) {
+      TranscribeChoosingState(:final choice) ||
+      TranscribeAnalyzeSetupState(:final choice) => TranscribeState.project(
+        choice,
+      ),
+      TranscribeSetupState(:final back) => back,
+      final other => other,
+    };
   }
 
   /// A new transcription of [clip]; on cancel, [before] is shown again.

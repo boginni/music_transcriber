@@ -91,4 +91,5 @@ def test_given_a_model_measured_then_its_vram_is_remembered_and_shown_with_its_s
     assert again.weights == {"detector:small": 0.8}
     assert again.peak == {"detector:small": 2.5}
     assert models.label("detector") == "PE-A-Frame small (instrument detector)"
-    assert models.label("muscriptor") == "MuScriptor"
+    models.muscriptor_size = "medium"
+    assert models.label("muscriptor") == "MuScriptor medium"

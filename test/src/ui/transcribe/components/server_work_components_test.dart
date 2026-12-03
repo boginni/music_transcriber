@@ -1,3 +1,8 @@
+import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/transcribe_setup_component.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/transcribe_options_store.dart';
+import 'package:music_transcriber/src/ui/transcribe/controllers/transcribe_store.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
@@ -51,6 +56,15 @@ const _detection = InstrumentDetectionEntity(
   ),
 );
 
+final _project = ProjectEntity(
+  id: 'fedcba987654',
+  title: 'song',
+  created: DateTime(2026, 12, 3),
+  duration: const Duration(minutes: 6),
+  peaks: const [0.1, 0.5, 1],
+  url: 'http://s/recording.wav',
+);
+
 const _recording = RecordingEntity(
   id: 'fedcba987654',
   title: 'song',
@@ -81,27 +95,27 @@ void main() {
     'then each is sent its own, the one set apart standing out',
     (tester) async {
       Map<String, LabelMode>? sentLabels;
+      final options = TranscribeOptionsStore();
+      final choice = ClipChoice(_project, _clip);
       await _pump(
         tester,
-        ClipAnalysisComponent(
-          detection: _detection,
-          recording: _recording,
-          clip: _clip,
-          player: PlayerStore(),
-          onPlay: () {},
-          onPause: () {},
-          onSeek: (_) {},
-          separation: SeparationMode.instruments,
-          initial: const {'acoustic_piano', 'violin', 'drums'},
-          fast: false,
-          status: null,
-          onTranscribe: (chosen, mode, {labels = const {}}) =>
-              sentLabels = labels,
+        TranscribeSetupComponent(
+          state: TranscribeSetupState(
+            choice,
+            separation: SeparationMode.instruments,
+            back: TranscribeState.project(choice),
+            instruments: _detection.instruments,
+            detection: _detection,
+          ),
+          options: options,
+          onStart: ({labels = const {}}) => sentLabels = labels,
           onBack: () {},
-          onCancel: () {},
         ),
       );
-      // Every instrument but drums follows the default.
+      // The models are picked here.
+      expect(find.byKey(const ValueKey('isolator')), findsOneWidget);
+      expect(find.byKey(const ValueKey('transcriber')), findsOneWidget);
+      // Every pitched instrument follows the default.
       expect(find.text('Default (All chosen instruments)'), findsNWidgets(2));
 
       await tester.tap(find.byKey(const ValueKey('labels-violin')));
@@ -116,7 +130,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Default (Only itself)'), findsOneWidget); // piano
 
-      await tester.tap(find.text('Transcribe'));
+      await tester.tap(find.byKey(const ValueKey('start-transcription')));
       expect(sentLabels, {
         'acoustic_piano': LabelMode.own,
         'violin': LabelMode.none,
@@ -129,6 +143,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.label_important), findsNothing);
       expect(find.text('Default (No labels)'), findsNWidgets(2));
+
+      // The piano model isn't told instruments: no labelling.
+      await tester.tap(find.byKey(const ValueKey('transcriber')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Piano model').last);
+      await tester.pumpAndSettle();
+      expect(options.engine, TranscriptionEngine.piano);
+      expect(find.byKey(const ValueKey('fast')), findsNothing);
+      final violin = tester.widget<DropdownButton<LabelMode?>>(
+        find.descendant(
+          of: find.byKey(const ValueKey('labels-violin')),
+          matching: find.byType(DropdownButton<LabelMode?>),
+        ),
+      );
+      expect(violin.onChanged, isNull);
     },
   );
 
@@ -154,8 +183,7 @@ void main() {
           initial: _detection.recommended!.instruments.toSet(),
           fast: false,
           status: null,
-          onTranscribe: (chosen, mode, {labels = const {}}) =>
-              sent = (chosen, mode),
+          onTranscribe: (chosen, mode) => sent = (chosen, mode),
           onBack: () {},
           onCancel: () {},
         ),

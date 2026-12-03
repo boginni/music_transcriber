@@ -43,7 +43,7 @@ def piano_notes(audio: np.ndarray) -> list[NoteEvent]:
 
 
 def muscriptor_notes(
-    audio: np.ndarray, fast: bool = False, instruments: list[str] | None = None
+    audio: np.ndarray, fast: bool = False, instruments: list[str] | None = None, size: str = "large",
 ) -> dict[str, list[NoteEvent]]:
     """MuScriptor on stereo SR audio, grouped by its instrument labels
     (e.g. "acoustic_piano", "voice", "electric_bass"). Drums are left out:
@@ -66,7 +66,7 @@ def muscriptor_notes(
         options["instruments"] = instruments
     models.use("muscriptor")
     duration, heard = audio.shape[1] / SR, 0.0
-    for ev in models.muscriptor().transcribe((torch.from_numpy(audio), SR), **options):
+    for ev in models.muscriptor(size).transcribe((torch.from_numpy(audio), SR), **options):
         if not isinstance(ev, NoteEndEvent):
             continue
         heard = max(heard, ev.start_event.start_time)  # batched chunks come out of order

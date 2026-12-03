@@ -21,6 +21,7 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
     required super.fast,
     super.isolator,
     super.labels,
+    super.muscriptor,
     required super.hints,
     required super.parts,
   });
@@ -44,6 +45,7 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
       ),
       fast: json['fast'] as bool? ?? false,
       isolator: ModelSize.fromJson(json['isolator']),
+      muscriptor: MuscriptorSize.fromJson(json['muscriptor']),
       labels: {
         for (final MapEntry(:key, :value)
             in (json['labels'] as Map? ?? const {}).entries)

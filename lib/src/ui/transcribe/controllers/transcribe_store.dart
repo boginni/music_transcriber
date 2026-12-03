@@ -1,6 +1,7 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
@@ -70,6 +71,20 @@ sealed class TranscribeState {
     required SeparationMode separation,
     required Set<String> initial,
   }) = TranscribeChoosingState;
+
+  factory TranscribeState.analyzeSetup(
+    ClipChoice choice,
+    List<AnalysisSummaryEntity> previous,
+  ) = TranscribeAnalyzeSetupState;
+
+  factory TranscribeState.setup(
+    ClipChoice choice, {
+    required SeparationMode separation,
+    required TranscribeState back,
+    List<DetectedInstrumentEntity> instruments,
+    InstrumentDetectionEntity? detection,
+    ProjectClipEntity? clip,
+  }) = TranscribeSetupState;
 
   factory TranscribeState.loadingSheet() = TranscribeLoadingSheetState;
 
@@ -145,6 +160,49 @@ class TranscribeChoosingState extends TranscribeState {
 
   /// Instruments ticked to begin with.
   final Set<String> initial;
+}
+
+/// Before analyzing the selected part: which detector listens, or one of
+/// the part's earlier analyses to use instead.
+class TranscribeAnalyzeSetupState extends TranscribeState {
+  const TranscribeAnalyzeSetupState(this.choice, this.previous);
+
+  final ClipChoice choice;
+
+  /// Analyses already made of the part, newest first.
+  final List<AnalysisSummaryEntity> previous;
+}
+
+/// Before transcribing: which models, fast mode and, isolating, how each
+/// instrument is labelled.
+class TranscribeSetupState extends TranscribeState {
+  const TranscribeSetupState(
+    this.choice, {
+    required this.separation,
+    required this.back,
+    this.instruments = const [],
+    this.detection,
+    this.clip,
+  });
+
+  /// `choice.clip` is the part to transcribe.
+  final ClipChoice choice;
+  final SeparationMode separation;
+
+  /// Where "back" goes (the project, or choosing instruments).
+  final TranscribeState back;
+
+  /// Chosen from the analysis, most present first (empty: transcribing
+  /// the raw part right away).
+  final List<DetectedInstrumentEntity> instruments;
+
+  /// The analysis it follows, if any.
+  final InstrumentDetectionEntity? detection;
+
+  /// The part as a saved clip (null: saved when starting).
+  final ProjectClipEntity? clip;
+
+  bool get isolating => separation == SeparationMode.instruments;
 }
 
 /// Reopening or re-scoring: no AI, seconds.

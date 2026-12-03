@@ -5,12 +5,12 @@ import 'package:flutter/services.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
-import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/gpu_status_component.dart';
 import '../components/clip_analysis_component.dart';
 import '../components/library_list_component.dart';
+import '../components/analyze_setup_component.dart';
 import '../components/player_panel_component.dart';
 import '../components/project_component.dart';
 import '../components/recording_clip_component.dart';
@@ -19,7 +19,7 @@ import '../components/score/score_view_component.dart';
 import '../components/sheet_header_component.dart';
 import '../components/sheet_options_bar_component.dart';
 import '../components/transcribe_failure_component.dart';
-import '../components/transcribe_options_bar_component.dart';
+import '../components/transcribe_setup_component.dart';
 import '../components/transcribe_progress_component.dart';
 import '../components/transcribe_welcome_component.dart';
 import '../components/transport_component.dart';
@@ -178,34 +178,17 @@ class _TranscribePageState extends State<TranscribePage> {
     TranscribeProjectState() ||
     TranscribeDetectingState() ||
     TranscribeChoosingState() ||
+    TranscribeAnalyzeSetupState() ||
+    TranscribeSetupState() ||
     TranscribeTranscribingState() => true,
     _ => false,
   };
 
-  /// Analyzes [range], unless the user opens one of its earlier analyses.
-  Future<void> _analyze(ProjectEntity project, ClipEntity range) async {
-    final previous = analysesOfRange(project, range);
-    if (previous.isEmpty) {
-      return controller.analyzeClip(range);
-    }
-    final answer = await askPreviousAnalysis(
-      context,
-      previous: previous,
-      detector: detectorLabel(context, controller.optionsStore.detector),
-    );
-    switch (answer) {
-      case null:
-        return;
-      case (open: final analysis?):
-        return controller.openAnalysis(analysis);
-      case (open: null):
-        return controller.analyzeClip(range);
-    }
-  }
-
   String? get _projectTitle => switch (store.state) {
     TranscribeProjectState(:final choice) ||
-    TranscribeChoosingState(:final choice) => choice.project.title,
+    TranscribeChoosingState(:final choice) ||
+    TranscribeAnalyzeSetupState(:final choice) ||
+    TranscribeSetupState(:final choice) => choice.project.title,
     _ => null,
   };
 
@@ -231,17 +214,7 @@ class _TranscribePageState extends State<TranscribePage> {
           title: Text(_projectTitle ?? l10n.projects),
           actions: [_gpu(), const SizedBox(width: 16)],
         ),
-        body: Column(
-          crossAxisAlignment: .stretch,
-          children: [
-            TranscribeOptionsBarComponent(
-              store: controller.optionsStore,
-              enabled: !busy,
-            ),
-            const Divider(height: 1),
-            Expanded(child: body()),
-          ],
-        ),
+        body: body(),
       );
     }
     final history = sheet?.history;
@@ -377,7 +350,7 @@ class _TranscribePageState extends State<TranscribePage> {
         selected: choice.clip,
         actions: _projectActions,
         waveform: ListenableBuilder(
-          listenable: Listenable.merge([player.store, controller.optionsStore]),
+          listenable: player.store,
           builder: (context, child) => RecordingClipComponent(
             // A clip picked from the list replaces the selection.
             key: ValueKey(
@@ -391,8 +364,8 @@ class _TranscribePageState extends State<TranscribePage> {
             onSkip: player.skip,
             onSeek: player.seek,
             onPlayClip: (clip) => player.playRange(clip.start, clip.end),
-            onAnalyze: (range) => _analyze(choice.project, range),
-            onTranscribeRaw: controller.transcribeRaw,
+            onAnalyze: controller.prepareAnalysis,
+            onTranscribeRaw: controller.prepareRaw,
           ),
         ),
       ),
@@ -424,10 +397,26 @@ class _TranscribePageState extends State<TranscribePage> {
           initial: state.initial,
           fast: controller.optionsStore.fast,
           status: statusStore.status,
-          onTranscribe: controller.transcribeChosen,
+          onTranscribe: controller.prepareChosen,
           onBack: controller.backToClip,
           onCancel: controller.backToClip,
         ),
+      ),
+      TranscribeAnalyzeSetupState(:final choice, :final previous) =>
+        AnalyzeSetupComponent(
+          clip: choice.clip,
+          previous: previous,
+          options: controller.optionsStore,
+          onStart: controller.startSetup,
+          onUse: controller.openAnalysis,
+          onBack: controller.backToClip,
+        ),
+      final TranscribeSetupState state => TranscribeSetupComponent(
+        key: ValueKey(state),
+        state: state,
+        options: controller.optionsStore,
+        onStart: controller.startSetup,
+        onBack: controller.backToClip,
       ),
       TranscribeLoadingSheetState() => const TranscribeProgressComponent(),
       TranscribeFailureState(:final failure) => TranscribeFailureComponent(

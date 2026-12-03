@@ -221,8 +221,7 @@
     "detector_small": "PE-A-Frame small",
     "detector_tooltip": "Qual PE-A-Frame escuta ao analisar uma parte (quais instrumentos tocam, qual estilo).\nLarge é o mais preciso; base e small carregam mais rápido e usam menos VRAM.",
     "previous_analyses_title": "Já analisada",
-    "previous_analyses_content": "Esta parte já tem análises: abra uma ou analise de novo.",
-    "analyze_again": "Analisar de novo ({detector})",
+    "previous_analyses_content": "Análises anteriores desta parte: use uma em vez de analisar de novo.",
     "model_loading_memory": "Carregando {model}: {memory} de VRAM",
     "model_working_memory": "{model} trabalhando: {memory} de VRAM",
     "labels_default": "Rótulos para cada instrumento:",
@@ -230,5 +229,14 @@
     "labels_own": "Só ele mesmo",
     "labels_none": "Sem rótulos",
     "labels_by_default": "Padrão ({mode})",
-    "labels_tooltip": "O que o MuScriptor recebe ao transcrever cada instrumento isolado.\nTodos os escolhidos: notas que vazaram de outro instrumento recebem o nome dele e são descartadas.\nSó ele mesmo: toda nota é escrita como este instrumento.\nSem rótulos: o MuScriptor nomeia as notas livremente, e todas vão para este instrumento.\nCada instrumento pode ser diferente deste padrão."
+    "labels_tooltip": "O que o MuScriptor recebe ao transcrever cada instrumento isolado.\nTodos os escolhidos: notas que vazaram de outro instrumento recebem o nome dele e são descartadas.\nSó ele mesmo: toda nota é escrita como este instrumento.\nSem rótulos: o MuScriptor nomeia as notas livremente, e todas vão para este instrumento.\nCada instrumento pode ser diferente deste padrão.",
+    "analyze_setup_title": "Analisar esta parte",
+    "start_analysis": "Iniciar análise",
+    "use_analysis": "Usar esta",
+    "transcribe_setup_title": "Transcrever",
+    "instruments_named_title": "Instrumentos informados ao motor",
+    "transcriber_label": "Transcritor:",
+    "transcriber_muscriptor": "MuScriptor {size}",
+    "transcriber_piano": "Modelo de piano",
+    "transcriber_tooltip": "Qual modelo escreve as notas.\nMuScriptor: qualquer instrumento; large é o mais preciso, medium e small são mais rápidos e leves.\nModelo de piano: tudo o que ouve vira piano."
 }

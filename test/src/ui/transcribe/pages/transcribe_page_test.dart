@@ -54,6 +54,9 @@ class FakeAddClipParams extends Fake implements AddClipParamsEntity {}
 
 class FakeAnalyzeClipParams extends Fake implements AnalyzeClipParamsEntity {}
 
+class FakeTranscribeClipParams extends Fake
+    implements TranscribeClipParamsEntity {}
+
 const _detection = InstrumentDetectionEntity(
   id: 'a0000001',
   title: 'Song',
@@ -77,6 +80,7 @@ void main() {
     registerFallbackValue(FakeSynthesizeParams());
     registerFallbackValue(FakeAddClipParams());
     registerFallbackValue(FakeAnalyzeClipParams());
+    registerFallbackValue(FakeTranscribeClipParams());
   });
 
   setUp(() {
@@ -290,8 +294,8 @@ void main() {
   testWidgets(
     'given a part analyzed before '
     'when analyzing it '
-    'then the earlier analysis can be opened, or it is analyzed again '
-    'with the detector chosen',
+    'then a setup page offers its earlier analysis, or a new one with the '
+    'detector chosen there',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 1600);
       tester.view.devicePixelRatio = 1;
@@ -319,11 +323,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Song'));
       await tester.pumpAndSettle();
+      // The project page has no model options of its own.
+      expect(find.byKey(const ValueKey('detector')), findsNothing);
+      expect(find.byKey(const ValueKey('fast')), findsNothing);
 
       await tester.tap(find.text('Analyze this part'));
       await tester.pumpAndSettle();
-      expect(find.text('Already analyzed'), findsOneWidget);
-      await tester.tap(find.text('First look').last);
+      expect(find.byKey(const ValueKey('detector')), findsOneWidget);
+      verifyNever(() => repository.analyzeClip(any()));
+      await tester.tap(find.byKey(const ValueKey('use-a0000001')));
       await tester.pumpAndSettle();
       verify(
         () => repository.getAnalysis('p00000000001', 'a0000001'),
@@ -332,15 +340,72 @@ void main() {
 
       controller.backToClip();
       await tester.pumpAndSettle();
-      controller.optionsStore.detector = ModelSize.small;
       await tester.tap(find.text('Analyze this part'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('analyze-again')));
+      await tester.tap(find.byKey(const ValueKey('detector')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PE-A-Frame small').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-analysis')));
       await tester.pumpAndSettle();
       final params =
           verify(() => repository.analyzeClip(captureAny())).captured.single
               as AnalyzeClipParamsEntity;
       expect(params.detector, ModelSize.small);
+    },
+  );
+
+  testWidgets(
+    'given a part '
+    'when transcribed raw '
+    'then a setup page picks the transcriber before it starts',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      when(() => repository.addClip(any())).thenAnswer(
+        (_) async => const Result.success(
+          ProjectClipEntity(
+            id: 'c0000001',
+            start: Duration.zero,
+            end: Duration(seconds: 95),
+          ),
+        ),
+      );
+      when(() => repository.transcribeClip(any())).thenAnswer(
+        (_) async => Result.success(
+          SheetModel.fromJson(sheetJson(), baseUrl: 'http://s'),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => TranscribePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Transcribe raw'));
+      await tester.pumpAndSettle();
+      verifyNever(() => repository.transcribeClip(any()));
+      expect(find.byKey(const ValueKey('isolator')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('transcriber')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('MuScriptor small').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('fast')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('start-transcription')));
+      await tester.pumpAndSettle();
+
+      final params =
+          verify(() => repository.transcribeClip(captureAny())).captured.single
+              as TranscribeClipParamsEntity;
+      expect(params.options.separation, SeparationMode.none);
+      expect(params.options.muscriptor, MuscriptorSize.small);
+      expect(params.options.fast, isTrue);
+      expect(params.analysisId, isNull);
     },
   );
 }

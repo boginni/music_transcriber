@@ -7,78 +7,11 @@ import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../app/extensions/context_extensions.dart';
-import 'clip_analysis_component.dart';
 import 'library_list_component.dart';
 import 'recording_clip_component.dart';
 import 'separation_mode_l10n.dart';
-import 'transcribe_options_bar_component.dart';
-import 'transcription_engine_l10n.dart';
-
-/// The analyses already made of [range] in [project] (the server keeps one
-/// clip per range, to 50 ms), newest first.
-List<AnalysisSummaryEntity> analysesOfRange(
-  ProjectEntity project,
-  ClipEntity range,
-) {
-  const near = Duration(milliseconds: 50);
-  bool close(Duration a, Duration b) => (a - b).abs() <= near;
-  return [
-    for (final clip in project.clips)
-      if (close(clip.start, range.start) && close(clip.end, range.end))
-        ...project.analysesOf(clip.id),
-  ];
-}
-
-/// Asks whether to open one of the [previous] analyses of a part or to
-/// analyze it again with [detector]: `(open: the analysis picked)`,
-/// `(open: null)` to analyze again, or null when cancelled.
-Future<({AnalysisSummaryEntity? open})?> askPreviousAnalysis(
-  BuildContext context, {
-  required List<AnalysisSummaryEntity> previous,
-  required String detector,
-}) {
-  final l10n = context.l10n;
-  return showDialog<({AnalysisSummaryEntity? open})>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(l10n.previous_analyses_title),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            Text(l10n.previous_analyses_content),
-            const SizedBox(height: 8),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final a in previous)
-                    AnalysisTileComponent(
-                      analysis: a,
-                      onTap: () => Navigator.pop(context, (open: a)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('analyze-again'),
-          onPressed: () => Navigator.pop(context, (open: null)),
-          child: Text(l10n.analyze_again(detector)),
-        ),
-      ],
-    ),
-  );
-}
+import 'model_pickers_component.dart';
+import 'transcribe_setup_component.dart';
 
 /// What the project page asks of its owner.
 class ProjectActions {
@@ -363,9 +296,13 @@ class AnalysisTileComponent extends StatelessWidget {
     required this.analysis,
     this.actions,
     this.onTap,
+    this.trailing,
   });
 
   final AnalysisSummaryEntity analysis;
+
+  /// Instead of the rename / delete menu.
+  final Widget? trailing;
 
   /// Open, rename and delete; null: only [onTap], no menu.
   final ProjectActions? actions;
@@ -420,12 +357,14 @@ class AnalysisTileComponent extends StatelessWidget {
         ].join(' · '),
       ),
       onTap: onTap ?? () => actions?.onOpenAnalysis(analysis),
-      trailing: actions == null
-          ? null
-          : _ItemMenu(
-              onRename: () => _rename(context),
-              onDelete: () => _delete(context),
-            ),
+      trailing:
+          trailing ??
+          (actions == null
+              ? null
+              : _ItemMenu(
+                  onRename: () => _rename(context),
+                  onDelete: () => _delete(context),
+                )),
     );
   }
 }
@@ -441,7 +380,7 @@ class TranscriptionTileComponent extends StatelessWidget {
   final ProjectActions actions;
 
   String _settings(BuildContext context) => [
-    job.engine.shortLabel(context),
+    transcriberLabel(context, job.engine, job.muscriptor),
     job.separation.shortLabel(context),
     if (job.isolator case final size?) isolatorLabel(context, size),
     if (job.fast) context.l10n.mode_fast,

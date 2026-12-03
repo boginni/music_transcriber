@@ -18,6 +18,7 @@ class TranscribeOptionsStore extends ChangeNotifier
   bool _fast = false;
   ModelSize _isolator = ModelSize.large;
   ModelSize _detector = ModelSize.large;
+  MuscriptorSize _muscriptor = MuscriptorSize.large;
   final Set<String> _hints = {};
   List<InstrumentHintEntity> _availableHints = const [];
   PickedFileEntity? _file;
@@ -33,6 +34,14 @@ class TranscribeOptionsStore extends ChangeNotifier
 
   /// Which PE-A-Frame analyzes.
   ModelSize get detector => _detector;
+
+  /// MuScriptor's size, when it transcribes.
+  MuscriptorSize get muscriptor => _muscriptor;
+
+  set muscriptor(MuscriptorSize value) {
+    _muscriptor = value;
+    notifyListeners();
+  }
 
   set detector(ModelSize value) {
     _detector = value;
@@ -100,6 +109,7 @@ class TranscribeOptionsStore extends ChangeNotifier
       fast: _engine == TranscriptionEngine.muscriptor && _fast,
       hints: hintsApply ? _hints.toList() : const [],
       isolator: _isolator,
+      muscriptor: _muscriptor,
     );
   }
 }

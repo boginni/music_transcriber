@@ -23,7 +23,7 @@ import urllib.request
 
 import torch
 
-from ..config import DETECTOR_MODELS, ISOLATOR_MODELS, MODELS_DIR, MUSCRIPTOR_MODEL
+from ..config import DETECTOR_MODELS, ISOLATOR_MODELS, MODELS_DIR
 from ..progress import progress
 
 DEVICE = "cuda"
@@ -37,6 +37,11 @@ class GpuUnavailable(Exception):
 
 class NotEnoughGpuMemory(Exception):
     pass
+
+
+class ModelUnavailable(Exception):
+    """A model's weights can't be downloaded (e.g. its license isn't
+    accepted on Hugging Face yet)."""
 
 # VRAM each model needs while working (weights + activations), in GB,
 # measured on an RTX 5070 Ti with the large models in bfloat16.
@@ -53,7 +58,7 @@ WORKING_SET_GB = {
 MODEL_NAMES = {
     "detector": "PE-A-Frame {size} (instrument detector)",
     "isolator": "SAM Audio {size} (instrument isolator)",
-    "muscriptor": "MuScriptor",
+    "muscriptor": "MuScriptor {size}",
     "separator": "Demucs",
     "piano": "piano model",
 }
@@ -118,6 +123,7 @@ class _Models:
         self.available_gb = lambda: _available_gb()  # tests replace it
         self.isolator_size: str | None = None  # the SAM Audio size loaded
         self.detector_size: str | None = None  # the PE-A-Frame size loaded
+        self.muscriptor_size: str | None = None  # the MuScriptor size loaded
         self.vram = _VramLog(MODELS_DIR / "vram.json")
         self._loading: tuple[str, float] | None = None  # model, VRAM before it
         self._active: str | None = None  # the model the current stage uses
@@ -263,9 +269,10 @@ class _Models:
         """Demucs htdemucs_6s: six fixed stems."""
         return self._get("separator", _load_separator)
 
-    def muscriptor(self):
+    def muscriptor(self, size: str = "large"):
         """MuScriptor (Kyutai/Mirelo 2026): multi-instrument transcription."""
-        return self._get("muscriptor", _load_muscriptor)
+        self._keep_size("muscriptor", size)
+        return self._get("muscriptor", lambda: _load_muscriptor(size))
 
     def detector(self, size: str = "large"):
         """PE-A-Frame (Meta 2025): (model, transform), audio frames vs. text.
@@ -364,7 +371,7 @@ def _load_separator():
     return get_model("htdemucs_6s").to(DEVICE).eval()
 
 
-def _load_muscriptor():
+def _load_muscriptor(size: str):
     import muscriptor.transcription_model as tm
     from muscriptor import TranscriptionModel
 
@@ -374,10 +381,17 @@ def _load_muscriptor():
         load_file = tm.load_file
         tm.load_file = lambda path, device: load_file(path, device="cpu")
         tm.load_file._on_cpu = True
-    print(f"Loading MuScriptor ({MUSCRIPTOR_MODEL}) on {DEVICE}...")
-    return TranscriptionModel.load_model(
-        MUSCRIPTOR_MODEL, device=DEVICE, dtype="bfloat16"
-    )
+    from muscriptor.utils.download import ModelDownloadError
+
+    print(f"Loading MuScriptor ({size}) on {DEVICE}...")
+    try:
+        return TranscriptionModel.load_model(size, device=DEVICE, dtype="bfloat16")
+    except ModelDownloadError as e:
+        raise ModelUnavailable(
+            f"MuScriptor {size} can't be downloaded: accept its license at "
+            f"https://huggingface.co/MuScriptor/muscriptor-{size} (logged in as the "
+            "account this server uses), then retry."
+        ) from e
 
 
 def _load_detector(name: str):

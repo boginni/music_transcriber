@@ -5,6 +5,8 @@ import 'package:music_transcriber/src/domain/dto/entities/picked_file_entity.dar
 import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
@@ -651,6 +653,53 @@ void main() {
         expect(params.options.separation, SeparationMode.instruments);
         expect(params.options.hints, ['acoustic_piano', 'drums']);
         expect(params.options.fast, isTrue);
+        expect(controller.store.state, isA<TranscribeReadyState>());
+      },
+    );
+
+    test(
+      'given instruments chosen '
+      'when going on to transcribe '
+      'then the setup page comes first, back keeps the choice, and starting '
+      'sends the models and labels picked there',
+      () async {
+        await controller.createProject('Audio');
+        await controller.analyzeClip(_clip);
+
+        controller.prepareChosen({
+          'drums',
+          'acoustic_piano',
+        }, SeparationMode.instruments);
+        var setup = controller.store.state as TranscribeSetupState;
+        expect(setup.instruments.map((i) => i.id), ['acoustic_piano', 'drums']);
+        verifyNever(() => repository.transcribeClip(any()));
+
+        controller.backToClip();
+        final choosing = controller.store.state as TranscribeChoosingState;
+        expect(choosing.initial, {'drums', 'acoustic_piano'});
+
+        controller.prepareChosen({
+          'acoustic_piano',
+        }, SeparationMode.instruments);
+        setup = controller.store.state as TranscribeSetupState;
+        controller.optionsStore
+          ..isolator = ModelSize.small
+          ..muscriptor = MuscriptorSize.medium;
+        await controller.startSetup(
+          labels: const {'acoustic_piano': LabelMode.own},
+        );
+
+        final params =
+            verify(
+                  () => repository.transcribeClip(captureAny()),
+                ).captured.single
+                as TranscribeClipParamsEntity;
+        expect(params.clipId, _projectClip.id);
+        expect(params.analysisId, _detection.id);
+        expect(params.options.hints, ['acoustic_piano']);
+        expect(params.options.labels, {'acoustic_piano': LabelMode.own});
+        expect(params.options.isolator, ModelSize.small);
+        expect(params.options.muscriptor, MuscriptorSize.medium);
         expect(controller.store.state, isA<TranscribeReadyState>());
       },
     );

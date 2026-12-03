@@ -9,7 +9,7 @@ MODELS_DIR = ROOT / "models"
 
 SR = 44100  # working rate for recordings, stems and beat tracking
 
-MUSCRIPTOR_MODEL = os.environ.get("MUSCRIPTOR_MODEL", "large")  # small | medium | large
+MUSCRIPTOR_MODEL = os.environ.get("MUSCRIPTOR_MODEL", "large")  # default size: small | medium | large
 # PE-A-Frame sizes, chosen per analysis; DETECTOR is the default.
 DETECTOR_MODELS = {"large": "pe-a-frame-large", "base": "pe-a-frame-base", "small": "pe-a-frame-small"}
 DETECTOR = os.environ.get("DETECTOR", "large")

@@ -1,4 +1,5 @@
 import '../../../../domain/dto/entities/transcription/label_mode.dart';
+import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -11,6 +12,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     super.hints,
     super.isolator,
     super.labels,
+    super.muscriptor,
   });
 
   factory TranscriptionOptionsModel.fromEntity(
@@ -24,6 +26,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       hints: entity.hints,
       isolator: entity.isolator,
       labels: entity.labels,
+      muscriptor: entity.muscriptor,
     );
   }
 
@@ -34,6 +37,8 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       'separation': separation.name,
       'simplify': simplify.toString(),
       'fast': fast.toString(),
+      if (engine == TranscriptionEngine.muscriptor)
+        'muscriptor': muscriptor.name,
       if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
       if (separation == SeparationMode.instruments) ...{
         'isolator': isolator.name,

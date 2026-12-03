@@ -135,8 +135,9 @@ def test_given_instruments_chosen_from_an_analysis_then_exactly_those_are_isolat
     assert r.status_code == 200, r.text
     (options,) = pipeline.calls
     assert options.hints == ("acoustic_piano", "drums") and options.fast
-    assert options.isolator == "small"
-    assert _get(client, p)["transcriptions"][0]["isolator"] == "small"
+    assert options.isolator == "small" and options.muscriptor == "large"
+    summary = _get(client, p)["transcriptions"][0]
+    assert summary["isolator"] == "small" and summary["muscriptor"] == "large"
     detected = {d["id"]: d["share"] for d in r.json()["detected"]}
     assert detected == {"acoustic_piano": 0.9, "drums": 0.8}
     assert r.json()["analysis"] == analysis["id"]
@@ -156,6 +157,17 @@ def test_given_labels_per_instrument_then_they_reach_the_pipeline_and_are_kept(c
     r = transcribe(client, p, clip_of(client, p), separation="instruments",
                    instruments="violin", labels="violin:loud")
     assert r.status_code == 400
+
+
+def test_given_a_muscriptor_size_then_it_is_used_and_kept(client, pipeline):
+    p = new_project(client)
+
+    transcribe(client, p, clip_of(client, p), separation="none", muscriptor="small")
+    transcribe(client, p, clip_of(client, p), separation="none", engine="piano", muscriptor="small")
+
+    assert [o.muscriptor for o in pipeline.calls] == ["small", "small"]
+    # The piano model has no MuScriptor size; newest first.
+    assert [t["muscriptor"] for t in _get(client, p)["transcriptions"]] == [None, "small"]
 
 
 def test_given_an_unknown_isolator_then_it_is_refused(client):

@@ -85,6 +85,18 @@ class ProjectEntity {
       if (a.clipId == clipId) a,
   ];
 
+  /// The analyses already made of [range] (the server keeps one clip per
+  /// range, to 50 ms), newest first.
+  List<AnalysisSummaryEntity> analysesOfRange(ClipEntity range) {
+    const near = Duration(milliseconds: 50);
+    bool close(Duration a, Duration b) => (a - b).abs() <= near;
+    return [
+      for (final clip in clips)
+        if (close(clip.start, range.start) && close(clip.end, range.end))
+          ...analysesOf(clip.id),
+    ];
+  }
+
   List<TranscriptionJobEntity> transcriptionsOf(String clipId) => [
     for (final t in transcriptions)
       if (t.clipId == clipId) t,

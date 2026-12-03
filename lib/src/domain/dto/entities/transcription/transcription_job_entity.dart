@@ -25,6 +25,9 @@ class TranscriptionJobEntity {
   /// Instruments (names) whose cut wasn't labelled with every chosen one.
   final Map<String, LabelMode> labels;
 
+  /// MuScriptor's size (null: the piano model transcribed).
+  final MuscriptorSize? muscriptor;
+
   /// Instruments the user named (names).
   final List<String> hints;
 
@@ -51,6 +54,7 @@ class TranscriptionJobEntity {
     required this.fast,
     this.isolator,
     this.labels = const {},
+    this.muscriptor,
     required this.hints,
     required this.parts,
     this.clip,

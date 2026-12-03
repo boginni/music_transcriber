@@ -42,6 +42,9 @@ class TranscriptionOptionsEntity {
   /// to MuScriptor (missing: [LabelMode.all]).
   final Map<String, LabelMode> labels;
 
+  /// [TranscriptionEngine.muscriptor]: which size.
+  final MuscriptorSize muscriptor;
+
   const TranscriptionOptionsEntity({
     this.engine = TranscriptionEngine.muscriptor,
     this.separation = SeparationMode.instruments,
@@ -50,6 +53,7 @@ class TranscriptionOptionsEntity {
     this.hints = const [],
     this.isolator = ModelSize.large,
     this.labels = const {},
+    this.muscriptor = MuscriptorSize.large,
   });
 
   TranscriptionOptionsEntity withHints(
@@ -63,6 +67,7 @@ class TranscriptionOptionsEntity {
     hints: hints,
     isolator: isolator,
     labels: labels ?? this.labels,
+    muscriptor: muscriptor,
   );
 }
 

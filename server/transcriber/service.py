@@ -418,6 +418,7 @@ class TranscriberService:
             fast=options.fast,
             hints=list(options.hints) if _hints_apply(options) else [],
             isolator=options.isolator if options.separation == "instruments" else None,
+            muscriptor=options.muscriptor if options.engine == "muscriptor" else None,
             labels={p: m for p, m in options.labels if m != "all"}
             if options.separation == "instruments" else {},
             timing=result.timing,
@@ -602,6 +603,7 @@ def _job_summary(j: Job) -> dict:
         "separation": j.separation,
         "fast": j.fast,
         "isolator": j.isolator,
+        "muscriptor": j.muscriptor,
         "labels": {spec_for(p).name: m for p, m in j.labels.items()},
         "hints": [spec_for(h).name for h in j.hints],
         "parts": [spec_for(p).name for p in score_order(j.parts)],
