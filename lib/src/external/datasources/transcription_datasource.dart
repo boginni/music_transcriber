@@ -197,9 +197,17 @@ class TranscriptionDatasource {
     ];
   }
 
-  Future<SheetEntity> runStep(String jobId, String stepId) async {
+  Future<SheetEntity> runStep(
+    String jobId,
+    String stepId, {
+    double? value,
+  }) async {
     return _sheet(
-      await dio.post('/jobs/$jobId/steps/$stepId', options: _transcribing),
+      await dio.post(
+        '/jobs/$jobId/steps/$stepId',
+        data: value == null ? null : FormData.fromMap({'value': '$value'}),
+        options: _transcribing,
+      ),
     );
   }
 

@@ -450,10 +450,16 @@ class TranscriberService:
     def steps() -> list[dict]:
         """The post-processing steps that can be run on a job."""
         return [
-            {"id": k, "name": s.name, "description": s.description} for k, s in STEPS.items()
+            {
+                "id": k,
+                "name": s.name,
+                "description": s.description,
+                "setting": s.setting.to_json() if s.setting else None,
+            }
+            for k, s in STEPS.items()
         ]
 
-    def run_step(self, job_id: str, step_id: str) -> dict:
+    def run_step(self, job_id: str, step_id: str, value: float | None = None) -> dict:
         """Runs a post-processing step on the current notes (seconds, no
         AI): a new version of them, and the sheet rebuilt."""
         step = STEPS.get(step_id)
@@ -464,7 +470,8 @@ class TranscriberService:
         progress.begin(job.title, [Step("cleanup", None, 1.0)])
         try:
             progress.step("cleanup")
-            parts = step.run(job, self.store, job.parts)
+            setting = step.setting.clamp(value) if step.setting else None
+            parts = step.run(job, self.store, job.parts, setting)
         finally:
             progress.end()
         self.history.add(job_id, history, step_id, parts)

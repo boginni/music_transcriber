@@ -730,5 +730,26 @@
                 "type": "int"
             }
         }
+    },
+    "step_remove_quiet": "Remove quiet notes",
+    "step_remove_quiet_tooltip": "Removes notes much quieter in their part's audio than its loud notes. In an isolated part these are mostly other instruments leaking in (a guitar under a violin).",
+    "step_remove_quiet_value": "Notes {db} dB or more quieter than the part's loud notes",
+    "step_remove_strays": "Remove stray octaves",
+    "step_remove_strays_tooltip": "Removes notes far above or below where the part mostly plays (e.g. 3–4 octaves up): harmonics or noise detected as notes.",
+    "step_remove_strays_value": "Notes more than {octaves} octaves away from where the part mostly plays",
+    "run_step": "Run",
+    "@step_remove_quiet_value": {
+        "placeholders": {
+            "db": {
+                "type": "String"
+            }
+        }
+    },
+    "@step_remove_strays_value": {
+        "placeholders": {
+            "octaves": {
+                "type": "String"
+            }
+        }
     }
 }

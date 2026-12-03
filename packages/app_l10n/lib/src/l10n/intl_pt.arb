@@ -261,5 +261,12 @@
     "manual_content": "Marque os instrumentos que tocam nesta parte.",
     "instruments_to_isolate_manual": "Instrumentos para isolar",
     "instruments_chosen": "{count} escolhidos",
-    "filter_instruments": "Filtrar instrumentos"
+    "filter_instruments": "Filtrar instrumentos",
+    "step_remove_quiet": "Remover notas fracas",
+    "step_remove_quiet_tooltip": "Remove notas muito mais baixas no áudio da parte do que as notas fortes dela. Numa parte isolada, são em geral outros instrumentos vazando (uma guitarra sob um violino).",
+    "step_remove_quiet_value": "Notas {db} dB ou mais abaixo das notas fortes da parte",
+    "step_remove_strays": "Remover oitavas soltas",
+    "step_remove_strays_tooltip": "Remove notas muito acima ou abaixo de onde a parte costuma tocar (ex.: 3–4 oitavas acima): harmônicos ou ruído detectados como notas.",
+    "step_remove_strays_value": "Notas a mais de {octaves} oitavas de onde a parte costuma tocar",
+    "run_step": "Executar"
 }

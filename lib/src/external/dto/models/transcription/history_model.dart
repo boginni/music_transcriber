@@ -38,11 +38,23 @@ class StepModel extends StepEntity {
     required super.id,
     required super.name,
     required super.description,
+    super.setting,
   });
 
   factory StepModel.fromJson(Map<String, dynamic> json) => StepModel(
     id: json['id'] as String,
     name: json['name'] as String,
     description: json['description'] as String,
+    setting: switch (json['setting']) {
+      final Map<String, dynamic> s => StepSettingEntity(
+        label: s['label'] as String,
+        unit: s['unit'] as String,
+        min: (s['min'] as num).toDouble(),
+        max: (s['max'] as num).toDouble(),
+        defaultValue: (s['default'] as num).toDouble(),
+        step: (s['step'] as num).toDouble(),
+      ),
+      _ => null,
+    },
   );
 }

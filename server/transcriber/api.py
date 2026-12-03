@@ -315,9 +315,15 @@ def list_steps(s: TranscriberService = Depends(service)):
 
 
 @app.post("/jobs/{job_id}/steps/{step_id}")
-def run_step(job_id: str, step_id: str, s: TranscriberService = Depends(service)):
+def run_step(
+    job_id: str,
+    step_id: str,
+    # The step's setting (see GET /steps), e.g. 24 dB; empty: its default.
+    value: float | None = Form(None),
+    s: TranscriberService = Depends(service),
+):
     """A post-processing step on the current notes: a new version."""
-    return s.run_step(job_id, step_id)
+    return s.run_step(job_id, step_id, value)
 
 
 @app.post("/jobs/{job_id}/versions/{version_id}/restore")

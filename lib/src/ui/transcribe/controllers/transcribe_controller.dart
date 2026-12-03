@@ -72,12 +72,12 @@ class TranscribeController {
 
   /// Runs a post-processing step on the sheet's current notes: a new
   /// version (seconds), played on from the same spot.
-  Future<void> runStep(String stepId) async {
+  Future<void> runStep(String stepId, {double? value}) async {
     final sheet = store.sheet;
     if (sheet == null) {
       return;
     }
-    await _edit(() => repository.runStep(sheet.id, stepId));
+    await _edit(() => repository.runStep(sheet.id, stepId, value: value));
   }
 
   /// Makes an earlier version of the notes current.

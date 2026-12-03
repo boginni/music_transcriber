@@ -60,7 +60,10 @@ def test_given_doubled_notes_when_removed_then_a_new_version_and_restore_brings_
 def test_given_the_steps_then_they_are_listed_and_unknown_ones_refused(client):
     ids = [s["id"] for s in client.get("/steps").json()]
 
-    assert ids == ["merge_restrikes", "remove_doubled"]
+    assert ids == ["merge_restrikes", "remove_doubled", "remove_quiet", "remove_strays"]
+    steps = {s["id"]: s for s in client.get("/steps").json()}
+    assert steps["remove_doubled"]["setting"] is None
+    assert steps["remove_strays"]["setting"]["default"] == 2
     assert client.post("/jobs/0123456789ab/steps/nope").status_code in (400, 404)
 
 
@@ -69,3 +72,15 @@ def test_given_a_job_without_history_when_reopened_then_it_gets_one(client, lega
 
     assert sheet["history"]["current"] == 1
     assert sheet["history"]["versions"][0]["step"] == "transcription"
+
+
+def test_given_a_stray_note_when_removed_with_a_setting_then_its_value_is_used(client, store):
+    melody = scale(count=14)  # two octaves from C3
+    stray = {"onset_time": 9.0, "offset_time": 9.4, "midi_note": 48 + 12 * 5}
+    job_id = _job(client, store, violin=[*melody, stray])
+
+    loose = client.post(f"/jobs/{job_id}/steps/remove_strays", data={"value": "4"}).json()
+    assert loose["history"]["versions"][-1]["changed"] == {}
+
+    strict = client.post(f"/jobs/{job_id}/steps/remove_strays").json()  # default: 2
+    assert strict["history"]["versions"][-1]["changed"] == {"violin": -1}

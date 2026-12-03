@@ -79,7 +79,12 @@ abstract interface class TranscriptionRepository {
 
   /// Runs a step on a transcription's current notes (seconds, no AI): a new
   /// version, and the sheet rebuilt.
-  Future<Result<SheetEntity>> runStep(String jobId, String stepId);
+  /// [value]: the step's setting (null: its default).
+  Future<Result<SheetEntity>> runStep(
+    String jobId,
+    String stepId, {
+    double? value,
+  });
 
   /// Makes an earlier version of the notes current.
   Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId);

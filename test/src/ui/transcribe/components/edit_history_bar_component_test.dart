@@ -57,7 +57,7 @@ void main() {
                 StepEntity(id: 'remove_doubled', name: '', description: ''),
               ],
               enabled: true,
-              onStep: (id) => ran = id,
+              onStep: (id, value) => ran = id,
               onRestore: (id) => restored = id,
               onUndo: () => undone++,
             ),
@@ -94,6 +94,78 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(restored, 2);
+    },
+  );
+
+  testWidgets(
+    'given a step with a setting '
+    'when it is tapped '
+    'then its setting is chosen first (starting at the default), and only '
+    'running it runs it',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final runs = <(String, double?)>[];
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => Scaffold(
+            body: EditHistoryBarComponent(
+              title: 'Reanimate',
+              history: HistoryEntity(
+                current: 1,
+                versions: [
+                  VersionEntity(
+                    id: 1,
+                    step: VersionEntity.transcription,
+                    created: DateTime(2026, 12, 1),
+                    parent: null,
+                    notes: const {'violin': 100},
+                    changed: const {},
+                  ),
+                ],
+              ),
+              steps: const [
+                StepEntity(
+                  id: 'remove_strays',
+                  name: '',
+                  description: '',
+                  setting: StepSettingEntity(
+                    label: 'Farther than',
+                    unit: 'octaves',
+                    min: 1,
+                    max: 4,
+                    defaultValue: 2,
+                    step: 0.5,
+                  ),
+                ),
+              ],
+              enabled: true,
+              onStep: (id, value) => runs.add((id, value)),
+              onRestore: (_) {},
+              onUndo: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.byKey(const ValueKey('step-remove_strays')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('more than 2 octaves'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(runs, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('step-remove_strays')));
+      await tester.pumpAndSettle();
+      // All the way right: 4 octaves.
+      final slider = tester.getRect(find.byKey(const ValueKey('step-setting')));
+      await tester.tapAt(slider.centerRight - const Offset(4, 0));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('more than 4 octaves'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('step-run')));
+      await tester.pumpAndSettle();
+      expect(runs, [('remove_strays', 4.0)]);
     },
   );
 }

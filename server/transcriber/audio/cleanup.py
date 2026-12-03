@@ -15,6 +15,11 @@
               Told every chosen instrument, MuScriptor labels a leaked note
               as its real instrument, but sometimes labels a real note as
               another one. The cuts' loudness at the pitch decides.
+  quiet       Told only its own instrument, MuScriptor writes a cut's faint
+              leaks (a guitar under an isolated violin) as that instrument's
+              notes. They're far quieter in the cut than its real notes.
+  strays      A few notes octaves away from everything else the part plays
+              (3-4 octaves up): harmonics or noise, not the instrument.
 """
 
 from collections.abc import Callable
@@ -143,3 +148,41 @@ def doubled_notes(parts: dict[str, list[NoteEvent]]) -> dict[str, set[int]]:
         if drop:
             out[p] = drop
     return out
+
+
+QUIET_WINDOW_S = 0.3  # a note's loudness: its first moments
+
+
+def quiet_notes(notes: list[NoteEvent], spectrum: Spectrum, below_db: float) -> set[int]:
+    """Indexes of the notes more than `below_db` dB quieter (at their own
+    pitch, in the part's audio) than the part's loud notes (its 90th
+    percentile): leaks, not the instrument."""
+    if len(notes) < 3:
+        return set()
+    loud = np.array([
+        spectrum.loudness(
+            n["midi_note"],
+            n["onset_time"],
+            max(min(n["onset_time"] + QUIET_WINDOW_S, n["offset_time"]), n["onset_time"] + 0.05),
+        )
+        for n in notes
+    ])
+    ref = float(np.percentile(loud, 90))
+    if ref <= 0:
+        return set()
+    floor = ref * 10 ** (-below_db / 20)
+    return {i for i, x in enumerate(loud) if x < floor}
+
+
+STRAY_MIN_NOTES = 8  # fewer: too little to tell where the part plays
+
+
+def stray_notes(notes: list[NoteEvent], octaves: float) -> set[int]:
+    """Indexes of the notes more than `octaves` above or below where the part
+    mostly plays (its 10th-90th percentile pitches)."""
+    if len(notes) < STRAY_MIN_NOTES:
+        return set()
+    pitches = np.array([n["midi_note"] for n in notes])
+    low, high = np.percentile(pitches, [10, 90])
+    margin = 12 * octaves
+    return {i for i, p in enumerate(pitches) if p > high + margin or p < low - margin}

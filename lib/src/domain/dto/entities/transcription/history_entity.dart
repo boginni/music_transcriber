@@ -53,9 +53,36 @@ class StepEntity {
   final String name;
   final String description;
 
+  /// The number it is run with, chosen first (null: none).
+  final StepSettingEntity? setting;
+
   const StepEntity({
     required this.id,
     required this.name,
     required this.description,
+    this.setting,
   });
+}
+
+/// A step's one setting: e.g. how many dB quieter, how many octaves away.
+class StepSettingEntity {
+  final String label;
+  final String unit;
+  final double min;
+  final double max;
+  final double defaultValue;
+
+  /// Slider increment.
+  final double step;
+
+  const StepSettingEntity({
+    required this.label,
+    required this.unit,
+    required this.min,
+    required this.max,
+    required this.defaultValue,
+    required this.step,
+  });
+
+  int get divisions => ((max - min) / step).round();
 }

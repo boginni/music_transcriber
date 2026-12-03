@@ -453,7 +453,7 @@ class _TranscribePageState extends State<TranscribePage> {
               history: history,
               steps: sheetOptions.availableSteps,
               enabled: !busy,
-              onStep: controller.runStep,
+              onStep: (id, value) => controller.runStep(id, value: value),
               onRestore: controller.restoreVersion,
               onUndo: controller.undo,
             ),
