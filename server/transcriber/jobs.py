@@ -1,16 +1,12 @@
-"""Saved transcriptions: one folder per job under OUTPUT.
+"""Transcriptions: one folder per job under OUTPUT. Each belongs to a
+project (see projects.py), which holds the recording.
 
-  <id>/input.<ext>      the uploaded recording
-  <id>/mix.wav          it decoded (what the app plays)
+  <id>/mix.wav          the transcribed clip of the recording (what the app
+                        plays)
   <id>/<part>.wav       separated audio of a part; drums.wav for playback
   <id>/job.json         the Job: notes and settings, everything to rebuild
                         the sheet without the AI models
-  <id>/draft.json       instead of job.json until it's transcribed: the user
-                        chooses the part of the recording (and, isolating,
-                        the instruments) first (see service.py); unfinished
-                        folders are pruned after a day
-  <id>/recording.wav    a draft's whole recording decoded; mix.wav is the
-                        transcribed part
+  <id>/input.<ext>      jobs from before projects: their own recording copy
   <id>/sheet.json       the last sheet sent to the app (reopening is instant)
   <id>/score.*          exports (MusicXML, MIDI)
   <id>/versions/        every version of the notes (see history.py)
@@ -25,7 +21,6 @@ import time
 import uuid
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import BinaryIO
 
 import numpy as np
 
@@ -83,6 +78,11 @@ class Job:
     # The part of the recording transcribed, [start, end] seconds (None: all
     # of it). mix.wav and every note time are relative to its start.
     clip: list[float] | None = None
+    project: str | None = None  # its project's id
+    clip_id: str | None = None  # the project's clip it transcribes
+    analysis: str | None = None  # the analysis it followed, if any
+    name: str = ""  # given by the user; empty: described by its settings
+    isolator: str | None = None  # SAM Audio size, when isolating instruments
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -123,6 +123,12 @@ class Job:
             simplify=d.get("simplify", True),
             version=d.get("version", 0),
             clip=d.get("clip"),
+            project=d.get("project"),
+            clip_id=d.get("clip_id"),
+            analysis=d.get("analysis"),
+            name=d.get("name", ""),
+            # Before the choice, isolating always used SAM Audio large.
+            isolator=d.get("isolator") or ("large" if d.get("separation") == "instruments" else None),
         )
 
 
@@ -143,10 +149,9 @@ class JobStore:
         """Removes a job folder, finished or not."""
         shutil.rmtree(self.root / job_id, ignore_errors=True)
 
-    def _dir(self, job_id: str, drafts: bool = False) -> Path:
+    def _dir(self, job_id: str) -> Path:
         d = self.root / job_id
-        exists = (d / "job.json").exists() or (drafts and (d / "draft.json").exists())
-        if not _ID.fullmatch(job_id) or not exists:
+        if not _ID.fullmatch(job_id) or not (d / "job.json").exists():
             raise JobNotFound(job_id)
         return d
 
@@ -162,8 +167,8 @@ class JobStore:
     # ---------------------------------------------------------------- jobs
 
     def file(self, job_id: str, name: str) -> Path:
-        """An existing file of a saved job or draft (never outside its folder)."""
-        path = self._dir(job_id, drafts=True) / name
+        """An existing file of a saved job (never outside its folder)."""
+        path = self._dir(job_id) / name
         if "/" in name or name.startswith(".") or not path.is_file():
             raise JobNotFound(name)
         return path
@@ -187,23 +192,9 @@ class JobStore:
     def delete(self, job_id: str) -> None:
         shutil.rmtree(self._dir(job_id))
 
-    # -------------------------------------------------------------- drafts
-
-    def save_draft(self, job_id: str, draft: dict) -> None:
-        self.path(job_id, "draft.json").write_text(json.dumps(draft))
-
-    def load_draft(self, job_id: str) -> dict:
-        path = self.root / job_id / "draft.json"
-        if not _ID.fullmatch(job_id) or not path.exists():
-            raise JobNotFound(job_id)
-        return json.loads(path.read_text())
-
-    def finish_draft(self, job_id: str) -> None:
-        self.path(job_id, "draft.json").unlink(missing_ok=True)
-
     def prune(self, max_age_s: float = 86400) -> None:
-        """Removes folders that never became a job (drafts nobody confirmed,
-        crashed runs) once they're older than `max_age_s`."""
+        """Removes folders that never became a job (crashed runs) once
+        they're older than `max_age_s`."""
         now = time.time()
         for d in self.root.iterdir():
             if (
@@ -214,12 +205,6 @@ class JobStore:
                 shutil.rmtree(d, ignore_errors=True)
 
     # --------------------------------------------------------------- files
-
-    def save_input(self, job_id: str, data: BinaryIO, suffix: str) -> Path:
-        path = self.path(job_id, f"input{suffix}")
-        with path.open("wb") as f:
-            shutil.copyfileobj(data, f)
-        return path
 
     def input(self, job_id: str) -> Path | None:
         return next((self.root / job_id).glob("input.*"), None)

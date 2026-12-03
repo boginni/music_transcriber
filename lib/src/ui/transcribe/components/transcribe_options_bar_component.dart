@@ -1,14 +1,15 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/dto/entities/transcription/isolator_model_size.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../controllers/transcribe_options_store.dart';
 import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
-/// How the next transcription runs: engine, what it hears, instrument hints,
-/// fast mode (the new-transcription page).
+/// How the next transcription runs: engine, what it hears, which model
+/// isolates instruments, fast mode (the project page).
 class TranscribeOptionsBarComponent extends StatelessWidget {
   const TranscribeOptionsBarComponent({
     super.key,
@@ -18,22 +19,6 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
 
   final TranscribeOptionsStore store;
   final bool enabled;
-
-  String _hintLabel(BuildContext context) {
-    final hints = store.hints;
-    if (hints.isEmpty) {
-      return context.l10n.instruments_auto;
-    }
-    final names = [
-      for (final h in store.availableHints)
-        if (hints.contains(h.id)) h.name,
-    ];
-    return context.l10n.instruments_named(
-      names.length <= 3
-          ? names.join(', ')
-          : '${names.take(2).join(', ')} +${names.length - 2}',
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -72,37 +57,28 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
               ],
             ),
           ),
-          if (store.hintsApply)
-            MenuAnchor(
-              menuChildren: [
-                MenuItemButton(
-                  leadingIcon: const Icon(Icons.auto_awesome),
-                  onPressed: store.clearHints,
-                  child: Text(context.l10n.instruments_auto_option),
+          Tooltip(
+            message: context.l10n.isolator_tooltip,
+            child: Row(
+              mainAxisSize: .min,
+              spacing: 8,
+              children: [
+                Text(context.l10n.isolator_label),
+                DropdownButton<IsolatorModelSize>(
+                  key: const ValueKey('isolator'),
+                  value: store.isolator,
+                  onChanged: enabled ? (v) => store.isolator = v! : null,
+                  items: [
+                    for (final size in IsolatorModelSize.values)
+                      DropdownMenuItem(
+                        value: size,
+                        child: Text(isolatorLabel(context, size)),
+                      ),
+                  ],
                 ),
-                const Divider(height: 1),
-                for (final h in store.availableHints)
-                  CheckboxMenuButton(
-                    value: store.hints.contains(h.id),
-                    closeOnActivate: false,
-                    onChanged: (on) =>
-                        store.setHint(h.id, selected: on ?? false),
-                    child: Text(h.name),
-                  ),
               ],
-              builder: (context, controller, _) => Tooltip(
-                message: context.l10n.instruments_tooltip,
-                child: OutlinedButton.icon(
-                  onPressed: enabled
-                      ? () => controller.isOpen
-                            ? controller.close()
-                            : controller.open()
-                      : null,
-                  icon: const Icon(Icons.piano),
-                  label: Text(_hintLabel(context)),
-                ),
-              ),
             ),
+          ),
           if (store.engine == TranscriptionEngine.muscriptor)
             Tooltip(
               message: context.l10n.fast_mode_tooltip,
@@ -122,3 +98,11 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
     );
   }
 }
+
+/// SAM Audio large / base / small.
+String isolatorLabel(BuildContext context, IsolatorModelSize size) =>
+    switch (size) {
+      IsolatorModelSize.large => context.l10n.isolator_large,
+      IsolatorModelSize.base => context.l10n.isolator_base,
+      IsolatorModelSize.small => context.l10n.isolator_small,
+    };

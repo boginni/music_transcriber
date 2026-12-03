@@ -1,20 +1,21 @@
 """The HTTP contract the Flutter app relies on (see lib/src/external)."""
 
-from .conftest import wav_bytes
+from .conftest import clip_of, new_project, transcribe
 
 SHEET_KEYS = {
     "id", "title", "engine", "separated", "separation", "detected", "simplify", "clip",
-    "history",
+    "history", "project", "clip_id", "analysis", "name",
     "timing", "key", "parts", "skipped", "mix", "drums", "score", "midi", "musicxml",
 }
 
 
 def _transcribe(client, **form):
-    return client.post(
-        "/transcribe",
-        files={"file": ("My Song.wav", wav_bytes(), "audio/wav")},
-        data={k: str(v) for k, v in form.items()},
-    )
+    project = new_project(client, seconds=2.0, filename="My Song.wav")
+    return transcribe(client, project, clip_of(client, project), **form)
+
+
+def _transcriptions(client, project_id: str) -> list[dict]:
+    return client.get(f"/projects/{project_id}").json()["transcriptions"]
 
 
 def test_given_a_recording_when_transcribed_raw_then_a_sheet_is_returned_and_saved(client, pipeline):
@@ -32,7 +33,7 @@ def test_given_a_recording_when_transcribed_raw_then_a_sheet_is_returned_and_sav
     assert sheet["score"]["bars"] == 4  # 16 quarter notes in 4/4
     assert client.get(sheet["mix"]).status_code == 200
     assert client.get(sheet["midi"].split("?")[0]).status_code == 200
-    assert [j["id"] for j in client.get("/jobs").json()] == [sheet["id"]]
+    assert [j["id"] for j in _transcriptions(client, sheet["project"])] == [sheet["id"]]
 
 
 def test_given_instrument_separation_then_isolated_parts_and_detections_are_returned(client, pipeline):
@@ -44,8 +45,8 @@ def test_given_instrument_separation_then_isolated_parts_and_detections_are_retu
     assert all(p["original"].endswith(f"/{p['id']}.wav") for p in sheet["parts"])
     assert sheet["drums"].endswith("/drums.wav")
     assert sheet["skipped"][0]["reason"] == "repeats acoustic_piano"
-    assert [d["name"] for d in sheet["detected"]] == ["Piano", "Bass", "Cello", "Drums"]
-    [job] = client.get("/jobs").json()
+    assert [d["name"] for d in sheet["detected"]] == ["Piano", "Bass"]  # the chosen ones
+    [job] = _transcriptions(client, sheet["project"])
     assert job["separation"] == "instruments"
     assert job["hints"] == ["Piano", "Bass"]
 
@@ -61,18 +62,19 @@ def test_given_an_unknown_instrument_hint_then_400_and_no_job_left(client, store
 
     assert r.status_code == 400
     assert "kazoo" in r.json()["detail"]
-    assert client.get("/jobs").json() == []
+    assert [d.name for d in store.root.iterdir()] == ["projects"]
 
 
-def test_given_an_undecodable_upload_then_400_and_no_job_left(client, store):
-    r = client.post("/transcribe", files={"file": ("x.mp3", b"not audio", "audio/mpeg")})
+def test_given_an_undecodable_upload_then_400_and_no_project_left(client, store):
+    r = client.post("/projects", files={"file": ("x.mp3", b"not audio", "audio/mpeg")})
 
     assert r.status_code == 400
-    assert list(store.root.iterdir()) == []
+    assert client.get("/projects").json() == []
+    assert list((store.root / "projects").iterdir()) == []
 
 
 def test_given_a_saved_job_when_rescored_and_instrument_changed_then_reopening_keeps_both(client):
-    sheet = _transcribe(client, separation="instruments").json()
+    sheet = _transcribe(client, separation="instruments", instruments="acoustic_piano,electric_bass").json()
     job_id = sheet["id"]
 
     rescored = client.post(f"/jobs/{job_id}/score", data={"parts": "electric_bass", "simplify": "false"})
@@ -100,12 +102,12 @@ def test_given_bad_requests_then_errors_map_to_status_codes(client, legacy_job):
     assert client.post(f"/jobs/{legacy_job}/score", data={"parts": "nope"}).status_code == 400
     assert client.post(f"/jobs/{legacy_job}/instrument", data={"part": "vocals", "program": "200"}).status_code == 400
     assert client.post(f"/jobs/{legacy_job}/instrument", data={"part": "nope", "program": "1"}).status_code == 404
-    assert client.post(f"/jobs/{legacy_job}/transcribe").status_code == 404  # recording gone
+    assert client.get("/projects/ffffffffffff").status_code == 404
 
 
-def test_given_a_job_when_deleted_then_it_leaves_the_library(client, legacy_job):
+def test_given_a_job_when_deleted_then_its_folder_is_gone(client, store, legacy_job):
     assert client.delete(f"/jobs/{legacy_job}").json() == {"deleted": legacy_job}
-    assert client.get("/jobs").json() == []
+    assert not (store.root / legacy_job).exists()
 
 
 def test_given_idle_gpu_when_freed_then_the_models_are_unloaded(client):

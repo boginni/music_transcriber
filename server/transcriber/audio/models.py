@@ -22,7 +22,7 @@ import urllib.request
 
 import torch
 
-from ..config import DETECTOR_MODEL, ISOLATOR_MODEL, MODELS_DIR, MUSCRIPTOR_MODEL
+from ..config import DETECTOR_MODEL, ISOLATOR_MODELS, MODELS_DIR, MUSCRIPTOR_MODEL
 from ..progress import progress
 
 DEVICE = "cuda"
@@ -85,6 +85,7 @@ class _Models:
         self._idle_timer: threading.Timer | None = None
         self.budget_gb = _budget_gb()
         self.available_gb = lambda: _available_gb()  # tests replace it
+        self.isolator_size: str | None = None  # the SAM Audio size loaded
 
     def _get(self, name: str, load):
         with self._lock:
@@ -176,9 +177,15 @@ class _Models:
         """PE-A-Frame (Meta 2025): (model, transform), audio frames vs. text."""
         return self._get("detector", _load_detector)
 
-    def isolator(self):
-        """SAM Audio (Meta 2025): (model, processor), text-prompted separation."""
-        return self._get("isolator", _load_isolator)
+    def isolator(self, size: str = "large"):
+        """SAM Audio (Meta 2025): (model, processor), text-prompted separation.
+        One size is kept loaded: asking for another replaces it."""
+        with self._lock:
+            if self.isolator_size != size and self._loaded.pop("isolator", None) is not None:
+                gc.collect()
+                free_cache()
+            self.isolator_size = size
+        return self._get("isolator", lambda: _load_isolator(ISOLATOR_MODELS[size]))
 
 
 models = _Models()
@@ -289,7 +296,7 @@ class _NoVision(torch.nn.Module):
         self.dim = dim
 
 
-def _load_isolator():
+def _load_isolator(repo: str):
     """SAM Audio, built so loading fits in RAM.
 
     SAMAudio.from_pretrained builds the whole model in fp32 (~15 GB for
@@ -304,8 +311,8 @@ def _load_isolator():
     from sam_audio import SAMAudio, SAMAudioProcessor
     from sam_audio.model.config import SAMAudioConfig
 
-    print(f"Loading instrument isolator ({ISOLATOR_MODEL}) on {DEVICE}...")
-    local = Path(snapshot_download(ISOLATOR_MODEL))
+    print(f"Loading instrument isolator ({repo}) on {DEVICE}...")
+    local = Path(snapshot_download(repo))
     config = json.loads((local / "config.json").read_text())
     # The rerankers (CLAP / judge / ImageBind) and the span predictor pick the
     # best of several candidate separations; one candidate is enough here, and

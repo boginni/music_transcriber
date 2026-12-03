@@ -29,20 +29,22 @@ void main() {
     await tester.pumpWidget(
       MaterialAppTesting(
         builder: (context) => Scaffold(
-          body: ListenableBuilder(
-            listenable: player,
-            builder: (context, child) => RecordingClipComponent(
-              recording: _recording,
-              initial: _recording.whole,
-              player: player,
-              onTogglePlay: () {},
-              onStop: () {},
-              onSkip: (_) {},
-              onSeek: (_) {},
-              onPlayClip: (clip) => played = clip,
-              onAnalyze: (clip) => transcribed = clip,
-              onTranscribeRaw: (clip) => raw = clip,
-              onCancel: () {},
+          // The project page scrolls it with the clips below.
+          body: SingleChildScrollView(
+            child: ListenableBuilder(
+              listenable: player,
+              builder: (context, child) => RecordingClipComponent(
+                recording: _recording,
+                initial: _recording.whole,
+                player: player,
+                onTogglePlay: () {},
+                onStop: () {},
+                onSkip: (_) {},
+                onSeek: (_) {},
+                onPlayClip: (clip) => played = clip,
+                onAnalyze: (clip) => transcribed = clip,
+                onTranscribeRaw: (clip) => raw = clip,
+              ),
             ),
           ),
         ),

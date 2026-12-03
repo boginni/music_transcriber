@@ -2,13 +2,11 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../controllers/library_store.dart';
 import 'recording_clip_component.dart';
-import 'separation_mode_l10n.dart';
-import 'transcription_engine_l10n.dart';
 
-/// Saved transcriptions, newest first: tap to reopen, bin to delete.
+/// The projects, newest first: tap to open, bin to delete.
 class LibraryListComponent extends StatelessWidget {
   const LibraryListComponent({
     super.key,
@@ -16,13 +14,11 @@ class LibraryListComponent extends StatelessWidget {
     required this.onOpen,
     required this.onDelete,
     required this.onRetry,
-    this.currentId,
   });
 
   final LibraryState state;
-  final String? currentId;
   final ValueChanged<String> onOpen;
-  final ValueChanged<TranscriptionJobEntity> onDelete;
+  final ValueChanged<ProjectSummaryEntity> onDelete;
   final VoidCallback onRetry;
 
   @override
@@ -36,82 +32,64 @@ class LibraryListComponent extends StatelessWidget {
         child: Column(
           mainAxisSize: .min,
           children: [
-            Text(
-              context.l10n.could_not_load_saved_scores,
-              textAlign: .center,
-            ),
+            Text(context.l10n.could_not_load_projects, textAlign: .center),
             TextButton(onPressed: onRetry, child: Text(context.l10n.retry)),
           ],
         ),
       ),
       LibraryEmptyState() => Padding(
         padding: const .all(16),
-        child: Text(context.l10n.no_saved_scores, textAlign: .center),
+        child: Text(context.l10n.no_projects, textAlign: .center),
       ),
-      LibrarySuccessState(:final jobs) => ListView.builder(
+      LibrarySuccessState(:final projects) => ListView.builder(
         shrinkWrap: true,
-        itemCount: jobs.length,
-        itemBuilder: (context, i) => TranscriptionJobTileComponent(
-          job: jobs[i],
-          selected: jobs[i].id == currentId,
-          onTap: () => onOpen(jobs[i].id),
-          onDelete: () => onDelete(jobs[i]),
+        itemCount: projects.length,
+        itemBuilder: (context, i) => ProjectTileComponent(
+          project: projects[i],
+          onTap: () => onOpen(projects[i].id),
+          onDelete: () => onDelete(projects[i]),
         ),
       ),
     };
   }
 }
 
-class TranscriptionJobTileComponent extends StatelessWidget {
-  const TranscriptionJobTileComponent({
+class ProjectTileComponent extends StatelessWidget {
+  const ProjectTileComponent({
     super.key,
-    required this.job,
-    required this.selected,
+    required this.project,
     required this.onTap,
     required this.onDelete,
   });
 
-  final TranscriptionJobEntity job;
-  final bool selected;
+  final ProjectSummaryEntity project;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
-  String _subtitle(BuildContext context) {
-    final l10n = context.l10n;
-    final duration = job.duration;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    return [
-      [
-        job.engine.shortLabel(context),
-        job.separation.shortLabel(context),
-        if (job.fast) l10n.mode_fast,
-      ].join(', '),
-      [
-        job.parts.join(', '),
-        if (job.hints.isNotEmpty)
-          '(${l10n.told_instruments(job.hints.join(', '))})',
-      ].join('  '),
-      [
-        DateFormat('d MMM, HH:mm', locale).format(job.created),
-        if (duration != null)
-          '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}',
-        if (job.clip case final clip?)
-          l10n.clip_of(formatClipTime(clip.start), formatClipTime(clip.end)),
-      ].join(' · '),
-    ].join('\n');
-  }
-
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = Localizations.localeOf(context).toLanguageTag();
     return ListTile(
-      selected: selected,
-      leading: const Icon(Icons.library_music_outlined),
-      title: Text(job.title),
-      subtitle: Text(_subtitle(context)),
+      leading: const Icon(Icons.folder_outlined),
+      title: Text(project.title),
+      subtitle: Text(
+        [
+          l10n.project_counts(
+            project.clips,
+            project.analyses,
+            project.transcriptions,
+          ),
+          [
+            DateFormat('d MMM, HH:mm', locale).format(project.created),
+            formatClipTime(project.duration),
+          ].join(' · '),
+        ].join('\n'),
+      ),
       isThreeLine: true,
       onTap: onTap,
       trailing: IconButton(
-        tooltip: context.l10n.delete,
+        tooltip: l10n.delete,
         icon: const Icon(Icons.delete_outline),
         onPressed: onDelete,
       ),
@@ -119,16 +97,26 @@ class TranscriptionJobTileComponent extends StatelessWidget {
   }
 }
 
-/// Asks before deleting [job]; true to go ahead.
-Future<bool> confirmDeleteJob(
-  BuildContext context,
-  TranscriptionJobEntity job,
-) async {
+/// Asks before deleting the project [title] with everything in it; true to
+/// go ahead.
+Future<bool> confirmDeleteProject(BuildContext context, String title) =>
+    confirmDelete(
+      context,
+      title: context.l10n.delete_project_title,
+      content: context.l10n.delete_project_content(title),
+    );
+
+/// Asks before deleting something; true to go ahead.
+Future<bool> confirmDelete(
+  BuildContext context, {
+  required String title,
+  required String content,
+}) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text(context.l10n.delete_score_title),
-      content: Text(context.l10n.delete_score_content(job.title)),
+      title: Text(title),
+      content: Text(content),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
@@ -142,4 +130,94 @@ Future<bool> confirmDeleteJob(
     ),
   );
   return ok ?? false;
+}
+
+/// Asks for a name, starting from [initial]; null when cancelled. Empty is
+/// allowed unless [required].
+Future<String?> askName(
+  BuildContext context, {
+  required String title,
+  required String initial,
+  String? label,
+  String? hint,
+  bool required = false,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (context) => _NameDialog(
+      title: title,
+      initial: initial,
+      label: label ?? context.l10n.name_label,
+      hint: hint,
+      required: required,
+    ),
+  );
+}
+
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({
+    required this.title,
+    required this.initial,
+    required this.label,
+    required this.hint,
+    required this.required,
+  });
+
+  final String title;
+  final String initial;
+  final String label;
+  final String? hint;
+  final bool required;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _text = TextEditingController(text: widget.initial);
+
+  bool get _valid => !widget.required || _text.text.trim().isNotEmpty;
+
+  void _save() {
+    if (_valid) {
+      Navigator.pop(context, _text.text.trim());
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 400,
+        child: TextField(
+          key: const ValueKey('name-field'),
+          controller: _text,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: widget.label,
+            hintText: widget.hint,
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _save(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(context.l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: _valid ? _save : null,
+          child: Text(context.l10n.save),
+        ),
+      ],
+    );
+  }
 }

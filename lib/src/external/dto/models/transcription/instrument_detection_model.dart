@@ -2,7 +2,8 @@ import '../../../../domain/dto/entities/transcription/detected_instrument_entity
 import '../../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 
-const _styles = {
+/// The server's style names.
+const musicStyles = {
   'electronic': MusicStyle.electronic,
   'rock_pop': MusicStyle.rockPop,
   'jazz': MusicStyle.jazz,
@@ -10,10 +11,12 @@ const _styles = {
   'solo_piano': MusicStyle.soloPiano,
 };
 
-/// `POST /drafts/{id}/analyze`.
+/// `POST /projects/{id}/clips/{c}/analyze`, `GET /projects/{id}/analyses/{a}`.
 class InstrumentDetectionModel extends InstrumentDetectionEntity {
   const InstrumentDetectionModel({
     required super.id,
+    super.name,
+    super.clipId,
     required super.title,
     required super.duration,
     required super.instruments,
@@ -28,6 +31,8 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
         Duration(milliseconds: ((value as num) * 1000).round());
     return InstrumentDetectionModel(
       id: json['id'] as String,
+      name: json['name'] as String? ?? '',
+      clipId: json['clip'] as String? ?? '',
       title: json['title'] as String,
       duration: seconds(json['duration']),
       instruments: [
@@ -50,7 +55,7 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
         stems: seconds(estimate['stems'] ?? 0),
         stemsFast: seconds(estimate['stems_fast'] ?? 0),
       ),
-      style: _styles[json['style']],
+      style: musicStyles[json['style']],
       recommended: switch (json['recommended']) {
         {
           'separation': final String separation,

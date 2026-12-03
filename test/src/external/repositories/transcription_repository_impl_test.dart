@@ -1,3 +1,4 @@
+import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
@@ -15,6 +16,8 @@ class MockSheetEntity extends Mock implements SheetEntity {}
 class MockTranscriptionJobEntity extends Mock
     implements TranscriptionJobEntity {}
 
+class MockProjectSummaryEntity extends Mock implements ProjectSummaryEntity {}
+
 void main() {
   late MockTranscriptionDatasource datasource;
   late TranscriptionRepositoryImpl repository;
@@ -24,30 +27,30 @@ void main() {
     repository = TranscriptionRepositoryImpl(datasource);
   });
 
-  group('getJobs', () {
+  group('getProjects', () {
     test(
-      'given saved jobs '
-      'when getJobs is called '
+      'given projects '
+      'when getProjects is called '
       'then returns them',
       () async {
-        final jobs = [MockTranscriptionJobEntity()];
-        when(datasource.getJobs).thenAnswer((_) async => jobs);
+        final projects = [MockProjectSummaryEntity()];
+        when(datasource.getProjects).thenAnswer((_) async => projects);
 
-        final result = await repository.getJobs();
+        final result = await repository.getProjects();
 
         expect(result.isSuccess, isTrue);
-        expect(result.success, jobs);
+        expect(result.success, projects);
       },
     );
 
     test(
       'given a datasource exception '
-      'when getJobs is called '
+      'when getProjects is called '
       'then returns a failure Result',
       () async {
-        when(datasource.getJobs).thenThrow(const TestFailure());
+        when(datasource.getProjects).thenThrow(const TestFailure());
 
-        final result = await repository.getJobs();
+        final result = await repository.getProjects();
 
         expect(result.isFailure, isTrue);
         expect(result.failure, isA<TestFailure>());

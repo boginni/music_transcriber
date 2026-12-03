@@ -2,13 +2,14 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
-/// What the transcribe page shows: nothing yet, work in progress, a failure,
-/// or a sheet.
+/// What the transcribe page shows: the projects, a project, work in
+/// progress, a failure, or a sheet.
 class TranscribeStore extends ChangeNotifier
     implements ValueListenable<TranscribeState> {
   TranscribeState _state = TranscribeState.idle();
@@ -58,12 +59,13 @@ sealed class TranscribeState {
 
   factory TranscribeState.opening(String title) = TranscribeOpeningState;
 
-  factory TranscribeState.clipping(ClipChoice choice) = TranscribeClippingState;
+  factory TranscribeState.project(ClipChoice choice) = TranscribeProjectState;
 
   factory TranscribeState.detecting(String title) = TranscribeDetectingState;
 
   factory TranscribeState.choosing(
     ClipChoice choice,
+    ProjectClipEntity clip,
     InstrumentDetectionEntity detection, {
     required SeparationMode separation,
     required Set<String> initial,
@@ -88,27 +90,28 @@ class TranscribeTranscribingState extends TranscribeState {
   final TranscriptionOptionsEntity options;
 }
 
-/// An opened recording and the part of it chosen to transcribe.
+/// An open project and the part of its recording selected.
 class ClipChoice {
-  const ClipChoice(this.recording, this.clip, {this.previous});
+  const ClipChoice(this.project, this.clip);
 
-  final RecordingEntity recording;
+  final ProjectEntity project;
   final ClipEntity clip;
 
-  /// The sheet shown before, back on cancel.
-  final SheetEntity? previous;
+  RecordingEntity get recording => project.recording;
 }
 
-/// Uploading and decoding a recording (seconds, no AI).
+/// Uploading and decoding a recording, or loading a project (seconds, no
+/// AI).
 class TranscribeOpeningState extends TranscribeState {
   const TranscribeOpeningState(this.title);
 
   final String title;
 }
 
-/// The user picks the part of the recording to transcribe.
-class TranscribeClippingState extends TranscribeState {
-  const TranscribeClippingState(this.choice);
+/// A project: its waveform to select a part of, and its clips with their
+/// analyses and transcriptions.
+class TranscribeProjectState extends TranscribeState {
+  const TranscribeProjectState(this.choice);
 
   final ClipChoice choice;
 }
@@ -120,17 +123,21 @@ class TranscribeDetectingState extends TranscribeState {
   final String title;
 }
 
-/// The part is analyzed: the user confirms or changes how to transcribe it
+/// A clip is analyzed: the user confirms or changes how to transcribe it
 /// (separation and instruments).
 class TranscribeChoosingState extends TranscribeState {
   const TranscribeChoosingState(
     this.choice,
+    this.clip,
     this.detection, {
     required this.separation,
     required this.initial,
   });
 
   final ClipChoice choice;
+
+  /// The clip analyzed.
+  final ProjectClipEntity clip;
   final InstrumentDetectionEntity detection;
 
   /// Selected to begin with (the recommendation's).

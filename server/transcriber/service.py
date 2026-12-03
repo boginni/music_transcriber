@@ -1,22 +1,23 @@
 """The use cases behind the API, independent of HTTP.
 
 Errors are exceptions the API maps to status codes:
-  JobNotFound -> 404, InvalidRequest / NothingSelected -> 400,
-  NoNotesFound -> 422, NotEnoughGpuMemory / GpuUnavailable -> 503.
+  JobNotFound / ProjectNotFound -> 404, InvalidRequest / NothingSelected ->
+  400, NoNotesFound -> 422, NotEnoughGpuMemory / GpuUnavailable -> 503.
 
-The app works in drafts: a recording is opened first (`open_*`: decoded,
-no AI), the user picks the part of it to transcribe, then
-`transcribe_draft` makes it a job. Isolating instruments is the slow part
+The app works in projects: a recording is uploaded once (`create_project`:
+decoded, no AI), then the user cuts clips from it, analyzes them
+(`analyze`: seconds; which instruments play, what style it is, and a
+recommended way to transcribe) and transcribes them (`transcribe`:
+minutes), as often as they like. Isolating instruments is the slow part
 (SAM Audio: ~1/5 of the clip's length per instrument), so with
 separation="instruments" only the instruments the user chooses are
-isolated. Before transcribing, the app analyzes the clip (`analyze_draft`:
-seconds): which instruments play, what style it is, and a recommended
-separation and instruments the user confirms or changes.
+isolated.
 """
 
 import time
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from pathlib import Path
 from typing import BinaryIO
 
@@ -26,7 +27,7 @@ import torch
 from .audio import instruments as instrument_detection
 from .audio import pipeline
 from .audio.instruments import PROMPTS, Analysis
-from .audio.io import load_mix
+from .audio.io import load_mix, read_wav, write_wav
 from .audio.models import NotEnoughGpuMemory, gpu_lock, models
 from .audio.pipeline import (
     Options,
@@ -49,6 +50,14 @@ from .jobs import (
 )
 from .notation.parts import INSTRUMENT_SPECS, score_order, spec_for
 from .progress import Step, progress
+from .projects import (
+    RECORDING,
+    AnalysisRecord,
+    Clip,
+    Project,
+    ProjectStore,
+    new_sub_id,
+)
 from .sheet import build_sheet, set_program
 from .steps import STEPS
 
@@ -61,24 +70,6 @@ class Busy(Exception):
     pass
 
 
-@dataclass
-class JobSummary:
-    """A library entry."""
-
-    id: str
-    title: str
-    created: float
-    duration: float
-    engine: str
-    separated: bool
-    separation: str
-    fast: bool
-    hints: list[str]  # names
-    parts: list[str]  # names
-    clip: list[float] | None  # [start, end] s of the recording; None: all of it
-
-
-RECORDING = "recording.wav"  # a draft's whole decoded recording
 MIN_CLIP_S = 2.0
 PEAKS = 1000  # waveform resolution sent to the app
 
@@ -106,8 +97,10 @@ class TranscriberService:
         detect_timing: DetectTiming = detect_timing,
         analyze: Analyze = instrument_detection.analyze,
         unload_when_idle: Callable[[], None] = models.unload_when_idle,
+        projects: ProjectStore | None = None,
     ):
         self.store = store
+        self.projects = projects or ProjectStore(store.root / "projects")
         self.history = HistoryStore(store)
         self._transcribe = transcribe
         self._detect_timing = detect_timing
@@ -129,69 +122,267 @@ class TranscriberService:
         if unknown:
             raise InvalidRequest(f"Unknown instruments: {', '.join(unknown)}")
 
-    def _new_job(self, filename: str | None, data: BinaryIO) -> tuple[str, str]:
-        job_id = self.store.create()
-        suffix = Path(filename or "audio.mp3").suffix or ".mp3"
-        self.store.save_input(job_id, data, suffix)
-        return job_id, Path(filename or "Untitled").stem
+    # ------------------------------------------------------------ projects
 
-    def _copy_job(self, job_id: str) -> tuple[str, str]:
-        source = self.store.load(job_id)
-        recording = self.store.input(job_id)
-        if recording is None:
-            raise JobNotFound("This job's recording is gone")
-        new_id = self.store.create()
-        with recording.open("rb") as f:
-            self.store.save_input(new_id, f, recording.suffix)
-        return new_id, source.title
-
-    def transcribe_upload(
-        self, filename: str | None, data: BinaryIO, options: Options, simplify: bool
-    ) -> dict:
-        self.validate_hints(options)
-        job_id, title = self._new_job(filename, data)
-        return self._run(job_id, title, options, simplify)
-
-    def transcribe_again(self, job_id: str, options: Options, simplify: bool) -> dict:
-        """A new job from a saved job's recording, e.g. with other options."""
-        self.validate_hints(options)
-        new_id, title = self._copy_job(job_id)
-        return self._run(new_id, title, options, simplify)
-
-    def _run(self, job_id: str, title: str, options: Options, simplify: bool) -> dict:
+    def create_project(self, filename: str | None, data: BinaryIO) -> dict:
+        """A project from an uploaded recording: decoded (seconds, no AI),
+        for its waveform and to cut clips from."""
+        self.projects.prune()
+        self.store.prune()
+        project_id = self.projects.create()
         try:
-            return self._transcribe_job(job_id, title, options, simplify)
+            path = self.projects.save_input(project_id, data, Path(filename or "audio.mp3").suffix or ".mp3")
+            mix = load_mix(path)
+        except Exception as e:  # noqa: BLE001
+            self.projects.discard(project_id)
+            raise InvalidRequest(f"Could not decode audio: {e}") from e
+        write_wav(self.projects.path(project_id, RECORDING), mix)
+        self.projects.save(
+            Project(
+                id=project_id,
+                title=Path(filename or "Untitled").stem,
+                created=time.time(),
+                duration=round(mix.shape[1] / SR, 2),
+                peaks=_peaks(mix),
+            )
+        )
+        return self.project(project_id)
+
+    def list_projects(self) -> list[dict]:
+        """Every project, newest first, with how much it holds."""
+        jobs = Counter(j.project for j in self.store.all())
+        return [
+            {
+                "id": p.id,
+                "title": p.title,
+                "created": p.created,
+                "duration": p.duration,
+                "clips": len(p.clips),
+                "analyses": len(p.analyses),
+                "transcriptions": jobs[p.id],
+            }
+            for p in self.projects.all()
+        ]
+
+    def project(self, project_id: str) -> dict:
+        """A project with its clips, analyses and transcriptions (newest
+        first), and its recording's waveform."""
+        p = self.projects.load(project_id)
+        return {
+            "id": p.id,
+            "title": p.title,
+            "created": p.created,
+            "duration": p.duration,
+            "peaks": p.peaks,
+            "url": self.projects.url(p.id, RECORDING),
+            "clips": [asdict(c) for c in sorted(p.clips, key=lambda c: (c.start, c.end))],
+            "analyses": [
+                _analysis_summary(a) for a in sorted(p.analyses, key=lambda a: -a.created)
+            ],
+            "transcriptions": [
+                _job_summary(j) for j in self.store.all() if j.project == project_id
+            ],
+        }
+
+    def rename_project(self, project_id: str, title: str) -> dict:
+        title = _name(title)
+        if not title:
+            raise InvalidRequest("A project needs a title")
+        self.projects.update(project_id, lambda p: setattr(p, "title", title))
+        return self.project(project_id)
+
+    def delete_project(self, project_id: str) -> None:
+        """Deletes a project, its recording and all its transcriptions."""
+        self.projects.load(project_id)  # 404 first
+        for job in self.store.all():
+            if job.project == project_id:
+                self.store.delete(job.id)
+        self.projects.delete(project_id)
+
+    # --------------------------------------------------------------- clips
+
+    def add_clip(self, project_id: str, start: float, end: float, name: str = "") -> dict:
+        """A part of the recording (seconds). The same part twice is the
+        same clip: it's returned (named, if it had no name)."""
+        name = _name(name)
+
+        def add(p: Project) -> None:
+            nonlocal clip
+            s, e = _clip_range(p, start, end)
+            clip = p.find_clip(s, e)
+            if clip is None:
+                clip = Clip(new_sub_id(), s, e, name, time.time())
+                p.clips.append(clip)
+            elif name and not clip.name:
+                clip.name = name
+
+        clip: Clip | None = None
+        self.projects.update(project_id, add)
+        return asdict(clip)
+
+    def rename_clip(self, project_id: str, clip_id: str, name: str) -> dict:
+        p = self.projects.update(project_id, lambda p: setattr(p.clip(clip_id), "name", _name(name)))
+        return asdict(p.clip(clip_id))
+
+    def delete_clip(self, project_id: str, clip_id: str) -> None:
+        """Deletes a clip with its analyses and transcriptions."""
+
+        def remove(p: Project) -> None:
+            p.clip(clip_id)  # 404 when unknown
+            p.clips = [c for c in p.clips if c.id != clip_id]
+            p.analyses = [a for a in p.analyses if a.clip != clip_id]
+
+        self.projects.update(project_id, remove)
+        for job in self.store.all():
+            if job.project == project_id and job.clip_id == clip_id:
+                self.store.delete(job.id)
+
+    def _cut(self, project: Project, clip: Clip) -> np.ndarray:
+        mix = read_wav(self.projects.path(project.id, RECORDING))
+        return mix[:, round(clip.start * SR): round(clip.end * SR)]
+
+    # ------------------------------------------------------------ analyses
+
+    def analyze(self, project_id: str, clip_id: str, name: str = "") -> dict:
+        """Which instruments play in a clip and what style it is (seconds),
+        and how to transcribe it: saved with the project, then confirmed or
+        changed by the user before the slow part."""
+        project = self.projects.load(project_id)
+        clip = project.clip(clip_id)
+        mix = self._cut(project, clip)
+        progress.begin(project.title, [Step("detect", None, 1.0)])
+        try:
+            progress.step("detect")
+            with gpu_lock:
+                try:
+                    analysis = self._analyze(mix)
+                except torch.OutOfMemoryError as e:
+                    raise NotEnoughGpuMemory(
+                        "Ran out of GPU memory. Close other apps using the GPU and retry."
+                    ) from e
+        finally:
+            progress.end()
+            self._unload_when_idle()
+        found = analysis.instruments
+        rec = instrument_detection.recommend(analysis)
+        record = AnalysisRecord(
+            id=new_sub_id(),
+            clip=clip_id,
+            detection={
+                "detected": [d.to_json() for d in found],
+                "suggested": instrument_detection.suggested(found),
+                "styles": analysis.styles,
+                "style": analysis.style,
+                "recommended": {
+                    "separation": rec.separation,
+                    "instruments": rec.instruments,
+                    "reason": rec.reason,
+                },
+            },
+            name=_name(name),
+            created=time.time(),
+        )
+        self.projects.update(project_id, lambda p: p.analyses.append(record))
+        return _detection_response(project, clip, record)
+
+    def analysis(self, project_id: str, analysis_id: str) -> dict:
+        """A saved analysis, to transcribe from it again."""
+        project = self.projects.load(project_id)
+        record = project.analysis(analysis_id)
+        return _detection_response(project, project.clip(record.clip), record)
+
+    def rename_analysis(self, project_id: str, analysis_id: str, name: str) -> dict:
+        p = self.projects.update(
+            project_id, lambda p: setattr(p.analysis(analysis_id), "name", _name(name))
+        )
+        return _analysis_summary(p.analysis(analysis_id))
+
+    def delete_analysis(self, project_id: str, analysis_id: str) -> None:
+        """Deletes an analysis; transcriptions that followed it stay."""
+
+        def remove(p: Project) -> None:
+            p.analysis(analysis_id)  # 404 when unknown
+            p.analyses = [a for a in p.analyses if a.id != analysis_id]
+
+        self.projects.update(project_id, remove)
+        for job in self.store.all():
+            if job.project == project_id and job.analysis == analysis_id:
+                job.analysis = None
+                self.store.save(job)
+
+    # -------------------------------------------------------- transcribing
+
+    def transcribe(
+        self,
+        project_id: str,
+        clip_id: str,
+        options: Options,
+        simplify: bool,
+        analysis_id: str | None = None,
+        name: str = "",
+    ) -> dict:
+        """Transcribes a clip: a new transcription of the project. With
+        separation="instruments", `options.hints` are the instruments chosen
+        (from the analysis, if any): exactly those are isolated."""
+        project = self.projects.load(project_id)
+        clip = project.clip(clip_id)
+        record = project.analysis(analysis_id) if analysis_id else None
+        if options.separation != "instruments" and "drums" in options.hints:
+            # Drums are only isolated (for playback), never named to MuScriptor.
+            options = Options(
+                engine=options.engine, separation=options.separation, fast=options.fast,
+                hints=tuple(h for h in options.hints if h != "drums"),
+            )
+        self.validate_hints(options)
+        detected = None
+        if options.separation == "instruments":
+            if not [h for h in options.hints if h != "drums"]:
+                raise InvalidRequest("Choose at least one instrument besides drums")
+            found = {d["id"]: d for d in (record.detection["detected"] if record else [])}
+            detected = [
+                DetectedInstrument(h, found[h]["share"], found[h]["seconds"], found[h]["peak"])
+                if h in found else DetectedInstrument(h, 0.0, 0.0, 0.0)
+                for h in options.hints
+            ]
+        job_id = self.store.create()
+        try:
+            mix = self._cut(project, clip)
+            self.store.write_audio(job_id, "mix.wav", mix)
+            links = dict(project=project_id, clip_id=clip_id, analysis=analysis_id, name=_name(name))
+            return self._transcribe_job(
+                job_id, project.title, mix, options, simplify, detected,
+                None if project.is_whole(clip) else [clip.start, clip.end], links,
+            )
         except BaseException:
-            self.store.discard(job_id)  # don't leave half a job in the library
+            self.store.discard(job_id)  # don't leave half a job behind
             raise
 
-    def _decode(self, job_id: str) -> np.ndarray:
-        try:
-            mix = load_mix(self.store.input(job_id))
-        except Exception as e:  # noqa: BLE001
-            raise InvalidRequest(f"Could not decode audio: {e}") from e
-        self.store.write_audio(job_id, "mix.wav", mix)
-        return mix
+    def rename_transcription(self, job_id: str, name: str) -> dict:
+        job = self.store.load(job_id)
+        job.name = _name(name)
+        self.store.save(job)
+        sheet = self.store.load_sheet(job_id)
+        if sheet is not None:
+            sheet["name"] = job.name
+            self.store.save_sheet(job_id, sheet)
+        return _job_summary(job)
 
     def _transcribe_job(
         self,
         job_id: str,
         title: str,
+        mix: np.ndarray,
         options: Options,
         simplify: bool,
-        detected: list[DetectedInstrument] | None = None,
-        clip: list[float] | None = None,
+        detected: list[DetectedInstrument] | None,
+        clip: list[float] | None,
+        links: dict,
     ) -> dict:
-        """Runs the models on a job folder's recording (decoded and clipped
-        already when it's a draft) and saves the job."""
+        """Runs the models on a clip and saves the job."""
         log = _Timer()
         progress.begin(title, [Step("decode", None, 0.5)])
         try:
             progress.step("decode")
-            mix = self.store.read_audio(job_id, "mix.wav")
-            if mix is None:
-                mix = self._decode(job_id)
-            log("decode")
             try:
                 result = self._transcribe(mix, options, log=log)
             except torch.OutOfMemoryError as e:
@@ -200,7 +391,7 @@ class TranscriberService:
                 ) from e
             progress.step("sheet")
             return self._save_transcription(
-                job_id, title, mix, options, simplify, result, detected, clip
+                job_id, title, mix, options, simplify, result, detected, clip, links
             )
         finally:
             progress.end()
@@ -216,6 +407,7 @@ class TranscriberService:
         result: Transcription,
         detected: list[DetectedInstrument] | None,
         clip: list[float] | None,
+        links: dict,
     ) -> dict:
         stems = {p: self.store.write_audio(job_id, f"{p}.wav", a) for p, a in result.audio.items()}
         drums = None if result.drums is None else self.store.write_audio(job_id, "drums.wav", result.drums)
@@ -227,6 +419,7 @@ class TranscriberService:
             separation=options.separation,
             fast=options.fast,
             hints=list(options.hints) if _hints_apply(options) else [],
+            isolator=options.isolator if options.separation == "instruments" else None,
             timing=result.timing,
             parts=result.parts,
             stems=stems,
@@ -237,176 +430,15 @@ class TranscriberService:
             selection=list(result.parts),
             simplify=simplify,
             clip=clip,
+            **links,
         )
         self.history.start(job_id, job.parts)
         return self._sheet(job)
 
-    # ------------------------------------- open a recording, clip, transcribe
-
-    def open_upload(self, filename: str | None, data: BinaryIO) -> dict:
-        """Decodes an uploaded recording (seconds, no AI) into a draft: the
-        app shows its waveform to choose the part to transcribe."""
-        self.store.prune()
-        job_id, title = self._new_job(filename, data)
-        return self._open(job_id, title)
-
-    def open_job_recording(self, job_id: str) -> dict:
-        """A saved job's recording as a new draft (e.g. another part of it)."""
-        self.store.prune()
-        new_id, title = self._copy_job(job_id)
-        return self._open(new_id, title)
-
-    def _open(self, job_id: str, title: str) -> dict:
-        try:
-            mix = load_mix(self.store.input(job_id))
-        except Exception as e:  # noqa: BLE001
-            self.store.discard(job_id)
-            raise InvalidRequest(f"Could not decode audio: {e}") from e
-        self.store.write_audio(job_id, RECORDING, mix)
-        draft = {
-            "title": title,
-            "created": time.time(),
-            "duration": round(mix.shape[1] / SR, 2),
-            "peaks": _peaks(mix),
-        }
-        self.store.save_draft(job_id, draft)
-        return {
-            "id": job_id,
-            "title": title,
-            "duration": draft["duration"],
-            "peaks": draft["peaks"],
-            "url": self.store.url(job_id, RECORDING),
-        }
-
-    def _clip(self, job_id: str, draft: dict, start: float | None, end: float | None):
-        """The draft's recording between start and end (seconds), and the
-        clip as saved with the job (None: the whole recording)."""
-        mix = self.store.read_audio(job_id, RECORDING)
-        if mix is None:
-            raise JobNotFound("This draft's recording is gone")
-        duration = mix.shape[1] / SR
-        start = 0.0 if start is None else start
-        end = duration if end is None else min(end, duration)
-        if not 0 <= start < end or end - start < MIN_CLIP_S:
-            raise InvalidRequest(f"Choose at least {MIN_CLIP_S:.0f} seconds of the recording")
-        whole = start == 0 and end >= duration - 0.05
-        clip = mix[:, round(start * SR): round(end * SR)]
-        return clip, None if whole else [round(start, 2), round(end, 2)]
-
-    def analyze_draft(self, job_id: str, start: float | None = None, end: float | None = None) -> dict:
-        """Which instruments play in a draft's clip and what style it is
-        (seconds), and how to transcribe it: the user confirms or changes
-        that before the slow part."""
-        draft = self.store.load_draft(job_id)
-        mix, clip = self._clip(job_id, draft, start, end)
-        progress.begin(draft["title"], [Step("detect", None, 1.0)])
-        try:
-            progress.step("detect")
-            with gpu_lock:
-                try:
-                    analysis = self._analyze(mix)
-                except torch.OutOfMemoryError as e:
-                    raise NotEnoughGpuMemory(
-                        "Ran out of GPU memory. Close other apps using the GPU and retry."
-                    ) from e
-        finally:
-            progress.end()
-            self._unload_when_idle()
-        found = analysis.instruments
-        rec = instrument_detection.recommend(analysis)
-        draft["detection"] = {
-            "clip": clip,
-            "detected": [d.to_json() for d in found],
-            "suggested": instrument_detection.suggested(found),
-            "styles": analysis.styles,
-            "style": analysis.style,
-            "recommended": {
-                "separation": rec.separation,
-                "instruments": rec.instruments,
-                "reason": rec.reason,
-            },
-        }
-        self.store.save_draft(job_id, draft)
-        return self._detection_response(job_id, draft["title"], mix.shape[1] / SR, draft["detection"])
-
-    @staticmethod
-    def _detection_response(job_id: str, title: str, duration: float, detection: dict) -> dict:
-        one = estimate_seconds(duration, 1, False)
-        fixed = estimate_seconds(duration, 0, False)
-        return {
-            "id": job_id,
-            "title": title,
-            "duration": round(duration, 2),
-            "instruments": [
-                {
-                    "id": d["id"],
-                    "name": spec_for(d["id"]).name,
-                    "share": d["share"],
-                    "seconds": d["seconds"],
-                    "suggested": d["id"] in detection["suggested"],
-                }
-                for d in detection["detected"]
-            ],
-            "style": detection.get("style"),
-            "styles": detection.get("styles", {}),
-            "recommended": detection.get("recommended"),
-            # Seconds. Isolating: fixed + per isolation + per transcription
-            # (one pitched instrument is transcribed once, from the
-            # recording; drums are isolated, not transcribed). raw / stems:
-            # the whole run in those modes.
-            "estimate": {
-                "fixed": round(fixed, 1),
-                "isolate": round(estimate_seconds(duration, 0, True) - fixed, 1),
-                "transcribe": round(one - estimate_seconds(duration, 0, True), 1),
-                "transcribe_fast": round(
-                    estimate_seconds(duration, 1, False, fast=True) - estimate_seconds(duration, 0, True), 1
-                ),
-                "raw": round(estimate_raw_seconds(duration), 1),
-                "raw_fast": round(estimate_raw_seconds(duration, fast=True), 1),
-                "stems": round(estimate_stems_seconds(duration), 1),
-                "stems_fast": round(estimate_stems_seconds(duration, fast=True), 1),
-            },
-        }
-
-    def transcribe_draft(
-        self,
-        job_id: str,
-        options: Options,
-        simplify: bool,
-        start: float | None = None,
-        end: float | None = None,
-    ) -> dict:
-        """Transcribes a draft's clip; it becomes a job. With
-        separation="instruments", `options.hints` are the instruments chosen
-        from its detection: exactly those are isolated. On failure the draft
-        stays, so it can be retried."""
-        draft = self.store.load_draft(job_id)
-        if options.separation != "instruments" and "drums" in options.hints:
-            # Drums are only isolated (for playback), never named to MuScriptor.
-            options = Options(
-                engine=options.engine, separation=options.separation, fast=options.fast,
-                hints=tuple(h for h in options.hints if h != "drums"),
-            )
-        self.validate_hints(options)
-        detected = None
-        if options.separation == "instruments":
-            if not [h for h in options.hints if h != "drums"]:
-                raise InvalidRequest("Choose at least one instrument besides drums")
-            found = {d["id"]: d for d in (draft.get("detection") or {}).get("detected", [])}
-            detected = [
-                DetectedInstrument(h, found[h]["share"], found[h]["seconds"], found[h]["peak"])
-                if h in found else DetectedInstrument(h, 0.0, 0.0, 0.0)
-                for h in options.hints
-            ]
-        mix, clip = self._clip(job_id, draft, start, end)
-        self.store.write_audio(job_id, "mix.wav", mix)
-        sheet = self._transcribe_job(job_id, draft["title"], options, simplify, detected, clip)
-        self.store.finish_draft(job_id)
-        return sheet
-
     def _sheet(self, job: Job) -> dict:
         sheet = build_sheet(job, self.store)
         sheet["history"] = self.history.ensure(job.id, job.parts).to_json()
+        _link(sheet, job)
         self.store.save(job)
         self.store.save_sheet(job.id, sheet)
         return sheet
@@ -484,24 +516,6 @@ class TranscriberService:
             self.store.save_sheet(job_id, sheet)
         return program
 
-    def list_jobs(self) -> list[JobSummary]:
-        return [
-            JobSummary(
-                id=j.id,
-                title=j.title,
-                created=j.created,
-                duration=j.duration,
-                engine=j.engine,
-                separated=j.separation != "none",
-                separation=j.separation,
-                fast=j.fast,
-                hints=[spec_for(h).name for h in j.hints],
-                parts=[spec_for(p).name for p in score_order(j.parts)],
-                clip=j.clip,
-            )
-            for j in self.store.all()
-        ]
-
     def open_job(self, job_id: str) -> dict:
         """The last sheet, instantly; rebuilt when it was saved by an older
         version (or with an outdated beat grid)."""
@@ -510,7 +524,7 @@ class TranscriberService:
         outdated = any(k not in sheet for k in ("score", "separation", "history"))
         if self._refresh_timing(job) or outdated:
             return self._sheet(job)
-        return sheet
+        return _link(sheet, job)
 
     @staticmethod
     def free_gpu() -> list[str]:
@@ -555,3 +569,99 @@ def _hints_apply(options: Options) -> bool:
     return options.separation == "instruments" or (
         options.engine == "muscriptor" and options.separation == "none"
     )
+
+
+def _name(value: str | None) -> str:
+    return " ".join((value or "").split())[:120]
+
+
+def _clip_range(project: Project, start: float, end: float) -> tuple[float, float]:
+    start = max(0.0, start)
+    end = min(end, project.duration)
+    if not start < end or end - start < MIN_CLIP_S:
+        raise InvalidRequest(f"Choose at least {MIN_CLIP_S:.0f} seconds of the recording")
+    return round(start, 2), round(end, 2)
+
+
+def _link(sheet: dict, job: Job) -> dict:
+    """Where a sheet belongs: its project, clip and analysis, and its name."""
+    sheet.update(project=job.project, clip_id=job.clip_id, analysis=job.analysis, name=job.name)
+    return sheet
+
+
+def _job_summary(j: Job) -> dict:
+    """A transcription as listed in its project."""
+    return {
+        "id": j.id,
+        "name": j.name,
+        "title": j.title,
+        "created": j.created,
+        "duration": j.duration,
+        "engine": j.engine,
+        "separated": j.separation != "none",
+        "separation": j.separation,
+        "fast": j.fast,
+        "isolator": j.isolator,
+        "hints": [spec_for(h).name for h in j.hints],
+        "parts": [spec_for(p).name for p in score_order(j.parts)],
+        "clip": j.clip,
+        "clip_id": j.clip_id,
+        "analysis": j.analysis,
+    }
+
+
+def _analysis_summary(a: AnalysisRecord) -> dict:
+    """An analysis as listed in its project."""
+    d = a.detection
+    return {
+        "id": a.id,
+        "name": a.name,
+        "clip": a.clip,
+        "created": a.created,
+        "style": d.get("style"),
+        "recommended": (d.get("recommended") or {}).get("separation"),
+        "suggested": [spec_for(i).name for i in d.get("suggested", []) if i != "drums"],
+    }
+
+
+def _detection_response(project: Project, clip: Clip, record: AnalysisRecord) -> dict:
+    detection = record.detection
+    duration = clip.end - clip.start
+    one = estimate_seconds(duration, 1, False)
+    fixed = estimate_seconds(duration, 0, False)
+    return {
+        "id": record.id,
+        "name": record.name,
+        "clip": record.clip,
+        "title": project.title,
+        "duration": round(duration, 2),
+        "instruments": [
+            {
+                "id": d["id"],
+                "name": spec_for(d["id"]).name,
+                "share": d["share"],
+                "seconds": d["seconds"],
+                "suggested": d["id"] in detection["suggested"],
+            }
+            for d in detection["detected"]
+        ],
+        "style": detection.get("style"),
+        "styles": detection.get("styles", {}),
+        "recommended": detection.get("recommended"),
+        # Seconds. Isolating: fixed + per isolation + per transcription
+        # (one pitched instrument is transcribed once, from the
+        # recording; drums are isolated, not transcribed). raw / stems:
+        # the whole run in those modes.
+        "estimate": {
+            "fixed": round(fixed, 1),
+            "isolate": round(estimate_seconds(duration, 0, True) - fixed, 1),
+            "transcribe": round(one - estimate_seconds(duration, 0, True), 1),
+            "transcribe_fast": round(
+                estimate_seconds(duration, 1, False, fast=True) - estimate_seconds(duration, 0, True), 1
+            ),
+            "raw": round(estimate_raw_seconds(duration), 1),
+            "raw_fast": round(estimate_raw_seconds(duration, fast=True), 1),
+            "stems": round(estimate_stems_seconds(duration), 1),
+            "stems_fast": round(estimate_stems_seconds(duration, fast=True), 1),
+        },
+    }

@@ -1,4 +1,4 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/repositories/transcription_repository.dart';
 import 'package:music_transcriber/src/ui/transcribe/controllers/library_controller.dart';
 import 'package:music_transcriber/src/ui/transcribe/controllers/library_store.dart';
@@ -9,8 +9,7 @@ import 'package:mocktail/mocktail.dart';
 class MockTranscriptionRepository extends Mock
     implements TranscriptionRepository {}
 
-class MockTranscriptionJobEntity extends Mock
-    implements TranscriptionJobEntity {}
+class MockProjectSummaryEntity extends Mock implements ProjectSummaryEntity {}
 
 void main() {
   late MockTranscriptionRepository repository;
@@ -22,28 +21,30 @@ void main() {
   });
 
   test(
-    'given saved jobs '
+    'given projects '
     'when the library initializes '
     'then it shows them',
     () async {
-      final jobs = [MockTranscriptionJobEntity()];
-      when(repository.getJobs).thenAnswer((_) async => Result.success(jobs));
+      final projects = [MockProjectSummaryEntity()];
+      when(
+        repository.getProjects,
+      ).thenAnswer((_) async => Result.success(projects));
 
       await controller.init();
 
       final state = controller.store.state;
       expect(state, isA<LibrarySuccessState>());
-      expect((state as LibrarySuccessState).jobs, jobs);
+      expect((state as LibrarySuccessState).projects, projects);
     },
   );
 
   test(
-    'given no saved jobs '
+    'given no projects '
     'when loading '
     'then the library is empty',
     () async {
-      when(repository.getJobs).thenAnswer(
-        (_) async => const Result.success(<TranscriptionJobEntity>[]),
+      when(repository.getProjects).thenAnswer(
+        (_) async => const Result.success(<ProjectSummaryEntity>[]),
       );
 
       await controller.load();
@@ -57,13 +58,32 @@ void main() {
     'when loading '
     'then the failure is shown and reported',
     () async {
-      when(repository.getJobs).thenAnswer(
+      when(repository.getProjects).thenAnswer(
         (_) async => const Result.failure(TestFailure()),
       );
 
       await expectLater(controller.load(), throwsA(isA<TestFailure>()));
 
       expect(controller.store.state, isA<LibraryFailureState>());
+    },
+  );
+
+  test(
+    'given a project '
+    'when it is deleted '
+    'then the server deletes it and the list reloads',
+    () async {
+      when(
+        () => repository.deleteProject('p1'),
+      ).thenAnswer((_) async => const Result.success());
+      when(repository.getProjects).thenAnswer(
+        (_) async => const Result.success(<ProjectSummaryEntity>[]),
+      );
+
+      await controller.delete('p1');
+
+      verify(() => repository.deleteProject('p1')).called(1);
+      expect(controller.store.state, isA<LibraryEmptyState>());
     },
   );
 }

@@ -134,3 +134,29 @@ def legacy_job(store) -> str:
         "programs": {"vocals": 73}, "selection": ["vocals"], "simplify": True, "version": 3,
     }))
     return job_id
+
+
+def new_project(client, seconds: float = 6.0, filename: str = "song.wav") -> dict:
+    """Uploads a recording: a new project."""
+    r = client.post(
+        "/projects", files={"file": (filename, wav_bytes(seconds), "audio/wav")}
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def clip_of(client, project: dict, start: float = 0.0, end: float | None = None) -> dict:
+    """A clip of the project (the whole recording by default)."""
+    r = client.post(
+        f"/projects/{project['id']}/clips",
+        data={"start": str(start), "end": str(project["duration"] if end is None else end)},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def transcribe(client, project: dict, clip: dict, **form):
+    return client.post(
+        f"/projects/{project['id']}/clips/{clip['id']}/transcribe",
+        data={k: str(v) for k, v in form.items()},
+    )

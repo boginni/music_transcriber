@@ -1,3 +1,4 @@
+import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
 class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
@@ -7,6 +8,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     super.simplify,
     super.fast,
     super.hints,
+    super.isolator,
   });
 
   factory TranscriptionOptionsModel.fromEntity(
@@ -18,10 +20,11 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       simplify: entity.simplify,
       fast: entity.fast,
       hints: entity.hints,
+      isolator: entity.isolator,
     );
   }
 
-  /// Form fields of `POST /drafts/{id}/transcribe` (also `POST /transcribe`).
+  /// Form fields of `POST /projects/{id}/clips/{c}/transcribe`.
   Map<String, dynamic> toJson() {
     return {
       'engine': engine.name,
@@ -29,6 +32,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       'simplify': simplify.toString(),
       'fast': fast.toString(),
       if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
+      if (separation == SeparationMode.instruments) 'isolator': isolator.name,
     };
   }
 }

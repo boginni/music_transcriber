@@ -115,8 +115,12 @@ ISOLATE_OVERLAP_S = 2.0
 # SAM Audio large needs ~7 GB for its weights plus working memory that grows
 # with the window: ~4.5 GB for 25 s. With less VRAM free (other apps), it
 # works in shorter windows, down to ISOLATE_MIN_WINDOW_S.
-ISOLATE_WEIGHTS_GB = 7.2
-ISOLATE_GB_PER_S = 4.5 / 25
+# Per SAM Audio size, measured on an RTX 5070 Ti (weights; peak for a 25 s
+# window; load from disk; time per window): large 6.9 GB, 11.7 GB, 32 s,
+# 6.7 s; base 3.2 GB, 8.0 GB, 21 s, 4.4 s; small 1.9 GB, 6.7 GB, 14 s, 3.5 s.
+# The window's cost (codec, text encoder, activations) is about the same.
+ISOLATE_WEIGHTS_GB = {"large": 7.2, "base": 3.5, "small": 2.2}
+ISOLATE_GB_PER_S = dict.fromkeys(ISOLATE_WEIGHTS_GB, 4.5 / 25)
 ISOLATE_MIN_WINDOW_S = 8.0
 ISOLATE_BATCH = 1  # windows per GPU call (2 needs ~3 GB more)
 
@@ -261,24 +265,26 @@ def sounds_like(cut: np.ndarray, label: str, candidates: list[str]) -> str:
 # ---------------------------------------------------------------- isolation
 
 
-def isolate_window_s(available_gb: float) -> float:
-    """The longest window SAM Audio can separate in `available_gb` of VRAM."""
-    fits = (available_gb - ISOLATE_WEIGHTS_GB) / ISOLATE_GB_PER_S
+def isolate_window_s(available_gb: float, size: str = "large") -> float:
+    """The longest window SAM Audio `size` can separate in `available_gb` of VRAM."""
+    fits = (available_gb - ISOLATE_WEIGHTS_GB[size]) / ISOLATE_GB_PER_S[size]
     return max(ISOLATE_MIN_WINDOW_S, min(ISOLATE_WINDOW_S, float(int(fits))))
 
 
 @torch.inference_mode()
-def isolate(mix: np.ndarray, label: str) -> np.ndarray:
-    """`label`'s instrument cut out of `mix` (stereo 44.1k), same shape.
+def isolate(mix: np.ndarray, label: str, size: str = "large") -> np.ndarray:
+    """`label`'s instrument cut out of `mix` (stereo 44.1k), same shape, by
+    SAM Audio `size` (large | base | small).
 
     SAM Audio works on mono; the result is copied to both channels."""
     available = models.use(
-        "isolator", need_gb=ISOLATE_WEIGHTS_GB + ISOLATE_GB_PER_S * ISOLATE_MIN_WINDOW_S
+        "isolator",
+        need_gb=ISOLATE_WEIGHTS_GB[size] + ISOLATE_GB_PER_S[size] * ISOLATE_MIN_WINDOW_S,
     )
-    window_s = isolate_window_s(available)
+    window_s = isolate_window_s(available, size)
     if window_s < ISOLATE_WINDOW_S:
         print(f"    {available:.1f} GB free: isolating in {window_s:.0f} s windows")
-    model, processor = models.isolator()
+    model, processor = models.isolator(size)
     sr = processor.audio_sampling_rate
     mono = resample(torch.from_numpy(mix).mean(0), SR, sr)
     n = mono.numel()

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/history_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
@@ -14,6 +15,7 @@ import 'package:music_transcriber/src/domain/repositories/device_runtime_reposit
 import 'package:music_transcriber/src/domain/repositories/transcription_repository.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
 import 'package:music_transcriber/src/ui/transcribe/components/library_list_component.dart';
+import 'package:music_transcriber/src/ui/transcribe/components/project_component.dart';
 import 'package:music_transcriber/src/ui/transcribe/components/player_panel_component.dart';
 import 'package:music_transcriber/src/ui/transcribe/components/score/score_view_component.dart';
 import 'package:music_transcriber/src/ui/transcribe/controllers/library_controller.dart';
@@ -71,20 +73,55 @@ void main() {
         ),
       ]),
     );
-    when(repository.getJobs).thenAnswer(
+    when(repository.getProjects).thenAnswer(
       (_) async => Result.success([
-        TranscriptionJobEntity(
-          id: 'abcdef012345',
+        ProjectSummaryEntity(
+          id: 'p00000000001',
           title: 'Song',
           created: DateTime(2026, 11, 30, 20),
           duration: const Duration(seconds: 95),
-          engine: TranscriptionEngine.muscriptor,
-          separation: SeparationMode.instruments,
-          fast: true,
-          hints: const ['Voice'],
-          parts: const ['Piano', 'Bass'],
+          clips: 1,
+          analyses: 0,
+          transcriptions: 1,
         ),
       ]),
+    );
+    when(() => repository.getProject('p00000000001')).thenAnswer(
+      (_) async => Result.success(
+        ProjectEntity(
+          id: 'p00000000001',
+          title: 'Song',
+          created: DateTime(2026, 11, 30, 20),
+          duration: const Duration(seconds: 95),
+          peaks: const [0.5, 1, 0.5],
+          url: 'http://s/projects/p00000000001/files/recording.wav',
+          clips: const [
+            ProjectClipEntity(
+              id: 'c0000001',
+              start: Duration.zero,
+              end: Duration(seconds: 95),
+            ),
+          ],
+          transcriptions: [
+            TranscriptionJobEntity(
+              id: 'abcdef012345',
+              name: 'Take 1',
+              title: 'Song',
+              created: DateTime(2026, 11, 30, 20),
+              duration: const Duration(seconds: 95),
+              engine: TranscriptionEngine.muscriptor,
+              separation: SeparationMode.instruments,
+              fast: true,
+              hints: const ['Voice'],
+              parts: const ['Piano', 'Bass'],
+              clipId: 'c0000001',
+            ),
+          ],
+        ),
+      ),
+    );
+    when(() => audio.loadRecording(any())).thenAnswer(
+      (_) async => Result.success(Int16List(44100 * 2 * 4)),
     );
     when(() => repository.openJob(any())).thenAnswer(
       (_) async => Result.success(
@@ -116,8 +153,8 @@ void main() {
   });
 
   testWidgets(
-    'given the server has saved scores '
-    'when the page opens and one is reopened '
+    'given a project with a transcription '
+    'when the project is opened and the transcription reopened '
     'then the sheet, mixer and options are shown',
     (tester) async {
       tester.view.physicalSize = const Size(1400, 1600);
@@ -131,12 +168,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Welcome: the library lists the saved score.
-      expect(find.byType(TranscriptionJobTileComponent), findsOneWidget);
-      // How to transcribe is chosen on the new-transcription page.
+      // Welcome: the projects.
+      expect(find.byType(ProjectTileComponent), findsOneWidget);
+      // How to transcribe is chosen in a project.
       expect(find.text('Instruments: auto-detect'), findsNothing);
 
       await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      // The project: its clip (the whole recording) and its transcription.
+      expect(find.byType(ClipCardComponent), findsOneWidget);
+      expect(find.text('Whole recording'), findsWidgets);
+      await tester.tap(find.text('Take 1'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ScoreViewComponent), findsOneWidget);
@@ -172,6 +215,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Take 1'));
       await tester.pumpAndSettle();
 
       ScoreViewComponent view() =>

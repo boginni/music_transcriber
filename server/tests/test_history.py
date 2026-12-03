@@ -1,15 +1,16 @@
 """Post-processing steps and the editing history of a job."""
 
-from .conftest import scale
+from .conftest import clip_of, new_project, scale, transcribe
+
+
+def _transcribed(client) -> dict:
+    project = new_project(client, seconds=2.0)
+    return transcribe(client, project, clip_of(client, project)).json()
 
 
 def _job(client, store, **parts) -> str:
     """A transcribed job, its notes replaced by `parts`."""
-    from .conftest import wav_bytes
-
-    sheet = client.post(
-        "/transcribe", files={"file": ("a.wav", wav_bytes(), "audio/wav")}, data={}
-    ).json()
+    sheet = _transcribed(client)
     job = store.load(sheet["id"])
     job.parts = parts
     job.selection = list(parts)
@@ -23,11 +24,7 @@ def _job(client, store, **parts) -> str:
 
 
 def test_given_a_new_transcription_then_its_history_starts_with_it(client):
-    from .conftest import wav_bytes
-
-    sheet = client.post(
-        "/transcribe", files={"file": ("a.wav", wav_bytes(), "audio/wav")}, data={}
-    ).json()
+    sheet = _transcribed(client)
 
     assert sheet["history"]["current"] == 1
     (v,) = sheet["history"]["versions"]

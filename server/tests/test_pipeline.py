@@ -108,17 +108,26 @@ def test_given_isolated_instruments_then_each_cut_is_told_every_chosen_one(monke
         return {labels[0]: scale(count=pipeline.MIN_PART_NOTES)}
 
     monkeypatch.setattr(pipeline, "detect_timing", lambda mix: TIMING)
-    monkeypatch.setattr(pipeline.instruments, "isolate", lambda mix, label: {
-        "violin": np.full((2, 44100), 0.5, np.float32),
-        "electric_bass": np.full((2, 44100), 0.25, np.float32),
-    }.get(label, np.zeros((2, 44100), np.float32)))
+    sizes = set()
+
+    def isolate(mix, label, size):
+        sizes.add(size)
+        return {
+            "violin": np.full((2, 44100), 0.5, np.float32),
+            "electric_bass": np.full((2, 44100), 0.25, np.float32),
+        }.get(label, np.zeros((2, 44100), np.float32))
+
+    monkeypatch.setattr(pipeline.instruments, "isolate", isolate)
     monkeypatch.setattr(pipeline.engines, "muscriptor_notes", muscriptor)
 
     result = pipeline.transcribe(
         np.ones((2, 44100), np.float32),
-        pipeline.Options(separation="instruments", hints=("violin", "drums", "electric_bass")),
+        pipeline.Options(
+            separation="instruments", hints=("violin", "drums", "electric_bass"), isolator="base",
+        ),
         log=print,
     )
 
     assert told == {0.5: ["violin", "electric_bass"], 0.25: ["electric_bass", "violin"]}
     assert set(result.parts) == {"violin", "electric_bass"}
+    assert sizes == {"base"}

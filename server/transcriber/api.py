@@ -1,23 +1,29 @@
 """HTTP API (FastAPI). Parses requests and maps errors; the work is in
 service.py.
 
-POST   /transcribe            audio -> notes (minutes: AI models on the GPU),
-                              saved as a job, then its first sheet
-POST   /jobs/{id}/transcribe  the same, reusing a saved job's recording
-POST   /recordings            upload a recording: decoded into a draft, with
-                              its waveform, to choose the part to transcribe
-POST   /jobs/{id}/recording   a saved job's recording as a new draft
-POST   /drafts/{id}/analyze   a part of it: instruments, style, and the
+GET    /projects            every project (one per recording), newest first
+POST   /projects            upload a recording: a new project (decoded, no AI)
+GET    /projects/{id}       a project: waveform, clips, analyses, transcriptions
+PATCH  /projects/{id}       rename it (title)
+DELETE /projects/{id}       delete it with everything in it
+GET    /projects/{id}/files/recording.wav  its recording, to play
+POST   /projects/{id}/clips  a part of the recording (start, end, name)
+PATCH  /projects/{id}/clips/{c}  rename a clip; DELETE: delete it, with its
+                              analyses and transcriptions
+POST   /projects/{id}/clips/{c}/analyze  instruments, style and the
                               recommended way to transcribe it (seconds)
-POST   /drafts/{id}/transcribe  transcribe a part of it: becomes a job
+POST   /projects/{id}/clips/{c}/transcribe  transcribe it (minutes): a new
+                              transcription (optionally following an analysis)
+GET    /projects/{id}/analyses/{a}  a saved analysis; PATCH renames it,
+                              DELETE deletes it
+PATCH  /jobs/{id}             rename a transcription
 POST   /jobs/{id}/score       rebuild the sheet with other parts / simplify
                               (seconds, no AI)
 POST   /jobs/{id}/instrument  remember the instrument a part is played with
 GET    /steps                 post-processing steps (merge re-strikes, ...)
 POST   /jobs/{id}/steps/{step}  run one on the current notes: a new version
 POST   /jobs/{id}/versions/{n}/restore  make an earlier version current
-GET    /jobs                  the library: every saved transcription
-GET    /jobs/{id}             reopen one (its last sheet, instantly)
+GET    /jobs/{id}             reopen a transcription (its last sheet, instantly)
 DELETE /jobs/{id}             delete one and its files
 GET    /files/{id}/...        a job's audio and exports
 GET    /instruments           instruments that can be named as hints
@@ -29,7 +35,6 @@ Run:  uv run uvicorn transcriber.api:app --port 8765
 """
 
 import asyncio
-from dataclasses import asdict
 from functools import cache
 
 from fastapi import (
@@ -45,11 +50,13 @@ from fastapi import (
 from fastapi.responses import FileResponse, JSONResponse
 
 from .audio.models import DEVICE, GpuUnavailable, NotEnoughGpuMemory, gpu_status
-from .audio.pipeline import Engine, NoNotesFound, Options, Separation
-from .config import MUSCRIPTOR_MODEL, OUTPUT
+from .audio.pipeline import Engine, Isolator, NoNotesFound, Options, Separation
+from .config import ISOLATOR, MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
+from .migrate import migrate_jobs
 from .notation.parts import spec_for
 from .progress import Cancelled, progress
+from .projects import ProjectNotFound
 from .service import Busy, InvalidRequest, TranscriberService
 from .sheet import NothingSelected
 
@@ -59,7 +66,9 @@ app = FastAPI(title="Transcriber")
 @cache
 def service() -> TranscriberService:
     """The app's service; tests override it (app.dependency_overrides)."""
-    return TranscriberService(JobStore(OUTPUT))
+    s = TranscriberService(JobStore(OUTPUT))
+    migrate_jobs(s.store, s.projects)
+    return s
 
 
 def _error(status: int):
@@ -70,6 +79,7 @@ def _error(status: int):
 
 
 app.add_exception_handler(JobNotFound, _error(404))
+app.add_exception_handler(ProjectNotFound, _error(404))
 app.add_exception_handler(InvalidRequest, _error(400))
 app.add_exception_handler(NothingSelected, _error(400))
 app.add_exception_handler(NoNotesFound, _error(422))
@@ -91,12 +101,16 @@ def _options(
     # electric_bass": looked for on the raw recording, or cut out instead of
     # detected with separation="instruments". Empty: detect them.
     instruments: str = Form(""),
+    # separation="instruments": which SAM Audio cuts them out (large is the
+    # cleanest; small and base load faster and fit in less VRAM).
+    isolator: Isolator = Form(ISOLATOR),
 ) -> Options:
     return Options(
         engine=engine,
         separation=separation or ("stems" if separate else "none"),
         fast=fast,
         hints=tuple(n.strip() for n in instruments.split(",") if n.strip()),
+        isolator=isolator,
     )
 
 
@@ -110,64 +124,110 @@ def list_instruments(s: TranscriberService = Depends(service)):
     return s.instruments()
 
 
-@app.post("/transcribe")
+# ------------------------------------------------------------- projects
+
+
+@app.get("/projects")
+def list_projects(s: TranscriberService = Depends(service)):
+    return s.list_projects()
+
+
+@app.post("/projects")
+def create_project(file: UploadFile = File(...), s: TranscriberService = Depends(service)):
+    return s.create_project(file.filename, file.file)
+
+
+@app.get("/projects/{project_id}")
+def get_project(project_id: str, s: TranscriberService = Depends(service)):
+    return s.project(project_id)
+
+
+@app.patch("/projects/{project_id}")
+def rename_project(project_id: str, title: str = Form(...), s: TranscriberService = Depends(service)):
+    return s.rename_project(project_id, title)
+
+
+@app.delete("/projects/{project_id}")
+def delete_project(project_id: str, s: TranscriberService = Depends(service)):
+    s.delete_project(project_id)
+    return {"deleted": project_id}
+
+
+@app.get("/projects/{project_id}/files/{name}")
+def project_file(project_id: str, name: str, s: TranscriberService = Depends(service)):
+    return FileResponse(s.projects.file(project_id, name))
+
+
+@app.post("/projects/{project_id}/clips")
+def add_clip(
+    project_id: str,
+    start: float = Form(...),
+    end: float = Form(...),
+    name: str = Form(""),
+    s: TranscriberService = Depends(service),
+):
+    """A part of the recording, in seconds; the same part again returns the
+    existing clip."""
+    return s.add_clip(project_id, start, end, name)
+
+
+@app.patch("/projects/{project_id}/clips/{clip_id}")
+def rename_clip(project_id: str, clip_id: str, name: str = Form(""), s: TranscriberService = Depends(service)):
+    return s.rename_clip(project_id, clip_id, name)
+
+
+@app.delete("/projects/{project_id}/clips/{clip_id}")
+def delete_clip(project_id: str, clip_id: str, s: TranscriberService = Depends(service)):
+    """Deletes the clip with its analyses and transcriptions."""
+    s.delete_clip(project_id, clip_id)
+    return {"deleted": clip_id}
+
+
+@app.post("/projects/{project_id}/clips/{clip_id}/analyze")
+def analyze(project_id: str, clip_id: str, name: str = Form(""), s: TranscriberService = Depends(service)):
+    return s.analyze(project_id, clip_id, name)
+
+
+@app.post("/projects/{project_id}/clips/{clip_id}/transcribe")
 def transcribe(
-    file: UploadFile = File(...),
+    project_id: str,
+    clip_id: str,
     options: Options = Depends(_options),
     simplify: bool = Form(True),
+    analysis: str = Form(""),  # the analysis it follows, if any
+    name: str = Form(""),
     s: TranscriberService = Depends(service),
 ):
-    return s.transcribe_upload(file.filename, file.file, options, simplify)
+    return s.transcribe(project_id, clip_id, options, simplify, analysis or None, name)
 
 
-@app.post("/jobs/{job_id}/transcribe")
-def transcribe_again(
-    job_id: str,
-    options: Options = Depends(_options),
-    simplify: bool = Form(True),
-    s: TranscriberService = Depends(service),
+@app.get("/projects/{project_id}/analyses/{analysis_id}")
+def get_analysis(project_id: str, analysis_id: str, s: TranscriberService = Depends(service)):
+    return s.analysis(project_id, analysis_id)
+
+
+@app.patch("/projects/{project_id}/analyses/{analysis_id}")
+def rename_analysis(
+    project_id: str, analysis_id: str, name: str = Form(""), s: TranscriberService = Depends(service)
 ):
-    return s.transcribe_again(job_id, options, simplify)
+    return s.rename_analysis(project_id, analysis_id, name)
 
 
-@app.post("/recordings")
-def open_recording(file: UploadFile = File(...), s: TranscriberService = Depends(service)):
-    return s.open_upload(file.filename, file.file)
+@app.delete("/projects/{project_id}/analyses/{analysis_id}")
+def delete_analysis(project_id: str, analysis_id: str, s: TranscriberService = Depends(service)):
+    s.delete_analysis(project_id, analysis_id)
+    return {"deleted": analysis_id}
 
 
-@app.post("/jobs/{job_id}/recording")
-def open_job_recording(job_id: str, s: TranscriberService = Depends(service)):
-    return s.open_job_recording(job_id)
-
-
-@app.post("/drafts/{job_id}/analyze")
-def analyze(
-    job_id: str,
-    start: float | None = Form(None),
-    end: float | None = Form(None),
-    s: TranscriberService = Depends(service),
-):
-    return s.analyze_draft(job_id, start, end)
-
-
-@app.post("/drafts/{job_id}/transcribe")
-def transcribe_draft(
-    job_id: str,
-    options: Options = Depends(_options),
-    simplify: bool = Form(True),
-    # The part of the recording to transcribe, in seconds (default: all).
-    start: float | None = Form(None),
-    end: float | None = Form(None),
-    s: TranscriberService = Depends(service),
-):
-    return s.transcribe_draft(job_id, options, simplify, start, end)
+@app.patch("/jobs/{job_id}")
+def rename_transcription(job_id: str, name: str = Form(""), s: TranscriberService = Depends(service)):
+    return s.rename_transcription(job_id, name)
 
 
 @app.post("/task/cancel")
 def cancel_task():
     """Stops the running analysis / transcription within seconds; its
-    request then fails with 409 and nothing is saved (a draft stays, to
-    retry)."""
+    request then fails with 409 and nothing is saved."""
     return {"cancelled": progress.cancel()}
 
 
@@ -234,12 +294,6 @@ def change_instrument(
 def job_file(job_id: str, name: str, s: TranscriberService = Depends(service)):
     """A job's audio or export; the URLs come in the sheet."""
     return FileResponse(s.store.file(job_id, name))
-
-
-@app.get("/jobs")
-def list_jobs(s: TranscriberService = Depends(service)):
-    """Saved transcriptions, newest first (without their notes)."""
-    return [asdict(j) for j in s.list_jobs()]
 
 
 @app.get("/jobs/{job_id}")

@@ -1,3 +1,4 @@
+import 'package:music_transcriber/src/domain/dto/entities/transcription/isolator_model_size.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/external/dto/params/transcription/transcription_params_model.dart';
@@ -20,6 +21,7 @@ void main() {
         'simplify': 'true',
         'fast': 'false',
         'instruments': 'acoustic_piano,voice',
+        'isolator': 'large',
       });
     },
   );
@@ -36,6 +38,21 @@ void main() {
 
       expect(options.toJson()['separation'], 'stems');
       expect(options.toJson().containsKey('instruments'), isFalse);
+      expect(options.toJson().containsKey('isolator'), isFalse);
+    },
+  );
+
+  test(
+    'given the small isolator chosen '
+    'when isolating '
+    'then the server is told to use it',
+    () {
+      const options = TranscriptionOptionsModel(
+        hints: ['violin'],
+        isolator: IsolatorModelSize.small,
+      );
+
+      expect(options.toJson()['isolator'], 'small');
     },
   );
 

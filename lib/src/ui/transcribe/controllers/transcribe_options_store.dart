@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/picked_file_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
+import '../../../domain/dto/entities/transcription/isolator_model_size.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
@@ -15,6 +16,7 @@ class TranscribeOptionsStore extends ChangeNotifier
   TranscriptionEngine _engine = TranscriptionEngine.muscriptor;
   SeparationMode _separation = SeparationMode.instruments;
   bool _fast = false;
+  IsolatorModelSize _isolator = IsolatorModelSize.large;
   final Set<String> _hints = {};
   List<InstrumentHintEntity> _availableHints = const [];
   PickedFileEntity? _file;
@@ -24,6 +26,9 @@ class TranscribeOptionsStore extends ChangeNotifier
   SeparationMode get separation => _separation;
 
   bool get fast => _fast;
+
+  /// Which SAM Audio isolates instruments.
+  IsolatorModelSize get isolator => _isolator;
 
   /// Instrument ids the song contains (empty = detect them).
   Set<String> get hints => Set.unmodifiable(_hints);
@@ -50,6 +55,11 @@ class TranscribeOptionsStore extends ChangeNotifier
 
   set fast(bool value) {
     _fast = value;
+    notifyListeners();
+  }
+
+  set isolator(IsolatorModelSize value) {
+    _isolator = value;
     notifyListeners();
   }
 
@@ -80,6 +90,7 @@ class TranscribeOptionsStore extends ChangeNotifier
       simplify: simplify,
       fast: _engine == TranscriptionEngine.muscriptor && _fast,
       hints: hintsApply ? _hints.toList() : const [],
+      isolator: _isolator,
     );
   }
 }

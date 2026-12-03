@@ -3,7 +3,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
-import '../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../domain/dto/entities/transcription/project_entity.dart';
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
@@ -16,154 +16,119 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
 
   const TranscriptionRepositoryImpl(this.datasource);
 
-  @override
-  Future<Result<List<InstrumentHintEntity>>> getInstrumentHints() async {
+  /// The datasource's answer, or the failure it threw.
+  static Future<Result<T>> _call<T>(Future<T> Function() run) async {
     try {
-      return Result.success(await datasource.getInstrumentHints());
+      return Result.success(await run());
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
 
   @override
-  Future<Result<List<TranscriptionJobEntity>>> getJobs() async {
-    try {
-      return Result.success(await datasource.getJobs());
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<List<InstrumentHintEntity>>> getInstrumentHints() =>
+      _call(datasource.getInstrumentHints);
 
   @override
-  Future<Result<SheetEntity>> openJob(String jobId) async {
-    try {
-      return Result.success(await datasource.openJob(jobId));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<List<ProjectSummaryEntity>>> getProjects() =>
+      _call(datasource.getProjects);
 
   @override
-  Future<Result<void>> deleteJob(String jobId) async {
-    try {
-      await datasource.deleteJob(jobId);
-      return const Result.success();
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<ProjectEntity>> createProject(
+    CreateProjectParamsEntity params,
+  ) => _call(() => datasource.createProject(params));
 
   @override
-  Future<Result<RecordingEntity>> openRecording(
-    OpenRecordingParamsEntity params,
-  ) async {
-    try {
-      return Result.success(await datasource.openRecording(params));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<ProjectEntity>> getProject(String projectId) =>
+      _call(() => datasource.getProject(projectId));
 
   @override
-  Future<Result<RecordingEntity>> openJobRecording(String jobId) async {
-    try {
-      return Result.success(await datasource.openJobRecording(jobId));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<void>> renameProject(String projectId, String title) =>
+      _call(() => datasource.renameProject(projectId, title));
+
+  @override
+  Future<Result<void>> deleteProject(String projectId) =>
+      _call(() => datasource.deleteProject(projectId));
+
+  @override
+  Future<Result<ProjectClipEntity>> addClip(AddClipParamsEntity params) =>
+      _call(() => datasource.addClip(params));
+
+  @override
+  Future<Result<void>> renameClip(
+    String projectId,
+    String clipId,
+    String name,
+  ) => _call(() => datasource.renameClip(projectId, clipId, name));
+
+  @override
+  Future<Result<void>> deleteClip(String projectId, String clipId) =>
+      _call(() => datasource.deleteClip(projectId, clipId));
 
   @override
   Future<Result<InstrumentDetectionEntity>> analyzeClip(
     AnalyzeClipParamsEntity params,
-  ) async {
-    try {
-      return Result.success(await datasource.analyzeClip(params));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  ) => _call(() => datasource.analyzeClip(params));
+
+  @override
+  Future<Result<InstrumentDetectionEntity>> getAnalysis(
+    String projectId,
+    String analysisId,
+  ) => _call(() => datasource.getAnalysis(projectId, analysisId));
+
+  @override
+  Future<Result<void>> renameAnalysis(
+    String projectId,
+    String analysisId,
+    String name,
+  ) => _call(() => datasource.renameAnalysis(projectId, analysisId, name));
+
+  @override
+  Future<Result<void>> deleteAnalysis(String projectId, String analysisId) =>
+      _call(() => datasource.deleteAnalysis(projectId, analysisId));
 
   @override
   Future<Result<SheetEntity>> transcribeClip(
     TranscribeClipParamsEntity params,
-  ) async {
-    try {
-      return Result.success(await datasource.transcribeClip(params));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  ) => _call(() => datasource.transcribeClip(params));
 
   @override
-  Future<Result<List<StepEntity>>> getSteps() async {
-    try {
-      return Result.success(await datasource.getSteps());
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<SheetEntity>> openJob(String jobId) =>
+      _call(() => datasource.openJob(jobId));
 
   @override
-  Future<Result<SheetEntity>> runStep(String jobId, String stepId) async {
-    try {
-      return Result.success(await datasource.runStep(jobId, stepId));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<TranscriptionJobEntity>> renameJob(String jobId, String name) =>
+      _call(() => datasource.renameJob(jobId, name));
 
   @override
-  Future<Result<SheetEntity>> restoreVersion(
-    String jobId,
-    int versionId,
-  ) async {
-    try {
-      return Result.success(await datasource.restoreVersion(jobId, versionId));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<void>> deleteJob(String jobId) =>
+      _call(() => datasource.deleteJob(jobId));
 
   @override
-  Future<Result<void>> unloadModels() async {
-    try {
-      await datasource.unloadModels();
-      return const Result.success();
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<List<StepEntity>>> getSteps() => _call(datasource.getSteps);
 
   @override
-  Future<Result<void>> cancelTask() async {
-    try {
-      await datasource.cancelTask();
-      return const Result.success();
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
+  Future<Result<SheetEntity>> runStep(String jobId, String stepId) =>
+      _call(() => datasource.runStep(jobId, stepId));
+
+  @override
+  Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId) =>
+      _call(() => datasource.restoreVersion(jobId, versionId));
+
+  @override
+  Future<Result<SheetEntity>> rescore(RescoreParamsEntity params) =>
+      _call(() => datasource.rescore(params));
+
+  @override
+  Future<Result<void>> setInstrument(SetInstrumentParamsEntity params) =>
+      _call(() => datasource.setInstrument(params));
+
+  @override
+  Future<Result<void>> unloadModels() => _call(datasource.unloadModels);
+
+  @override
+  Future<Result<void>> cancelTask() => _call(datasource.cancelTask);
 
   @override
   Stream<ServerStatusEntity> watchStatus() => datasource.watchStatus();
-
-  @override
-  Future<Result<SheetEntity>> rescore(RescoreParamsEntity params) async {
-    try {
-      return Result.success(await datasource.rescore(params));
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
-
-  @override
-  Future<Result<void>> setInstrument(SetInstrumentParamsEntity params) async {
-    try {
-      await datasource.setInstrument(params);
-      return const Result.success();
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
 }

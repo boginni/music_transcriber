@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
-import '../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../domain/dto/entities/transcription/project_entity.dart';
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
@@ -14,6 +14,7 @@ import '../../domain/dto/params/transcription/transcription_params_entity.dart';
 import '../dto/models/transcription/history_model.dart';
 import '../dto/models/transcription/instrument_detection_model.dart';
 import '../dto/models/transcription/instrument_hint_model.dart';
+import '../dto/models/transcription/project_model.dart';
 import '../dto/models/transcription/recording_model.dart';
 import '../dto/models/transcription/server_status_model.dart';
 import '../dto/models/transcription/sheet_model.dart';
@@ -53,27 +54,24 @@ class TranscriptionDatasource {
     ];
   }
 
-  Future<List<TranscriptionJobEntity>> getJobs() async {
-    final response = await dio.get('/jobs');
+  // ------------------------------------------------------------- projects
+
+  ProjectEntity _project(Response<dynamic> response) => ProjectModel.fromJson(
+    response.data as Map<String, dynamic>,
+    baseUrl: baseUrl,
+  );
+
+  Future<List<ProjectSummaryEntity>> getProjects() async {
+    final response = await dio.get('/projects');
     return [
-      for (final j in (response.data as List).cast<Map<String, dynamic>>())
-        TranscriptionJobModel.fromJson(j),
+      for (final p in (response.data as List).cast<Map<String, dynamic>>())
+        ProjectSummaryModel.fromJson(p),
     ];
   }
 
-  Future<SheetEntity> openJob(String jobId) async {
-    return _sheet(await dio.get('/jobs/$jobId'));
-  }
-
-  Future<void> deleteJob(String jobId) async {
-    await dio.delete('/jobs/$jobId');
-  }
-
-  Future<RecordingEntity> openRecording(
-    OpenRecordingParamsEntity params,
-  ) async {
+  Future<ProjectEntity> createProject(CreateProjectParamsEntity params) async {
     final response = await dio.post(
-      '/recordings',
+      '/projects',
       data: FormData.fromMap({
         'file': await MultipartFile.fromFile(
           params.file.path,
@@ -82,26 +80,50 @@ class TranscriptionDatasource {
       }),
       options: _transcribing, // uploading and decoding a long file
     );
-    return RecordingModel.fromJson(
-      response.data as Map<String, dynamic>,
-      baseUrl: baseUrl,
+    return _project(response);
+  }
+
+  Future<ProjectEntity> getProject(String projectId) async {
+    return _project(await dio.get('/projects/$projectId'));
+  }
+
+  Future<void> renameProject(String projectId, String title) async {
+    await dio.patch(
+      '/projects/$projectId',
+      data: FormData.fromMap({'title': title}),
     );
   }
 
-  Future<RecordingEntity> openJobRecording(String jobId) async {
-    final response = await dio.post('/jobs/$jobId/recording');
-    return RecordingModel.fromJson(
-      response.data as Map<String, dynamic>,
-      baseUrl: baseUrl,
+  Future<void> deleteProject(String projectId) async {
+    await dio.delete('/projects/$projectId');
+  }
+
+  Future<ProjectClipEntity> addClip(AddClipParamsEntity params) async {
+    final response = await dio.post(
+      '/projects/${params.projectId}/clips',
+      data: FormData.fromMap(ClipModel.toForm(params.clip)),
+    );
+    return ProjectClipModel.fromJson(response.data as Map<String, dynamic>);
+  }
+
+  Future<void> renameClip(String projectId, String clipId, String name) async {
+    await dio.patch(
+      '/projects/$projectId/clips/$clipId',
+      data: FormData.fromMap({'name': name}),
     );
   }
+
+  Future<void> deleteClip(String projectId, String clipId) async {
+    await dio.delete('/projects/$projectId/clips/$clipId');
+  }
+
+  // ---------------------------------------------------- analyses and jobs
 
   Future<InstrumentDetectionEntity> analyzeClip(
     AnalyzeClipParamsEntity params,
   ) async {
     final response = await dio.post(
-      '/drafts/${params.recordingId}/analyze',
-      data: FormData.fromMap(ClipModel.toForm(params.clip)),
+      '/projects/${params.projectId}/clips/${params.clipId}/analyze',
       options: _transcribing,
     );
     return InstrumentDetectionModel.fromJson(
@@ -109,17 +131,62 @@ class TranscriptionDatasource {
     );
   }
 
+  Future<InstrumentDetectionEntity> getAnalysis(
+    String projectId,
+    String analysisId,
+  ) async {
+    final response = await dio.get('/projects/$projectId/analyses/$analysisId');
+    return InstrumentDetectionModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> renameAnalysis(
+    String projectId,
+    String analysisId,
+    String name,
+  ) async {
+    await dio.patch(
+      '/projects/$projectId/analyses/$analysisId',
+      data: FormData.fromMap({'name': name}),
+    );
+  }
+
+  Future<void> deleteAnalysis(String projectId, String analysisId) async {
+    await dio.delete('/projects/$projectId/analyses/$analysisId');
+  }
+
   Future<SheetEntity> transcribeClip(TranscribeClipParamsEntity params) async {
     final response = await dio.post(
-      '/drafts/${params.recordingId}/transcribe',
+      '/projects/${params.projectId}/clips/${params.clipId}/transcribe',
       data: FormData.fromMap({
         ...TranscriptionOptionsModel.fromEntity(params.options).toJson(),
-        ...ClipModel.toForm(params.clip),
+        'analysis': ?params.analysisId,
       }),
       options: _transcribing,
     );
     return _sheet(response);
   }
+
+  Future<SheetEntity> openJob(String jobId) async {
+    return _sheet(await dio.get('/jobs/$jobId'));
+  }
+
+  Future<TranscriptionJobEntity> renameJob(String jobId, String name) async {
+    final response = await dio.patch(
+      '/jobs/$jobId',
+      data: FormData.fromMap({'name': name}),
+    );
+    return TranscriptionJobModel.fromJson(
+      response.data as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> deleteJob(String jobId) async {
+    await dio.delete('/jobs/$jobId');
+  }
+
+  // ------------------------------------------------------------- the sheet
 
   Future<List<StepEntity>> getSteps() async {
     final response = await dio.get('/steps');

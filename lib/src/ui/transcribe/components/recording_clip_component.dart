@@ -9,8 +9,9 @@ import '../../app/extensions/context_extensions.dart';
 import '../controllers/player_store.dart';
 import 'transport_component.dart';
 
-/// An opened recording's waveform: the user selects the part to transcribe
-/// (dragging over it or the slider's ends) and listens to it first.
+/// A project's waveform: the user selects a part of the recording (dragging
+/// over it or the slider's ends), listens to it, then analyzes or
+/// transcribes it.
 class RecordingClipComponent extends StatefulWidget {
   const RecordingClipComponent({
     super.key,
@@ -24,7 +25,6 @@ class RecordingClipComponent extends StatefulWidget {
     required this.onPlayClip,
     required this.onAnalyze,
     required this.onTranscribeRaw,
-    required this.onCancel,
   });
 
   final RecordingEntity recording;
@@ -41,7 +41,6 @@ class RecordingClipComponent extends StatefulWidget {
   /// Transcribes the part straight away, the engine hearing the raw mix (no
   /// analysis: the user already knows the song works that way).
   final ValueChanged<ClipEntity> onTranscribeRaw;
-  final VoidCallback onCancel;
 
   /// Shorter parts are refused by the server.
   static const minLength = Duration(seconds: 2);
@@ -82,146 +81,132 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
     final l10n = context.l10n;
     final colors = context.colorScheme;
     final position = widget.player.position;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
-        child: ListView(
-          padding: const .all(24),
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        Text(l10n.choose_part_text),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            return GestureDetector(
+              key: const ValueKey('waveform'),
+              behavior: HitTestBehavior.opaque,
+              // The selection starts where the drag starts, not past
+              // the touch slop.
+              dragStartBehavior: DragStartBehavior.down,
+              onTapUp: (d) =>
+                  widget.onSeek(_at(_secondsAt(d.localPosition.dx, width))),
+              onHorizontalDragStart: (d) =>
+                  _dragFrom = _secondsAt(d.localPosition.dx, width),
+              onHorizontalDragUpdate: (d) => _set(
+                _dragFrom ?? 0,
+                _secondsAt(d.localPosition.dx, width),
+              ),
+              onHorizontalDragEnd: (_) => _dragFrom = null,
+              child: SizedBox(
+                height: 140,
+                child: CustomPaint(
+                  painter: WaveformPainter(
+                    peaks: recording.peaks,
+                    start: _s(_clip.start) / _total,
+                    end: _s(_clip.end) / _total,
+                    position: _s(position) / _total,
+                    selected: colors.primary,
+                    unselected: colors.onSurfaceVariant.withValues(
+                      alpha: 0.35,
+                    ),
+                    highlight: colors.primaryContainer.withValues(
+                      alpha: 0.35,
+                    ),
+                    playhead: colors.tertiary,
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        RangeSlider(
+          values: RangeValues(_s(_clip.start), _s(_clip.end)),
+          max: _total,
+          onChanged: (v) => _set(v.start, v.end),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: .center,
           children: [
             Text(
-              l10n.choose_part_title(recording.title),
-              style: context.textTheme.titleLarge,
+              l10n.clip_range(
+                formatClipTime(_clip.start),
+                formatClipTime(_clip.end),
+                formatClipTime(_clip.length),
+              ),
+              style: context.textTheme.titleMedium,
             ),
-            const SizedBox(height: 8),
-            Text(l10n.choose_part_text),
-            const SizedBox(height: 16),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                return GestureDetector(
-                  key: const ValueKey('waveform'),
-                  behavior: HitTestBehavior.opaque,
-                  // The selection starts where the drag starts, not past
-                  // the touch slop.
-                  dragStartBehavior: DragStartBehavior.down,
-                  onTapUp: (d) =>
-                      widget.onSeek(_at(_secondsAt(d.localPosition.dx, width))),
-                  onHorizontalDragStart: (d) =>
-                      _dragFrom = _secondsAt(d.localPosition.dx, width),
-                  onHorizontalDragUpdate: (d) => _set(
-                    _dragFrom ?? 0,
-                    _secondsAt(d.localPosition.dx, width),
-                  ),
-                  onHorizontalDragEnd: (_) => _dragFrom = null,
-                  child: SizedBox(
-                    height: 140,
-                    child: CustomPaint(
-                      painter: WaveformPainter(
-                        peaks: recording.peaks,
-                        start: _s(_clip.start) / _total,
-                        end: _s(_clip.end) / _total,
-                        position: _s(position) / _total,
-                        selected: colors.primary,
-                        unselected: colors.onSurfaceVariant.withValues(
-                          alpha: 0.35,
-                        ),
-                        highlight: colors.primaryContainer.withValues(
-                          alpha: 0.35,
-                        ),
-                        playhead: colors.tertiary,
-                      ),
-                    ),
-                  ),
-                );
-              },
+            const SizedBox(width: 8),
+            OutlinedButton(
+              onPressed: () => _set(_s(position), _s(_clip.end)),
+              child: Text(l10n.clip_start_here),
             ),
-            RangeSlider(
-              values: RangeValues(_s(_clip.start), _s(_clip.end)),
-              max: _total,
-              onChanged: (v) => _set(v.start, v.end),
+            OutlinedButton(
+              onPressed: () => _set(_s(_clip.start), _s(position)),
+              child: Text(l10n.clip_end_here),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: .center,
-              children: [
-                Text(
-                  l10n.clip_range(
-                    formatClipTime(_clip.start),
-                    formatClipTime(_clip.end),
-                    formatClipTime(_clip.length),
-                  ),
-                  style: context.textTheme.titleMedium,
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () => _set(_s(position), _s(_clip.end)),
-                  child: Text(l10n.clip_start_here),
-                ),
-                OutlinedButton(
-                  onPressed: () => _set(_s(_clip.start), _s(position)),
-                  child: Text(l10n.clip_end_here),
-                ),
-                TextButton(
-                  onPressed: () => _set(0, _total),
-                  child: Text(l10n.clip_whole),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 16,
-              runSpacing: 8,
-              crossAxisAlignment: .center,
-              children: [
-                TransportComponent(
-                  store: widget.player,
-                  onTogglePlay: widget.onTogglePlay,
-                  onStop: widget.onStop,
-                  onSkip: widget.onSkip,
-                ),
-                Text(formatClipTime(position)),
-                FilledButton.tonalIcon(
-                  onPressed: widget.player.length > Duration.zero
-                      ? () => widget.onPlayClip(_clip)
-                      : null,
-                  icon: const Icon(Icons.play_circle_outline),
-                  label: Text(l10n.play_part),
-                ),
-                if (widget.player.loading)
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: .end,
-              spacing: 8,
-              children: [
-                TextButton(
-                  onPressed: widget.onCancel,
-                  child: Text(l10n.cancel),
-                ),
-                Tooltip(
-                  message: l10n.transcribe_raw_tooltip,
-                  child: OutlinedButton.icon(
-                    onPressed: () => widget.onTranscribeRaw(_clip),
-                    icon: const Icon(Icons.graphic_eq),
-                    label: Text(l10n.transcribe_raw),
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: () => widget.onAnalyze(_clip),
-                  icon: const Icon(Icons.search),
-                  label: Text(l10n.analyze_part),
-                ),
-              ],
+            TextButton(
+              onPressed: () => _set(0, _total),
+              child: Text(l10n.clip_whole),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 16,
+          runSpacing: 8,
+          crossAxisAlignment: .center,
+          children: [
+            TransportComponent(
+              store: widget.player,
+              onTogglePlay: widget.onTogglePlay,
+              onStop: widget.onStop,
+              onSkip: widget.onSkip,
+            ),
+            Text(formatClipTime(position)),
+            FilledButton.tonalIcon(
+              onPressed: widget.player.length > Duration.zero
+                  ? () => widget.onPlayClip(_clip)
+                  : null,
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(l10n.play_part),
+            ),
+            if (widget.player.loading)
+              const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        Row(
+          mainAxisAlignment: .end,
+          spacing: 8,
+          children: [
+            Tooltip(
+              message: l10n.transcribe_raw_tooltip,
+              child: OutlinedButton.icon(
+                onPressed: () => widget.onTranscribeRaw(_clip),
+                icon: const Icon(Icons.graphic_eq),
+                label: Text(l10n.transcribe_raw),
+              ),
+            ),
+            FilledButton.icon(
+              onPressed: () => widget.onAnalyze(_clip),
+              icon: const Icon(Icons.search),
+              label: Text(l10n.analyze_part),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

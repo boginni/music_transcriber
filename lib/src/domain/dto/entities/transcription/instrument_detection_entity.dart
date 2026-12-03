@@ -5,11 +5,19 @@ import 'separation_mode.dart';
 /// play, what style it is, and how the server recommends transcribing it.
 /// The user confirms or changes that.
 class InstrumentDetectionEntity {
-  /// The draft's id (it becomes the job's id once transcribed).
+  /// The analysis' id.
   final String id;
+
+  /// Given by the user; empty: described by what it found.
+  final String name;
+
+  /// The project's clip it analyzed.
+  final String clipId;
+
+  /// The project's.
   final String title;
 
-  /// Of the recording.
+  /// Of the clip.
   final Duration duration;
 
   /// Most present first.
@@ -22,6 +30,8 @@ class InstrumentDetectionEntity {
 
   const InstrumentDetectionEntity({
     required this.id,
+    this.name = '',
+    this.clipId = '',
     required this.title,
     required this.duration,
     required this.instruments,

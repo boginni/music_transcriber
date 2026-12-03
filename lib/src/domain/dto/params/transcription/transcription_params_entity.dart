@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../entities/picked_file_entity.dart';
+import '../../entities/transcription/isolator_model_size.dart';
 import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode.dart';
 import '../../entities/transcription/transcription_engine.dart';
@@ -33,12 +34,16 @@ class TranscriptionOptionsEntity {
   /// [SeparationMode.instruments] they are the ones cut out.
   final List<String> hints;
 
+  /// [SeparationMode.instruments]: which SAM Audio cuts them out.
+  final IsolatorModelSize isolator;
+
   const TranscriptionOptionsEntity({
     this.engine = TranscriptionEngine.muscriptor,
     this.separation = SeparationMode.instruments,
     this.simplify = true,
     this.fast = false,
     this.hints = const [],
+    this.isolator = IsolatorModelSize.large,
   });
 
   TranscriptionOptionsEntity withHints(List<String> hints) =>
@@ -48,39 +53,53 @@ class TranscriptionOptionsEntity {
         simplify: simplify,
         fast: fast,
         hints: hints,
+        isolator: isolator,
       );
 }
 
-/// Open a picked recording on the server, to choose the part to transcribe.
-class OpenRecordingParamsEntity {
+/// Upload a picked recording: a new project.
+class CreateProjectParamsEntity {
   final PickedFileEntity file;
 
-  const OpenRecordingParamsEntity({required this.file});
+  const CreateProjectParamsEntity({required this.file});
 }
 
-/// Find the instruments playing in a part of an opened recording.
-class AnalyzeClipParamsEntity {
-  final String recordingId;
+/// A part of a project's recording as a clip (the existing one if that part
+/// is already a clip).
+class AddClipParamsEntity {
+  final String projectId;
   final ClipEntity clip;
 
+  const AddClipParamsEntity({required this.projectId, required this.clip});
+}
+
+/// Find the instruments playing in a clip; saved with the project.
+class AnalyzeClipParamsEntity {
+  final String projectId;
+  final String clipId;
+
   const AnalyzeClipParamsEntity({
-    required this.recordingId,
-    required this.clip,
+    required this.projectId,
+    required this.clipId,
   });
 }
 
-/// Transcribe a part of an opened recording. With
-/// [SeparationMode.instruments], `options.hints` are the instruments chosen
-/// from its detection: exactly those are isolated.
+/// Transcribe a clip: a new transcription of the project. With
+/// [SeparationMode.instruments], `options.hints` are the instruments chosen:
+/// exactly those are isolated.
 class TranscribeClipParamsEntity {
-  final String recordingId;
-  final ClipEntity clip;
+  final String projectId;
+  final String clipId;
   final TranscriptionOptionsEntity options;
 
+  /// The analysis it follows, if any.
+  final String? analysisId;
+
   const TranscribeClipParamsEntity({
-    required this.recordingId,
-    required this.clip,
+    required this.projectId,
+    required this.clipId,
     required this.options,
+    this.analysisId,
   });
 }
 

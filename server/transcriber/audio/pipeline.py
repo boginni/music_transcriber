@@ -30,6 +30,7 @@ from .timing import Timing, detect_timing
 
 Engine = Literal["muscriptor", "piano"]
 Separation = Literal["none", "stems", "instruments"]
+Isolator = Literal["large", "base", "small"]  # SAM Audio size
 
 MIN_PART_NOTES = 12  # fewer than this is noise, not a part
 MIN_STEM_RMS_RATIO = 0.06  # separated audio quieter than this vs. the mix is bleed
@@ -91,6 +92,7 @@ class Options:
     # MuScriptor labels the song has: looked for on the raw recording, or
     # cut out instead of detected with separation="instruments".
     hints: tuple[str, ...] = ()
+    isolator: Isolator = "large"  # separation="instruments": SAM Audio size
 
 
 @dataclass
@@ -260,7 +262,7 @@ def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> No
     mix_rms = rms(mix)
     for d in found:
         progress.step("isolate", d.id)
-        audio = instruments.isolate(mix, d.id)
+        audio = instruments.isolate(mix, d.id, options.isolator)
         log(f"isolate {d.id}")
         if d.id == "drums":
             result.drums = audio

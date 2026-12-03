@@ -11,4 +11,10 @@ SR = 44100  # working rate for recordings, stems and beat tracking
 
 MUSCRIPTOR_MODEL = os.environ.get("MUSCRIPTOR_MODEL", "large")  # small | medium | large
 DETECTOR_MODEL = os.environ.get("DETECTOR_MODEL", "pe-a-frame-large")
-ISOLATOR_MODEL = os.environ.get("ISOLATOR_MODEL", "facebook/sam-audio-large")
+# SAM Audio sizes, chosen per transcription; ISOLATOR is the default.
+ISOLATOR_MODELS = {
+    "large": "facebook/sam-audio-large",
+    "base": "facebook/sam-audio-base",
+    "small": "facebook/sam-audio-small",
+}
+ISOLATOR = os.environ.get("ISOLATOR", "large")

@@ -5,6 +5,7 @@ import 'package:music_transcriber/src/domain/dto/entities/picked_file_entity.dar
 import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
@@ -44,8 +45,10 @@ class FakeSynthesizeParams extends Fake implements SynthesizeParamsEntity {}
 
 class FakeRescoreParams extends Fake implements RescoreParamsEntity {}
 
-class FakeOpenRecordingParams extends Fake
-    implements OpenRecordingParamsEntity {}
+class FakeCreateProjectParams extends Fake
+    implements CreateProjectParamsEntity {}
+
+class FakeAddClipParams extends Fake implements AddClipParamsEntity {}
 
 class FakeSetInstrumentParams extends Fake
     implements SetInstrumentParamsEntity {}
@@ -55,15 +58,46 @@ class FakeAnalyzeClipParams extends Fake implements AnalyzeClipParamsEntity {}
 class FakeTranscribeClipParams extends Fake
     implements TranscribeClipParamsEntity {}
 
-const _recording = RecordingEntity(
+final _project = ProjectEntity(
   id: 'fedcba987654',
   title: 'song',
-  duration: Duration(minutes: 6),
-  peaks: [0.5, 1, 0.25],
-  url: 'http://s/files/fedcba987654/recording.wav',
+  created: DateTime(2026, 12, 3),
+  duration: const Duration(minutes: 6),
+  peaks: const [0.5, 1, 0.25],
+  url: 'http://s/projects/fedcba987654/files/recording.wav',
+  clips: const [_projectClip],
+  analyses: [
+    AnalysisSummaryEntity(
+      id: 'a1234567',
+      name: '',
+      clipId: _projectClip.id,
+      created: DateTime(2026, 12, 3),
+    ),
+  ],
+  transcriptions: [
+    TranscriptionJobEntity(
+      id: 'abcdef012345',
+      title: 'song',
+      created: DateTime(2026, 12, 3),
+      duration: const Duration(minutes: 1),
+      engine: TranscriptionEngine.muscriptor,
+      separation: SeparationMode.none,
+      fast: false,
+      hints: const [],
+      parts: const ['Piano'],
+      clipId: _projectClip.id,
+    ),
+  ],
 );
 
 const _clip = ClipEntity(
+  start: Duration(seconds: 80),
+  end: Duration(seconds: 140),
+);
+
+/// [_clip], as the server keeps it.
+const _projectClip = ProjectClipEntity(
+  id: 'c1234567',
   start: Duration(seconds: 80),
   end: Duration(seconds: 140),
 );
@@ -108,7 +142,8 @@ void main() {
   setUpAll(() {
     registerFallbackValue(FakeSynthesizeParams());
     registerFallbackValue(FakeRescoreParams());
-    registerFallbackValue(FakeOpenRecordingParams());
+    registerFallbackValue(FakeCreateProjectParams());
+    registerFallbackValue(FakeAddClipParams());
     registerFallbackValue(FakeSetInstrumentParams());
     registerFallbackValue(FakeAnalyzeClipParams());
     registerFallbackValue(FakeTranscribeClipParams());
@@ -124,8 +159,14 @@ void main() {
     when(() => audio.loadRecording(any())).thenAnswer(
       (_) async => Result.success(Int16List(8)),
     );
-    when(repository.getJobs).thenAnswer(
-      (_) async => const Result.success(<TranscriptionJobEntity>[]),
+    when(repository.getProjects).thenAnswer(
+      (_) async => const Result.success(<ProjectSummaryEntity>[]),
+    );
+    when(() => repository.getProject(any())).thenAnswer(
+      (_) async => Result.success(_project),
+    );
+    when(() => repository.addClip(any())).thenAnswer(
+      (_) async => const Result.success(_projectClip),
     );
     status = StreamController<ServerStatusEntity>();
     when(repository.watchStatus).thenAnswer((_) => status.stream);
@@ -214,7 +255,7 @@ void main() {
     },
   );
 
-  group('transcribing a part of a recording', () {
+  group('a project', () {
     const file = PickedFileEntity(path: '/a/song.mp3', name: 'song.mp3');
 
     setUp(() {
@@ -224,34 +265,34 @@ void main() {
           extensions: any(named: 'extensions'),
         ),
       ).thenAnswer((_) async => const Result.success(file));
-      when(() => repository.openRecording(any())).thenAnswer(
-        (_) async => const Result.success(_recording),
+      when(() => repository.createProject(any())).thenAnswer(
+        (_) async => Result.success(_project),
       );
       when(() => repository.analyzeClip(any())).thenAnswer(
         (_) async => const Result.success(_detection),
       );
       when(() => repository.transcribeClip(any())).thenAnswer(
-        (_) async => Result.success(_sheet(id: _recording.id)),
+        (_) async => Result.success(_sheet(id: _project.id)),
       );
     });
 
     test(
       'given a picked file '
-      'when it is opened '
-      'then the part to transcribe is chosen first, with it ready to listen to',
+      'when it becomes a project '
+      'then the project opens, the whole recording selected and ready to listen to',
       () async {
         final states = <TranscribeState>[];
         controller.store.addListener(() => states.add(controller.store.state));
 
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         expect(states.map((s) => s.runtimeType), [
           TranscribeOpeningState,
-          TranscribeClippingState,
+          TranscribeProjectState,
         ]);
-        final clipping = controller.store.state as TranscribeClippingState;
-        expect(clipping.choice.clip, _recording.whole);
-        verify(() => audio.loadRecording(_recording.url)).called(1);
+        final open = controller.store.state as TranscribeProjectState;
+        expect(open.choice.clip, _project.recording.whole);
+        verify(() => audio.loadRecording(_project.url)).called(1);
         verifyNever(() => repository.transcribeClip(any()));
       },
     );
@@ -259,12 +300,12 @@ void main() {
     test(
       'given a part analyzed '
       'when transcribed as stems '
-      'then that part is sent with the options and the library reloads',
+      'then its clip is sent with the options and the analysis it followed',
       () async {
         controller.optionsStore
           ..separation = SeparationMode.stems
           ..fast = true;
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         await controller.analyzeClip(_clip);
         await controller.transcribeChosen(const {}, SeparationMode.stems);
@@ -274,62 +315,129 @@ void main() {
                   () => repository.transcribeClip(captureAny()),
                 ).captured.single
                 as TranscribeClipParamsEntity;
-        expect(params.recordingId, _recording.id);
-        expect(params.clip, _clip);
+        expect(params.projectId, _project.id);
+        expect(params.clipId, _projectClip.id);
+        expect(params.analysisId, _detection.id);
         expect(params.options.separation, SeparationMode.stems);
         expect(params.options.fast, isTrue);
         expect(controller.store.state, isA<TranscribeReadyState>());
-        verify(repository.getJobs).called(1);
+        final clip =
+            verify(() => repository.addClip(captureAny())).captured.single
+                as AddClipParamsEntity;
+        expect(clip.clip, _clip);
       },
     );
 
     test(
       'given a shown sheet '
-      'when its recording is opened again and cancelled '
-      'then it starts from the part it transcribed and the sheet comes back',
+      'when going back to its project '
+      'then the project opens with the clip of the sheet selected',
       () async {
-        final sheet = _sheet();
+        final sheet = SheetModel.fromJson({
+          ...sheetJson(),
+          'project': _project.id,
+          'clip_id': _projectClip.id,
+          'clip': [80, 140],
+        }, baseUrl: 'http://s');
         when(() => repository.openJob(sheet.id)).thenAnswer(
           (_) async => Result.success(sheet),
         );
-        when(() => repository.openJobRecording(sheet.id)).thenAnswer(
-          (_) async => const Result.success(_recording),
-        );
         await controller.open(sheet.id);
 
-        await controller.transcribeAgain();
-        final clipping = controller.store.state as TranscribeClippingState;
-        expect(clipping.choice.clip, sheet.clip ?? _recording.whole);
+        await controller.backToProject();
 
-        controller.cancel();
-        expect(controller.store.sheet, sheet);
+        verify(() => repository.getProject(_project.id)).called(1);
+        final open = controller.store.state as TranscribeProjectState;
+        expect(open.choice.clip, _clip);
+      },
+    );
+
+    test(
+      'given an open project '
+      'when a saved analysis is opened '
+      'then it is offered to transcribe from, its clip chosen',
+      () async {
+        when(() => repository.getAnalysis(_project.id, 'a1234567')).thenAnswer(
+          (_) async => const Result.success(_detection),
+        );
+        await controller.openProject(_project.id);
+
+        await controller.openAnalysis(_project.analyses.single);
+
+        final choosing = controller.store.state as TranscribeChoosingState;
+        expect(choosing.clip, _projectClip);
+        expect(choosing.initial, {'acoustic_piano', 'drums'});
+        verifyNever(() => repository.analyzeClip(any()));
+      },
+    );
+
+    test(
+      'given an open project '
+      'when its clip, analysis and transcription are renamed or deleted '
+      'then the server is told and the project reloads, the selection kept',
+      () async {
+        when(
+          () => repository.renameClip(any(), any(), any()),
+        ).thenAnswer((_) async => const Result.success());
+        when(
+          () => repository.deleteAnalysis(any(), any()),
+        ).thenAnswer((_) async => const Result.success());
+        when(
+          () => repository.renameJob(any(), any()),
+        ).thenAnswer(
+          (_) async => Result.success(_project.transcriptions.single),
+        );
+        when(
+          () => repository.deleteJob(any()),
+        ).thenAnswer((_) async => const Result.success());
+        await controller.openProject(_project.id);
+        controller.selectClip(_clip);
+
+        await controller.renameClip(_projectClip, 'chorus');
+        await controller.deleteAnalysis(_project.analyses.single);
+        await controller.renameTranscription(
+          _project.transcriptions.single,
+          'violin only',
+        );
+        await controller.deleteTranscription(_project.transcriptions.single);
+
+        verify(
+          () => repository.renameClip(_project.id, _projectClip.id, 'chorus'),
+        ).called(1);
+        verify(
+          () => repository.deleteAnalysis(_project.id, 'a1234567'),
+        ).called(1);
+        verify(
+          () => repository.renameJob('abcdef012345', 'violin only'),
+        ).called(1);
+        verify(() => repository.deleteJob('abcdef012345')).called(1);
+        verify(() => repository.getProject(_project.id)).called(5);
+        final open = controller.store.state as TranscribeProjectState;
+        expect(open.choice.clip, _clip);
+      },
+    );
+
+    test(
+      'given an open project '
+      'when it is deleted '
+      'then the projects are shown again without it',
+      () async {
+        when(
+          () => repository.deleteProject(_project.id),
+        ).thenAnswer((_) async => const Result.success());
+        await controller.openProject(_project.id);
+
+        await controller.deleteProject();
+
+        verify(() => repository.deleteProject(_project.id)).called(1);
+        expect(controller.store.state, isA<TranscribeIdleState>());
+        expect(
+          controller.libraryController.store.state,
+          isA<LibraryEmptyState>(),
+        );
       },
     );
   });
-
-  test(
-    'given the shown job '
-    'when it is deleted '
-    'then the page goes back to idle and the library reloads',
-    () async {
-      final sheet = _sheet();
-      when(() => repository.openJob(sheet.id)).thenAnswer(
-        (_) async => Result.success(sheet),
-      );
-      when(() => repository.deleteJob(sheet.id)).thenAnswer(
-        (_) async => const Result.success(),
-      );
-      await controller.open(sheet.id);
-
-      await controller.delete(sheet.id);
-
-      expect(controller.store.state, isA<TranscribeIdleState>());
-      expect(
-        controller.libraryController.store.state,
-        isA<LibraryEmptyState>(),
-      );
-    },
-  );
 
   test(
     'given a part '
@@ -372,8 +480,8 @@ void main() {
           extensions: any(named: 'extensions'),
         ),
       ).thenAnswer((_) async => const Result.success(file));
-      when(() => repository.openRecording(any())).thenAnswer(
-        (_) async => const Result.success(_recording),
+      when(() => repository.createProject(any())).thenAnswer(
+        (_) async => Result.success(_project),
       );
       when(() => repository.analyzeClip(any())).thenAnswer(
         (_) async => const Result.success(_detection),
@@ -389,7 +497,7 @@ void main() {
       'when analyzed '
       'then its instruments are found first and offered, suggested ones ticked',
       () async {
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
         final states = <TranscribeState>[];
         controller.store.addListener(() => states.add(controller.store.state));
 
@@ -402,7 +510,7 @@ void main() {
         final params =
             verify(() => repository.analyzeClip(captureAny())).captured.single
                 as AnalyzeClipParamsEntity;
-        expect(params.clip, _clip);
+        expect(params.clipId, _projectClip.id);
         final choosing = controller.store.state as TranscribeChoosingState;
         expect(choosing.initial, {'acoustic_piano', 'drums'});
         expect(controller.store.isBusy, isFalse);
@@ -422,7 +530,7 @@ void main() {
         when(
           repository.cancelTask,
         ).thenAnswer((_) async => const Result.success());
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         final analyzing = controller.analyzeClip(_clip);
         expect(controller.store.state, isA<TranscribeDetectingState>());
@@ -432,7 +540,7 @@ void main() {
 
         analysis.complete(const Result.failure(TestFailure()));
         await analyzing;
-        final state = controller.store.state as TranscribeClippingState;
+        final state = controller.store.state as TranscribeProjectState;
         expect(state.choice.clip, _clip);
         expect(controller.store.cancelling, isFalse);
       },
@@ -450,7 +558,7 @@ void main() {
         when(
           repository.cancelTask,
         ).thenAnswer((_) async => const Result.success());
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
         await controller.analyzeClip(_clip);
 
         final transcribing = controller.transcribeChosen({
@@ -477,7 +585,7 @@ void main() {
         when(
           repository.cancelTask,
         ).thenAnswer((_) async => const Result.success());
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         final transcribing = controller.transcribeRaw(_clip);
         await controller.cancelWork();
@@ -499,7 +607,7 @@ void main() {
             InstrumentHintEntity(id: 'synth_lead', name: 'Synth lead'),
           ]
           ..setHint('synth_lead', selected: true);
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         await controller.transcribeRaw(_clip);
 
@@ -509,7 +617,8 @@ void main() {
                   () => repository.transcribeClip(captureAny()),
                 ).captured.single
                 as TranscribeClipParamsEntity;
-        expect(params.clip, _clip);
+        expect(params.clipId, _projectClip.id);
+        expect(params.analysisId, isNull);
         expect(params.options.engine, TranscriptionEngine.muscriptor);
         expect(params.options.separation, SeparationMode.none);
         expect(params.options.hints, ['synth_lead']);
@@ -524,7 +633,7 @@ void main() {
       'then exactly those are transcribed in that part, in detection order',
       () async {
         controller.optionsStore.fast = true;
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
         await controller.analyzeClip(_clip);
 
         await controller.transcribeChosen({
@@ -537,8 +646,8 @@ void main() {
                   () => repository.transcribeClip(captureAny()),
                 ).captured.single
                 as TranscribeClipParamsEntity;
-        expect(params.recordingId, _recording.id);
-        expect(params.clip, _clip);
+        expect(params.projectId, _project.id);
+        expect(params.clipId, _projectClip.id);
         expect(params.options.separation, SeparationMode.instruments);
         expect(params.options.hints, ['acoustic_piano', 'drums']);
         expect(params.options.fast, isTrue);
@@ -557,7 +666,7 @@ void main() {
             InstrumentHintEntity(id: 'voice', name: 'Voice'),
           ]
           ..setHint('voice', selected: true);
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         await controller.analyzeClip(_clip);
 
@@ -577,13 +686,13 @@ void main() {
       'when going back '
       'then the same part is being chosen again',
       () async {
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
         await controller.analyzeClip(_clip);
 
         controller.backToClip();
 
-        final clipping = controller.store.state as TranscribeClippingState;
-        expect(clipping.choice.clip, _clip);
+        final open = controller.store.state as TranscribeProjectState;
+        expect(open.choice.clip, _clip);
       },
     );
     test(
@@ -613,7 +722,7 @@ void main() {
             ),
           ),
         );
-        await controller.pickRecording('Audio');
+        await controller.createProject('Audio');
 
         await controller.analyzeClip(_clip);
 

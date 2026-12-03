@@ -13,6 +13,10 @@ class SheetModel extends SheetEntity {
   const SheetModel({
     required super.id,
     required super.title,
+    super.name,
+    super.projectId,
+    super.clipId,
+    super.analysisId,
     required super.engine,
     required super.separation,
     required super.detected,
@@ -40,6 +44,10 @@ class SheetModel extends SheetEntity {
     return SheetModel(
       id: json['id'] as String,
       title: json['title'] as String,
+      name: json['name'] as String? ?? '',
+      projectId: json['project'] as String?,
+      clipId: json['clip_id'] as String?,
+      analysisId: json['analysis'] as String?,
       engine: transcriptionEngineFromJson(json['engine']),
       separation: SeparationMode.fromJson(
         json['separation'],

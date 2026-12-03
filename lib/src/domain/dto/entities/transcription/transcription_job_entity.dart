@@ -1,10 +1,14 @@
+import 'isolator_model_size.dart';
 import 'recording_entity.dart';
 import 'separation_mode.dart';
 import 'transcription_engine.dart';
 
-/// A saved transcription, as listed in the library.
+/// A transcription, as listed in its project.
 class TranscriptionJobEntity {
   final String id;
+
+  /// Given by the user; empty: described by its settings.
+  final String name;
   final String title;
   final DateTime created;
 
@@ -13,6 +17,9 @@ class TranscriptionJobEntity {
   final TranscriptionEngine engine;
   final SeparationMode separation;
   final bool fast;
+
+  /// Which SAM Audio isolated the instruments (null: not isolated).
+  final IsolatorModelSize? isolator;
 
   /// Instruments the user named (names).
   final List<String> hints;
@@ -23,16 +30,26 @@ class TranscriptionJobEntity {
   /// The part of the recording transcribed; null: all of it.
   final ClipEntity? clip;
 
+  /// The project's clip it transcribes.
+  final String? clipId;
+
+  /// The analysis it followed, if any.
+  final String? analysisId;
+
   const TranscriptionJobEntity({
     required this.id,
+    this.name = '',
     required this.title,
     required this.created,
     required this.duration,
     required this.engine,
     required this.separation,
     required this.fast,
+    this.isolator,
     required this.hints,
     required this.parts,
     this.clip,
+    this.clipId,
+    this.analysisId,
   });
 }

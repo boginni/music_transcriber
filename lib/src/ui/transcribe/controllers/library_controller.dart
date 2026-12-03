@@ -1,7 +1,7 @@
 import '../../../domain/repositories/transcription_repository.dart';
 import 'library_store.dart';
 
-/// The saved transcriptions on the server.
+/// The projects on the server, newest first.
 class LibraryController {
   final LibraryStore store;
   final TranscriptionRepository repository;
@@ -18,21 +18,22 @@ class LibraryController {
     if (store.state is! LibrarySuccessState) {
       store.state = LibraryState.loading();
     }
-    final result = await repository.getJobs();
+    final result = await repository.getProjects();
 
     if (result.isFailure) {
       store.state = LibraryState.failure(result.failure);
       result.failure.throwError();
     }
 
-    final jobs = result.success;
-    store.state = jobs.isEmpty
+    final projects = result.success;
+    store.state = projects.isEmpty
         ? LibraryState.empty()
-        : LibraryState.success(jobs);
+        : LibraryState.success(projects);
   }
 
-  Future<void> delete(String jobId) async {
-    final result = await repository.deleteJob(jobId);
+  /// Deletes a project with everything in it.
+  Future<void> delete(String projectId) async {
+    final result = await repository.deleteProject(projectId);
 
     if (result.isFailure) {
       store.state = LibraryState.failure(result.failure);

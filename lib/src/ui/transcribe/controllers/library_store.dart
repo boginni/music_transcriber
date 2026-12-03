@@ -1,9 +1,9 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
 
-/// The saved transcriptions on the server.
+/// The projects on the server.
 class LibraryStore extends ChangeNotifier
     implements ValueListenable<LibraryState> {
   LibraryState _state = LibraryState.initial();
@@ -30,7 +30,7 @@ sealed class LibraryState {
 
   factory LibraryState.empty() = LibraryEmptyState;
 
-  factory LibraryState.success(List<TranscriptionJobEntity> jobs) =
+  factory LibraryState.success(List<ProjectSummaryEntity> projects) =
       LibrarySuccessState;
 }
 
@@ -53,7 +53,7 @@ class LibraryEmptyState extends LibraryState {
 }
 
 class LibrarySuccessState extends LibraryState {
-  const LibrarySuccessState(this.jobs);
+  const LibrarySuccessState(this.projects);
 
-  final List<TranscriptionJobEntity> jobs;
+  final List<ProjectSummaryEntity> projects;
 }

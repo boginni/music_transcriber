@@ -66,6 +66,9 @@ def test_given_less_free_vram_then_sam_isolates_in_shorter_windows():
     assert isolate_window_s(10.9) == 20.0  # another app holds ~5 GB
     assert isolate_window_s(9.0) == 10.0
     assert isolate_window_s(8.0) == 8.0  # the minimum (use() refuses below)
+    # The small model's weights leave room for the full window sooner.
+    assert isolate_window_s(7.0, "small") == 25.0
+    assert isolate_window_s(5.0, "small") == 15.0
 
 
 def test_given_a_lower_need_then_it_runs_in_less_vram():

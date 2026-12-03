@@ -27,17 +27,6 @@
     "separation_stems": "Demucs stems",
     "separation_instruments": "Each instrument isolated",
     "separation_tooltip": "Raw recording: the engine hears the mix as it is (best for solo pieces).\nDemucs stems: split into vocals/guitar/piano/bass/other first, each transcribed on its own.\nEach instrument isolated: an AI finds which instruments play, another cuts each one out of the mix, and each is transcribed knowing what it is. Slowest, cleanest parts.",
-    "instruments_auto": "Instruments: auto-detect",
-    "instruments_named": "Instruments: {names}",
-    "@instruments_named": {
-        "placeholders": {
-            "names": {
-                "type": "String"
-            }
-        }
-    },
-    "instruments_auto_option": "Auto-detect (any instrument)",
-    "instruments_tooltip": "Name the instruments the song has. MuScriptor on the raw recording often hears a part but labels it inconsistently; naming them puts those notes on the right staff. When isolating instruments, the named ones are cut out instead of detecting them.",
     "fast_mode": "Fast mode",
     "fast_mode_tooltip": "Transcribes 4 chunks at once: ~2.5x faster, slightly worse where the 5-second chunks meet.",
     "transcribe_again": "Transcribe again",
@@ -545,5 +534,85 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "projects": "Projects",
+    "new_project": "New project",
+    "project_counts": "{clips} clips · {analyses} analyses · {transcriptions} transcriptions",
+    "@project_counts": {
+        "placeholders": {
+            "clips": {
+                "type": "int"
+            },
+            "analyses": {
+                "type": "int"
+            },
+            "transcriptions": {
+                "type": "int"
+            }
+        }
+    },
+    "delete_project": "Delete project",
+    "delete_project_title": "Delete this project?",
+    "delete_project_content": "\"{title}\", its recording and all its analyses and transcriptions will be removed from the server.",
+    "@delete_project_content": {
+        "placeholders": {
+            "title": {
+                "type": "String"
+            }
+        }
+    },
+    "rename": "Rename",
+    "save": "Save",
+    "name_label": "Name",
+    "name_hint": "Empty: described by its settings",
+    "title_label": "Title",
+    "clips_title": "Clips",
+    "clips_empty": "No clips yet: select a part above, then analyze or transcribe it.",
+    "whole_recording": "Whole recording",
+    "select_clip": "Select on the waveform",
+    "delete_clip_title": "Delete this clip?",
+    "delete_clip_content": "Its {analyses} analyses and {transcriptions} transcriptions will be deleted too.",
+    "@delete_clip_content": {
+        "placeholders": {
+            "analyses": {
+                "type": "int"
+            },
+            "transcriptions": {
+                "type": "int"
+            }
+        }
+    },
+    "analysis_recommends": "recommends {mode}",
+    "@analysis_recommends": {
+        "placeholders": {
+            "mode": {
+                "type": "String"
+            }
+        }
+    },
+    "analysis_suggested": "suggested: {names}",
+    "@analysis_suggested": {
+        "placeholders": {
+            "names": {
+                "type": "String"
+            }
+        }
+    },
+    "analysis_open_tooltip": "Transcribe from this analysis",
+    "delete_analysis_title": "Delete this analysis?",
+    "delete_analysis_content": "Transcriptions made from it are kept.",
+    "delete_transcription_title": "Delete this transcription?",
+    "delete_transcription_content": "Its notes, versions and isolated audio will be removed from the server.",
+    "from_analysis": "from an analysis",
+    "unclipped_title": "Other transcriptions",
+    "back_to_project": "Project",
+    "could_not_load_projects": "Could not load the projects.",
+    "no_projects": "No projects yet.",
+    "open_project": "Or open a project",
+    "welcome_projects": "Pick a recording to start a project: you'll select parts of it, analyze them and transcribe them as often as you like.",
+    "isolator_label": "Isolator:",
+    "isolator_large": "SAM Audio large",
+    "isolator_base": "SAM Audio base",
+    "isolator_small": "SAM Audio small",
+    "isolator_tooltip": "Which SAM Audio cuts each instrument out when isolating.\nLarge: the cleanest cuts; ~12 GB of VRAM, ~30 s to load.\nBase: ~8 GB, ~20 s to load.\nSmall: ~7 GB, ~15 s to load, about twice as fast."
 }

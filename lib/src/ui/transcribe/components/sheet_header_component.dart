@@ -28,7 +28,10 @@ class SheetHeaderComponent extends StatelessWidget {
       crossAxisAlignment: .start,
       spacing: 8,
       children: [
-        Text(sheet.title, style: context.textTheme.titleLarge),
+        Text(
+          sheet.name.isEmpty ? sheet.title : '${sheet.title} — ${sheet.name}',
+          style: context.textTheme.titleLarge,
+        ),
         Text(
           [
             sheet.engine.label(context),

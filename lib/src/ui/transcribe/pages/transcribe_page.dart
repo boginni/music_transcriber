@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
-import '../../../domain/dto/entities/transcription/transcription_job_entity.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/gpu_status_component.dart';
 import '../components/clip_analysis_component.dart';
 import '../components/library_list_component.dart';
 import '../components/player_panel_component.dart';
+import '../components/project_component.dart';
 import '../components/recording_clip_component.dart';
 import '../components/score/score_colors.dart';
 import '../components/score/score_view_component.dart';
@@ -29,8 +30,9 @@ import '../controllers/sheet_options_store.dart';
 import '../controllers/transcribe_controller.dart';
 import '../controllers/transcribe_store.dart';
 
-/// Pick a recording, have the local server transcribe it, then read and
-/// play the sheet music (drawn and synthesized by the app).
+/// Projects (one per recording): select parts of it, have the local server
+/// analyze and transcribe them, then read and play the sheet music (drawn
+/// and synthesized by the app).
 class TranscribePage extends StatefulWidget {
   const TranscribePage({super.key, required this.controller});
 
@@ -41,8 +43,6 @@ class TranscribePage extends StatefulWidget {
 }
 
 class _TranscribePageState extends State<TranscribePage> {
-  final _scaffoldKey = GlobalKey<ScaffoldState>();
-
   TranscribeController get controller => widget.controller;
 
   TranscribeStore get store => controller.store;
@@ -89,16 +89,9 @@ class _TranscribePageState extends State<TranscribePage> {
     super.dispose();
   }
 
-  void onOpen(String jobId) {
-    if (_scaffoldKey.currentState?.isDrawerOpen ?? false) {
-      Navigator.of(context).pop();
-    }
-    controller.open(jobId);
-  }
-
-  Future<void> onDelete(TranscriptionJobEntity job) async {
-    if (await confirmDeleteJob(context, job)) {
-      await controller.delete(job.id);
+  Future<void> onDeleteProject(ProjectSummaryEntity project) async {
+    if (await confirmDeleteProject(context, project.title)) {
+      await controller.libraryController.delete(project.id);
     }
   }
 
@@ -107,13 +100,26 @@ class _TranscribePageState extends State<TranscribePage> {
       valueListenable: libraryStore,
       builder: (context, state, child) => LibraryListComponent(
         state: state,
-        currentId: store.sheet?.id,
-        onOpen: onOpen,
-        onDelete: onDelete,
+        onOpen: controller.openProject,
+        onDelete: onDeleteProject,
         onRetry: controller.libraryController.load,
       ),
     );
   }
+
+  late final _projectActions = ProjectActions(
+    onRenameProject: controller.renameProject,
+    onDeleteProject: controller.deleteProject,
+    onSelectClip: controller.selectClip,
+    onRenameClip: controller.renameClip,
+    onDeleteClip: controller.deleteClip,
+    onOpenAnalysis: controller.openAnalysis,
+    onRenameAnalysis: controller.renameAnalysis,
+    onDeleteAnalysis: controller.deleteAnalysis,
+    onOpenTranscription: controller.open,
+    onRenameTranscription: controller.renameTranscription,
+    onDeleteTranscription: controller.deleteTranscription,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -165,14 +171,20 @@ class _TranscribePageState extends State<TranscribePage> {
     };
   }
 
-  /// Picking the part, analyzing, choosing, transcribing: their own page.
-  bool get _inNewTranscription => switch (store.state) {
+  /// A project, analyzing, choosing, transcribing: their own page.
+  bool get _inProject => switch (store.state) {
     TranscribeOpeningState() ||
-    TranscribeClippingState() ||
+    TranscribeProjectState() ||
     TranscribeDetectingState() ||
     TranscribeChoosingState() ||
     TranscribeTranscribingState() => true,
     _ => false,
+  };
+
+  String? get _projectTitle => switch (store.state) {
+    TranscribeProjectState(:final choice) ||
+    TranscribeChoosingState(:final choice) => choice.project.title,
+    _ => null,
   };
 
   Widget _gpu() => ListenableBuilder(
@@ -185,16 +197,16 @@ class _TranscribePageState extends State<TranscribePage> {
 
   Widget _scaffold(BuildContext context, SheetEntity? sheet, bool busy) {
     final l10n = context.l10n;
-    if (_inNewTranscription) {
+    if (_inProject) {
       return Scaffold(
-        key: const ValueKey('new-transcription'),
+        key: const ValueKey('project'),
         appBar: AppBar(
           leading: IconButton(
-            tooltip: l10n.cancel,
-            onPressed: busy ? null : controller.cancel,
+            tooltip: l10n.projects,
+            onPressed: busy ? null : controller.close,
             icon: const Icon(Icons.close),
           ),
-          title: Text(l10n.new_transcription),
+          title: Text(_projectTitle ?? l10n.projects),
           actions: [_gpu(), const SizedBox(width: 16)],
         ),
         body: Column(
@@ -212,37 +224,25 @@ class _TranscribePageState extends State<TranscribePage> {
     }
     final history = sheet?.history;
     return Scaffold(
-      key: _scaffoldKey,
-      drawer: Drawer(
-        width: 420,
-        child: SafeArea(
-          child: Column(
-            crossAxisAlignment: .stretch,
-            children: [
-              Padding(
-                padding: const .all(16),
-                child: Text(
-                  l10n.saved_scores,
-                  style: context.textTheme.titleLarge,
-                ),
-              ),
-              Expanded(child: library()),
-            ],
-          ),
-        ),
-      ),
       appBar: AppBar(
+        leading: sheet == null
+            ? null
+            : IconButton(
+                tooltip: l10n.projects,
+                onPressed: busy ? null : controller.close,
+                icon: const Icon(Icons.home_outlined),
+              ),
         title: Text(l10n.transcribe_title),
         actions: [
           _gpu(),
           const SizedBox(width: 16),
-          if (controller.canTranscribeAgain)
+          if (sheet?.projectId != null)
             Padding(
               padding: const .only(right: 8),
               child: OutlinedButton.icon(
-                onPressed: busy ? null : controller.transcribeAgain,
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.transcribe_again),
+                onPressed: busy ? null : controller.backToProject,
+                icon: const Icon(Icons.folder_open_outlined),
+                label: Text(l10n.back_to_project),
               ),
             ),
           Padding(
@@ -250,9 +250,9 @@ class _TranscribePageState extends State<TranscribePage> {
             child: FilledButton.icon(
               onPressed: busy
                   ? null
-                  : () => controller.pickRecording(l10n.audio_files),
+                  : () => controller.createProject(l10n.audio_files),
               icon: const Icon(Icons.library_music),
-              label: Text(l10n.new_transcription),
+              label: Text(l10n.new_project),
             ),
           ),
         ],
@@ -350,21 +350,28 @@ class _TranscribePageState extends State<TranscribePage> {
           status: statusStore.status,
         ),
       ),
-      TranscribeClippingState(:final choice) => ListenableBuilder(
-        listenable: Listenable.merge([player.store, controller.optionsStore]),
-        builder: (context, child) => RecordingClipComponent(
-          key: ValueKey(choice.recording.id),
-          recording: choice.recording,
-          initial: choice.clip,
-          player: player.store,
-          onTogglePlay: player.togglePlay,
-          onStop: player.stop,
-          onSkip: player.skip,
-          onSeek: player.seek,
-          onPlayClip: (clip) => player.playRange(clip.start, clip.end),
-          onAnalyze: controller.analyzeClip,
-          onTranscribeRaw: controller.transcribeRaw,
-          onCancel: controller.cancel,
+      TranscribeProjectState(:final choice) => ProjectComponent(
+        project: choice.project,
+        selected: choice.clip,
+        actions: _projectActions,
+        waveform: ListenableBuilder(
+          listenable: Listenable.merge([player.store, controller.optionsStore]),
+          builder: (context, child) => RecordingClipComponent(
+            // A clip picked from the list replaces the selection.
+            key: ValueKey(
+              '${choice.project.id}-${choice.clip.start}-${choice.clip.end}',
+            ),
+            recording: choice.recording,
+            initial: choice.clip,
+            player: player.store,
+            onTogglePlay: player.togglePlay,
+            onStop: player.stop,
+            onSkip: player.skip,
+            onSeek: player.seek,
+            onPlayClip: (clip) => player.playRange(clip.start, clip.end),
+            onAnalyze: controller.analyzeClip,
+            onTranscribeRaw: controller.transcribeRaw,
+          ),
         ),
       ),
       TranscribeDetectingState(:final title) => ListenableBuilder(
@@ -397,7 +404,7 @@ class _TranscribePageState extends State<TranscribePage> {
           status: statusStore.status,
           onTranscribe: controller.transcribeChosen,
           onBack: controller.backToClip,
-          onCancel: controller.cancel,
+          onCancel: controller.backToClip,
         ),
       ),
       TranscribeLoadingSheetState() => const TranscribeProgressComponent(),

@@ -13,7 +13,19 @@ import 'transcription_engine.dart';
 class SheetEntity {
   /// The job id: reopens, re-scores or re-transcribes this one.
   final String id;
+
+  /// The project's title.
   final String title;
+
+  /// Given by the user; empty: described by its settings.
+  final String name;
+
+  /// Its project and the clip it transcribes (null: saved before projects).
+  final String? projectId;
+  final String? clipId;
+
+  /// The analysis it followed, if any.
+  final String? analysisId;
   final TranscriptionEngine engine;
 
   /// What the engine heard.
@@ -47,6 +59,10 @@ class SheetEntity {
   const SheetEntity({
     required this.id,
     required this.title,
+    this.name = '',
+    this.projectId,
+    this.clipId,
+    this.analysisId,
     required this.engine,
     required this.separation,
     required this.detected,
