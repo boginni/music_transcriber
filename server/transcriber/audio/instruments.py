@@ -277,7 +277,13 @@ def isolate_window_s(available_gb: float, size: str = "large") -> float:
 @torch.inference_mode()
 def isolate(mix: np.ndarray, label: str, size: str = "large") -> np.ndarray:
     """`label`'s instrument cut out of `mix` (stereo 44.1k), same shape, by
-    SAM Audio `size` (large | base | small).
+    SAM Audio `size` (large | base | small)."""
+    return isolate_text(mix, PROMPTS[label], size)
+
+
+def isolate_text(mix: np.ndarray, description: str, size: str = "large") -> np.ndarray:
+    """Whatever matches `description` (any text) cut out of `mix`, as
+    `isolate`.
 
     SAM Audio works on mono; the result is copied to both channels."""
     available = models.use(
@@ -305,7 +311,7 @@ def isolate(mix: np.ndarray, label: str, size: str = "large") -> np.ndarray:
         progress.update(b / len(starts))
         group = starts[b:b + ISOLATE_BATCH]
         chunks = [mono[s:s + window][None] for s in group]
-        batch = processor(audios=chunks, descriptions=[PROMPTS[label]] * len(chunks)).to(DEVICE)
+        batch = processor(audios=chunks, descriptions=[description] * len(chunks)).to(DEVICE)
         with autocast():
             result = model.separate(batch, predict_spans=False, reranking_candidates=1)
         for s, target in zip(group, result.target, strict=True):

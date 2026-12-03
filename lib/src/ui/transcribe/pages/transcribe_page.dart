@@ -1,11 +1,13 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/foundation.dart';
+import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import '../../lab/lab_route.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/gpu_status_component.dart';
 import '../components/clip_analysis_component.dart';
@@ -264,6 +266,12 @@ class _TranscribePageState extends State<TranscribePage> {
         actions: [
           _gpu(),
           const SizedBox(width: 8),
+          IconButton(
+            key: const ValueKey('open-lab'),
+            tooltip: l10n.lab_tooltip,
+            onPressed: busy ? null : () => context.pushRoute(LabRoute()),
+            icon: const Icon(Icons.science_outlined),
+          ),
           if (sheet != null)
             IconButton(
               tooltip: l10n.projects,

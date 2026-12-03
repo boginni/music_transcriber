@@ -85,6 +85,71 @@ class PlayerController {
     await _ensureLoaded(store.tracks.single);
   }
 
+  /// Recordings of the same length, played together time-aligned with only
+  /// [audible] heard (the first if null): switching with [solo] keeps the
+  /// position, for A/B listening. [recordings]: id -> URL. Keeps the
+  /// position if the same ids were loaded (a list that grew).
+  Future<void> loadRecordings(
+    Map<String, String> recordings, {
+    String? audible,
+  }) async {
+    final keep = store.position;
+    final before = {for (final t in store.tracks) t.id: t};
+    pause();
+    final on = audible ?? recordings.keys.firstOrNull;
+    store
+      ..speed = 1
+      ..failure = null
+      ..tracks = [
+        for (final MapEntry(key: id, value: url) in recordings.entries)
+          // Already loaded: keep its audio.
+          if (before[id] case final t? when t.originalUrl == url)
+            t..source = id == on ? TrackSource.original : TrackSource.off
+          else
+            MixTrack(
+              id: id,
+              name: id,
+              originalUrl: url,
+              source: id == on ? TrackSource.original : TrackSource.off,
+            ),
+      ];
+    // Loaded ahead, so switching is instant.
+    await Future.wait([
+      for (final t in store.tracks) _ensureRecording(t),
+    ]);
+    if (store.tracks.any((t) => before.containsKey(t.id))) {
+      seek(keep);
+    } else {
+      store.positionFrame = 0;
+    }
+  }
+
+  /// Hear only the track [id] (see [loadRecordings]).
+  void solo(String id) {
+    for (final t in store.tracks) {
+      t.source = t.id == id ? TrackSource.original : TrackSource.off;
+    }
+    store.touch();
+  }
+
+  Future<void> _ensureRecording(MixTrack track) async {
+    final url = track.originalUrl;
+    if (url == null || track.pcm.containsKey(TrackSource.original)) {
+      return;
+    }
+    track.loading = true;
+    store.touch();
+    final result = await repository.loadRecording(url);
+    track.loading = false;
+    if (result.isFailure) {
+      store.failure = result.failure;
+      store.touch();
+      result.failure.throwError();
+    }
+    track.pcm[TrackSource.original] = result.success;
+    store.touch();
+  }
+
   /// Nothing to play.
   void unload() {
     pause();

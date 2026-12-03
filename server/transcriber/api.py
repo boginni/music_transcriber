@@ -28,6 +28,14 @@ DELETE /jobs/{id}             delete one and its files
 GET    /files/{id}/...        a job's audio and exports
 GET    /instruments           instruments that can be named as hints
 POST   /gpu/unload            unload every model now (also after 1 min idle)
+GET    /lab                   SAM description lab experiments (docs/sam-description-lab.md)
+POST   /lab                   a new one: a clip of a project and descriptions to try
+GET    /lab/{id}              one, with its cuts, ratings and metrics; PATCH
+                              renames it, DELETE deletes it
+POST   /lab/{id}/cuts         more descriptions to try
+PATCH  /lab/{id}/cuts/{c}     rate a cut (1..5) and note on it; DELETE removes it
+POST   /lab/{id}/run          extract the cuts not done yet (GPU task)
+GET    /lab/{id}/files/{name} the clip and the cuts' audio
 WS     /ws/status             every 0.5 s: GPU memory/load and the running
                               task's progress
 
@@ -70,6 +78,7 @@ from .audio.pipeline import (
 )
 from .config import DETECTOR, ISOLATOR, MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
+from .lab import InvalidLabRequest, LabNotFound, LabService, LabStore
 from .migrate import migrate_jobs
 from .notation.parts import spec_for
 from .progress import Cancelled, progress
@@ -88,6 +97,12 @@ def service() -> TranscriberService:
     return s
 
 
+@cache
+def lab() -> LabService:
+    """The lab; tests override it."""
+    return LabService(LabStore(OUTPUT / "lab"), service().projects)
+
+
 def _error(status: int):
     async def handler(_: Request, exc: Exception):
         return JSONResponse({"detail": str(exc) or "Not found"}, status_code=status)
@@ -97,6 +112,8 @@ def _error(status: int):
 
 app.add_exception_handler(JobNotFound, _error(404))
 app.add_exception_handler(ProjectNotFound, _error(404))
+app.add_exception_handler(LabNotFound, _error(404))
+app.add_exception_handler(InvalidLabRequest, _error(400))
 app.add_exception_handler(InvalidRequest, _error(400))
 app.add_exception_handler(NothingSelected, _error(400))
 app.add_exception_handler(NoNotesFound, _error(422))
@@ -356,3 +373,72 @@ def open_job(job_id: str, s: TranscriberService = Depends(service)):
 def delete_job(job_id: str, s: TranscriberService = Depends(service)):
     s.delete_job(job_id)
     return {"deleted": job_id}
+
+
+# ------------------------------------------------------------------ lab
+
+
+@app.get("/lab")
+def list_lab(lb: LabService = Depends(lab)):
+    return lb.list()
+
+
+@app.post("/lab")
+def create_lab(
+    project_id: str = Form(...),
+    start: float = Form(...),
+    end: float = Form(...),
+    name: str = Form(""),
+    isolator: Isolator = Form(ISOLATOR),
+    # One description per line.
+    descriptions: str = Form(""),
+    lb: LabService = Depends(lab),
+):
+    return lb.create(project_id, start, end, name, isolator, descriptions)
+
+
+@app.get("/lab/{exp_id}")
+def get_lab(exp_id: str, lb: LabService = Depends(lab)):
+    return lb.get(exp_id)
+
+
+@app.patch("/lab/{exp_id}")
+def rename_lab(exp_id: str, name: str = Form(""), lb: LabService = Depends(lab)):
+    return lb.rename(exp_id, name)
+
+
+@app.delete("/lab/{exp_id}")
+def delete_lab(exp_id: str, lb: LabService = Depends(lab)):
+    lb.delete(exp_id)
+    return {"deleted": exp_id}
+
+
+@app.post("/lab/{exp_id}/cuts")
+def add_lab_cuts(exp_id: str, descriptions: str = Form(...), lb: LabService = Depends(lab)):
+    return lb.add_cuts(exp_id, descriptions)
+
+
+@app.patch("/lab/{exp_id}/cuts/{cut_id}")
+def rate_lab_cut(
+    exp_id: str,
+    cut_id: str,
+    rating: int | None = Form(None),
+    notes: str | None = Form(None),
+    lb: LabService = Depends(lab),
+):
+    return lb.rate(exp_id, cut_id, rating, notes)
+
+
+@app.delete("/lab/{exp_id}/cuts/{cut_id}")
+def delete_lab_cut(exp_id: str, cut_id: str, lb: LabService = Depends(lab)):
+    return lb.delete_cut(exp_id, cut_id)
+
+
+@app.post("/lab/{exp_id}/run")
+def run_lab(exp_id: str, lb: LabService = Depends(lab)):
+    return lb.run(exp_id)
+
+
+@app.get("/lab/{exp_id}/files/{name}")
+def lab_file(exp_id: str, name: str, lb: LabService = Depends(lab)):
+    return FileResponse(lb.store.file(exp_id, name))

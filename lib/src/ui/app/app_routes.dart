@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../history/history_route.dart';
+import '../lab/lab_route.dart';
 import '../shell/shell_routes.dart';
 import '../splash/splash_route.dart';
 import '../transcribe/transcribe_route.dart';
@@ -31,6 +32,9 @@ class AppRoutes {
         ),
         CustomGoRoute(
           config: TranscribeRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: LabRouteConfig(),
         ),
       ],
     );

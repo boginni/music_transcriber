@@ -751,5 +751,108 @@
                 "type": "String"
             }
         }
+    },
+    "lab_title": "SAM lab",
+    "lab_tooltip": "SAM lab: try descriptions on a clip, listen and rate them",
+    "lab_new": "New experiment",
+    "lab_empty": "No experiments yet: make one from a clip of a project.",
+    "lab_pick": "Pick an experiment, or make a new one.",
+    "lab_project": "Project",
+    "lab_start": "Start (seconds)",
+    "lab_length": "Length (seconds)",
+    "lab_name": "Name (optional)",
+    "lab_descriptions": "Descriptions for SAM, one per line",
+    "lab_presets": "Add:",
+    "lab_preset_guitar": "Guitar wordings",
+    "lab_preset_roles": "Melody & rhythm",
+    "lab_preset_violin": "Violin",
+    "lab_preset_bass": "Bass",
+    "lab_create": "Create",
+    "lab_run": "Extract {count} pending",
+    "lab_add": "Add descriptions",
+    "lab_original": "Original clip",
+    "lab_hear": "Hear this one (↑/↓ to switch)",
+    "lab_pending": "Not extracted yet",
+    "lab_failed": "Failed: {error}",
+    "lab_level": "{db} dB vs the clip",
+    "lab_band_low": "Low",
+    "lab_band_body": "Body",
+    "lab_band_crunch": "Crunch",
+    "lab_band_air": "Air",
+    "lab_band_tooltip": "Share of the clip's energy in this band: low 40–250 Hz, body 250 Hz–1 kHz, crunch 1–4 kHz, air 4–10 kHz",
+    "lab_closest": "≈ {description} ({correlation})",
+    "lab_closest_tooltip": "The most similar other cut (waveform correlation). Near 1: nearly the same audio, e.g. a guitar cut that is really the bass",
+    "lab_took": "{seconds} s",
+    "lab_notes": "Notes: what you hear in it",
+    "lab_cut_delete": "Remove this description",
+    "lab_delete_title": "Delete this experiment?",
+    "lab_delete_content": "Its clip, cuts, ratings and notes will be removed.",
+    "lab_keys": "Space: play/pause · ↑/↓: previous/next · ←/→: 5 s · 1–5: rate the one heard",
+    "lab_summary": "{done}/{cuts} extracted · {rated} rated",
+    "lab_running": "Extracting…",
+    "lab_running_part": "Extracting \"{description}\" ({step} of {steps})",
+    "@lab_run": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "@lab_failed": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "@lab_level": {
+        "placeholders": {
+            "db": {
+                "type": "String"
+            }
+        }
+    },
+    "@lab_closest": {
+        "placeholders": {
+            "description": {
+                "type": "String"
+            },
+            "correlation": {
+                "type": "String"
+            }
+        }
+    },
+    "@lab_took": {
+        "placeholders": {
+            "seconds": {
+                "type": "int"
+            }
+        }
+    },
+    "@lab_summary": {
+        "placeholders": {
+            "done": {
+                "type": "int"
+            },
+            "cuts": {
+                "type": "int"
+            },
+            "rated": {
+                "type": "int"
+            }
+        }
+    },
+    "@lab_running_part": {
+        "placeholders": {
+            "description": {
+                "type": "String"
+            },
+            "step": {
+                "type": "int"
+            },
+            "steps": {
+                "type": "int"
+            }
+        }
     }
 }
