@@ -123,14 +123,32 @@ class LabController {
     await loadExperiments();
   }
 
-  Future<void> addCuts(List<String> descriptions) async {
+  /// SAM cuts of the clip, or of [parent] (another cut).
+  Future<void> addCuts(List<String> descriptions, {String? parent}) async {
     final open = store.open;
     final clean = [
       for (final d in descriptions)
         if (d.trim().isNotEmpty) d.trim(),
     ];
     if (open != null && clean.isNotEmpty) {
-      await _show(await repository.addCuts(open.id, clean));
+      await _show(await repository.addCuts(open.id, clean, parent: parent));
+      await loadExperiments();
+    }
+  }
+
+  /// The clip (or [parent]) without its drums, by Demucs: a source for
+  /// more cuts.
+  Future<void> removeDrums({String? parent}) async {
+    final open = store.open;
+    if (open != null) {
+      await _show(
+        await repository.addCuts(
+          open.id,
+          const [],
+          parent: parent,
+          op: LabCutOp.removeDrums,
+        ),
+      );
       await loadExperiments();
     }
   }
@@ -191,7 +209,7 @@ class LabController {
     }
     final ids = [
       LabStore.clipId,
-      for (final c in open.cuts)
+      for (final (c, _) in open.tree)
         if (c.url != null) c.id,
     ];
     final i = ids.indexOf(store.heard);

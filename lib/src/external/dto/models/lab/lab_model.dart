@@ -75,6 +75,8 @@ class LabExperimentModel extends LabExperimentEntity {
       id: c['id'] as String,
       description: c['description'] as String,
       status: LabCutStatus.fromJson(c['status']),
+      parent: c['parent'] as String?,
+      op: LabCutOp.fromJson(c['op']),
       error: c['error'] as String? ?? '',
       rating: c['rating'] as int? ?? 0,
       notes: c['notes'] as String? ?? '',

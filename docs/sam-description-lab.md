@@ -52,6 +52,24 @@ separate from projects and transcriptions.
 - **Presets:** quick-add lists of descriptions (guitar wordings, roles,
   violin).
 
+### 1b. Cuts of cuts (added after the first tries)
+
+Drums leak into the guitar cuts: SAM cuts from the full mix, drum kit
+included. The cuts are now a tree.
+
+- **Sources:** each cut is made from the original clip or from another cut.
+- **Operations:**
+  - a SAM description;
+  - **Remove drums**: the source minus Demucs' (htdemucs_6s) drums stem.
+- **Example chain:** original → without drums → "metal guitar" → ...
+- **Comparison:** every version stays the same length and time-aligned with
+  the original, so you can always compare any step against it (1 original :
+  n versions).
+- **Deleting** a cut deletes what was made from it.
+
+If drumless sources prove better, "Remove drums before isolating" becomes an
+option in transcription.
+
 ### 2. First run (after testing the UI)
 
 On a 60 s clip of VACANT INTERFERENCE, with SAM large, try these

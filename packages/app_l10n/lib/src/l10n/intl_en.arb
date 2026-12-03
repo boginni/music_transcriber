@@ -854,5 +854,17 @@
                 "type": "int"
             }
         }
+    },
+    "lab_without_drums": "Without drums (Demucs)",
+    "lab_from": "From: {source}",
+    "lab_derive": "Make more cuts from this one",
+    "lab_derive_sam": "SAM descriptions from this…",
+    "lab_derive_drums": "Remove drums",
+    "@lab_from": {
+        "placeholders": {
+            "source": {
+                "type": "String"
+            }
+        }
     }
 }

@@ -68,11 +68,17 @@ class LabDatasource {
 
   Future<LabExperimentEntity> addCuts(
     String id,
-    List<String> descriptions,
-  ) async => _experiment(
+    List<String> descriptions, {
+    String? parent,
+    LabCutOp op = LabCutOp.sam,
+  }) async => _experiment(
     await dio.post(
       '/lab/$id/cuts',
-      data: FormData.fromMap({'descriptions': descriptions.join('\n')}),
+      data: FormData.fromMap({
+        'descriptions': descriptions.join('\n'),
+        'parent': parent ?? '',
+        'op': op.toJson(),
+      }),
     ),
   );
 

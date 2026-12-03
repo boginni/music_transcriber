@@ -43,8 +43,12 @@ class LabRepositoryImpl implements LabRepository {
   @override
   Future<Result<LabExperimentEntity>> addCuts(
     String id,
-    List<String> descriptions,
-  ) => _call(() => datasource.addCuts(id, descriptions));
+    List<String> descriptions, {
+    String? parent,
+    LabCutOp op = LabCutOp.sam,
+  }) => _call(
+    () => datasource.addCuts(id, descriptions, parent: parent, op: op),
+  );
 
   @override
   Future<Result<LabExperimentEntity>> rateCut(

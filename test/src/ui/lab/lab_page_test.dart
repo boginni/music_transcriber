@@ -90,6 +90,8 @@ class FakeLabRepository implements LabRepository {
         LabCutEntity(
           id: c.id,
           description: c.description,
+          parent: c.parent,
+          op: c.op,
           status: LabCutStatus.done,
           url: 'http://s/lab/e1/files/${c.id}.wav',
           took: const Duration(seconds: 12),
@@ -133,15 +135,22 @@ class FakeLabRepository implements LabRepository {
   @override
   Future<Result<LabExperimentEntity>> addCuts(
     String id,
-    List<String> descriptions,
-  ) async {
+    List<String> descriptions, {
+    String? parent,
+    LabCutOp op = LabCutOp.sam,
+  }) async {
+    final n = experiment!.cuts.length;
     experiment = _with([
       ...experiment!.cuts,
-      for (final d in descriptions)
+      for (final (i, d)
+          in (op == LabCutOp.removeDrums ? const ['drums'] : descriptions)
+              .indexed)
         LabCutEntity(
-          id: 'n${experiment!.cuts.length}',
+          id: 'n${n + i}',
           description: d,
           status: LabCutStatus.pending,
+          parent: parent,
+          op: op,
         ),
     ]);
     return Result.success(experiment);
@@ -329,6 +338,70 @@ void main() {
         find.text('Extract ${LabPreset.roles.descriptions.length} pending'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'given an extracted experiment '
+    'when the drums are removed from the clip and SAM cuts that '
+    'then the new cuts hang under their source, and A/B goes down the tree',
+    (tester) async {
+      await lab.createExperiment(
+        const CreateLabExperimentParamsEntity(
+          projectId: 'p1',
+          start: Duration.zero,
+          end: Duration(seconds: 60),
+          isolator: ModelSize.large,
+          descriptions: ['violin'],
+        ),
+      );
+      await lab.run('e1');
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('experiment-e1')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('lab-remove-drums')));
+      await tester.pumpAndSettle();
+      expect(find.text('Without drums (Demucs)'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('lab-run')));
+      await tester.pumpAndSettle();
+
+      // SAM descriptions from the drumless clip.
+      await tester.tap(find.byKey(const ValueKey('derive-n1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('derive-sam')));
+      await tester.pumpAndSettle();
+      expect(find.text('From: Without drums (Demucs)'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('lab-descriptions')),
+        'metal guitar',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('lab-add-confirm')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('lab-run')));
+      await tester.pumpAndSettle();
+
+      final guitar = lab.experiment!.cuts.last;
+      expect((guitar.description, guitar.parent), ('metal guitar', 'n1'));
+      expect(
+        lab.experiment!.tree.map((e) => (e.$1.id, e.$2)),
+        [('c0', 0), ('n1', 0), ('n2', 1)],
+      );
+      // Indented under its source.
+      final x = tester.getTopLeft(find.byKey(const ValueKey('hear-n2'))).dx;
+      final parentX = tester
+          .getTopLeft(find.byKey(const ValueKey('hear-n1')))
+          .dx;
+      expect(x, greaterThan(parentX));
+
+      // ↓ walks the tree: clip, violin, drumless, its guitar.
+      String heard() => controller.store.heard;
+      for (final id in ['c0', 'n1', 'n2', LabStore.clipId]) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(heard(), id);
+      }
     },
   );
 }

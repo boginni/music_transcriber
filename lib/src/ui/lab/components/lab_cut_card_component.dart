@@ -15,9 +15,21 @@ class LabCutCardComponent extends StatelessWidget {
     required this.onRate,
     required this.onNote,
     required this.onDelete,
+    required this.onDerive,
+    this.depth = 0,
+    this.source,
   });
 
   final LabCutEntity cut;
+
+  /// How far down the tree (0: made from the clip).
+  final int depth;
+
+  /// What it's made from (null: the clip).
+  final LabCutEntity? source;
+
+  /// Make more cuts from this one.
+  final ValueChanged<LabDerive> onDerive;
 
   /// The one playing (solo).
   final bool heard;
@@ -32,7 +44,7 @@ class LabCutCardComponent extends StatelessWidget {
     final l10n = context.l10n;
     final scheme = context.colorScheme;
     final done = cut.status == LabCutStatus.done;
-    return AnimatedContainer(
+    final card = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
         color: heard ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
@@ -62,13 +74,24 @@ class LabCutCardComponent extends StatelessWidget {
               children: [
                 Row(
                   children: [
+                    if (cut.op == LabCutOp.removeDrums)
+                      const Padding(
+                        padding: .only(right: 6),
+                        child: Icon(Icons.filter_alt_outlined, size: 18),
+                      ),
                     Expanded(
                       child: SelectableText(
-                        cut.description,
+                        labCutName(context, cut),
                         style: context.textTheme.titleMedium,
                       ),
                     ),
                     if (done) _Stars(cut: cut, onRate: onRate),
+                    if (done)
+                      LabDeriveMenu(
+                        key: ValueKey('derive-${cut.id}'),
+                        enabled: enabled,
+                        onDerive: onDerive,
+                      ),
                     IconButton(
                       tooltip: l10n.lab_cut_delete,
                       visualDensity: VisualDensity.compact,
@@ -76,6 +99,16 @@ class LabCutCardComponent extends StatelessWidget {
                       icon: const Icon(Icons.close, size: 18),
                     ),
                   ],
+                ),
+                Text(
+                  l10n.lab_from(
+                    source == null
+                        ? l10n.lab_original
+                        : labCutName(context, source!),
+                  ),
+                  style: context.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 switch (cut.status) {
                   LabCutStatus.pending => Text(
@@ -99,6 +132,59 @@ class LabCutCardComponent extends StatelessWidget {
           ),
         ],
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.only(left: 32.0 * depth),
+      child: card,
+    );
+  }
+}
+
+/// A cut's name: its description, or what its operation did.
+String labCutName(BuildContext context, LabCutEntity cut) => switch (cut.op) {
+  LabCutOp.removeDrums => context.l10n.lab_without_drums,
+  LabCutOp.sam => cut.description,
+};
+
+enum LabDerive { sam, removeDrums }
+
+/// Make more cuts from a source: SAM descriptions, or without drums.
+class LabDeriveMenu extends StatelessWidget {
+  const LabDeriveMenu({
+    super.key,
+    required this.enabled,
+    required this.onDerive,
+  });
+
+  final bool enabled;
+  final ValueChanged<LabDerive> onDerive;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return PopupMenuButton<LabDerive>(
+      enabled: enabled,
+      tooltip: l10n.lab_derive,
+      icon: const Icon(Icons.call_split),
+      onSelected: onDerive,
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          key: const ValueKey('derive-sam'),
+          value: LabDerive.sam,
+          child: ListTile(
+            leading: const Icon(Icons.content_cut),
+            title: Text(l10n.lab_derive_sam),
+          ),
+        ),
+        PopupMenuItem(
+          key: const ValueKey('derive-drums'),
+          value: LabDerive.removeDrums,
+          child: ListTile(
+            leading: const Icon(Icons.filter_alt_outlined),
+            title: Text(l10n.lab_derive_drums),
+          ),
+        ),
+      ],
     );
   }
 }

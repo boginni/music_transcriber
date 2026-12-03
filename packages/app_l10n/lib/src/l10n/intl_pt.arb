@@ -307,5 +307,10 @@
     "lab_keys": "Espaço: tocar/pausar · ↑/↓: anterior/próximo · ←/→: 5 s · 1–5: avaliar o que está tocando",
     "lab_summary": "{done}/{cuts} extraídos · {rated} avaliados",
     "lab_running": "Extraindo…",
-    "lab_running_part": "Extraindo \"{description}\" ({step} de {steps})"
+    "lab_running_part": "Extraindo \"{description}\" ({step} de {steps})",
+    "lab_without_drums": "Sem bateria (Demucs)",
+    "lab_from": "De: {source}",
+    "lab_derive": "Fazer mais cortes a partir deste",
+    "lab_derive_sam": "Descrições SAM a partir deste…",
+    "lab_derive_drums": "Remover bateria"
 }

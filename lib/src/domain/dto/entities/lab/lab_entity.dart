@@ -58,6 +58,41 @@ class LabExperimentEntity {
 
   Iterable<LabCutEntity> get pending =>
       cuts.where((c) => c.status != LabCutStatus.done);
+
+  /// Every cut after the one it's made from, with its depth (0: made from
+  /// the clip): the tree, top to bottom.
+  List<(LabCutEntity, int)> get tree {
+    final out = <(LabCutEntity, int)>[];
+    final ids = {for (final c in cuts) c.id};
+    void add(String? parent, int depth) {
+      for (final c in cuts) {
+        final root = c.parent == null || !ids.contains(c.parent);
+        if (parent == null ? root : c.parent == parent) {
+          out.add((c, depth));
+          add(c.id, depth + 1);
+        }
+      }
+    }
+
+    add(null, 0);
+    return out;
+  }
+
+  LabCutEntity? cut(String? id) => cuts.where((c) => c.id == id).firstOrNull;
+}
+
+/// How a cut is made from its source.
+enum LabCutOp {
+  /// SAM Audio cuts out its description.
+  sam,
+
+  /// Demucs takes the drum kit out.
+  removeDrums;
+
+  static LabCutOp fromJson(Object? value) =>
+      value == 'remove_drums' ? removeDrums : sam;
+
+  String toJson() => this == removeDrums ? 'remove_drums' : 'sam';
 }
 
 enum LabCutStatus {
@@ -77,6 +112,10 @@ class LabCutEntity {
   final String id;
   final String description;
   final LabCutStatus status;
+
+  /// The cut it's made from (null: the clip).
+  final String? parent;
+  final LabCutOp op;
   final String error;
 
   /// 1..5; 0: not rated.
@@ -94,6 +133,8 @@ class LabCutEntity {
     required this.id,
     required this.description,
     required this.status,
+    this.parent,
+    this.op = LabCutOp.sam,
     this.error = '',
     this.rating = 0,
     this.notes = '',

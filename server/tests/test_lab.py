@@ -28,7 +28,11 @@ def lab_client(client, svc, store, isolated):
         # A fake cut: the clip at a level of its own.
         return mix * (0.5 if "guitar" in description else 0.1)
 
-    service = LabService(LabStore(store.root / "lab"), svc.projects, isolate, lambda: None)
+    def drumless(audio):
+        isolated.append(("remove drums", None))
+        return audio * 0.8
+
+    service = LabService(LabStore(store.root / "lab"), svc.projects, isolate, lambda: None, drumless)
     app.dependency_overrides[lab] = lambda: service
     yield client
     app.dependency_overrides.pop(lab, None)
@@ -125,3 +129,45 @@ def test_given_cuts_then_bands_and_copies_are_measured():
     assert m["a"]["bands"][0] == pytest.approx(100, abs=1) and m["a"]["bands"][2] < 1
     assert m["b"]["bands"][2] == pytest.approx(100, abs=1)
     assert m["a"]["closest"]["id"] == "c"
+
+
+def test_given_cuts_of_cuts_then_parents_run_first_and_feed_their_children(lab_client, isolated):
+    exp = _experiment(lab_client, "violin").json()
+    eid = exp["id"]
+    # Added before its source exists in order: the drumless clip, then a
+    # guitar cut of it.
+    drumless = lab_client.post(f"/lab/{eid}/cuts", data={"op": "remove_drums"}).json()["cuts"][-1]
+    assert (drumless["parent"], drumless["op"]) == (None, "remove_drums")
+    guitar = lab_client.post(
+        f"/lab/{eid}/cuts", data={"descriptions": "metal guitar", "parent": drumless["id"]}
+    ).json()["cuts"][-1]
+
+    done = lab_client.post(f"/lab/{eid}/run").json()
+
+    assert [d for d, _ in isolated] == ["violin", "remove drums", "metal guitar"]
+    by_id = {c["id"]: c for c in done["cuts"]}
+    assert by_id[guitar["id"]]["status"] == "done"
+    # The clip x 0.8 x 0.5: measured against the original clip.
+    assert by_id[guitar["id"]]["metrics"]["level_db"] == pytest.approx(-7.96, abs=0.1)
+    # The same operation twice isn't added again.
+    again = lab_client.post(f"/lab/{eid}/cuts", data={"op": "remove_drums"}).json()
+    assert len(again["cuts"]) == 3
+
+    # Deleting a cut deletes what was made from it.
+    left = lab_client.delete(f"/lab/{eid}/cuts/{drumless['id']}").json()
+    assert [c["description"] for c in left["cuts"]] == ["violin"]
+
+
+def test_given_a_failed_source_then_its_children_fail_too(lab_client):
+    exp = _experiment(lab_client, "broken").json()
+    eid = exp["id"]
+    broken = exp["cuts"][0]["id"]
+    lab_client.post(f"/lab/{eid}/cuts", data={"descriptions": "guitar", "parent": broken})
+
+    done = lab_client.post(f"/lab/{eid}/run").json()
+
+    assert [(c["status"], c["error"]) for c in done["cuts"]] == [
+        ("failed", "SAM failed"), ("failed", "Its source failed"),
+    ]
+    assert lab_client.post(f"/lab/{eid}/cuts", data={"op": "nope"}).status_code == 400
+    assert lab_client.post(f"/lab/{eid}/cuts", data={"descriptions": "x", "parent": "nope"}).status_code == 404

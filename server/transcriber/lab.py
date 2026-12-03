@@ -2,8 +2,13 @@
 project's recording with SAM Audio using any text descriptions, measure the
 cuts, and keep the user's rating and notes for each.
 
+The cuts form a tree: each comes from the clip or from another cut (its
+parent), by an operation: a SAM description, or Demucs removing the drums.
+So "without drums" can be the source of SAM cuts, and every version, however
+deep, stays time-aligned with the original clip to compare against.
+
 An experiment lives in output/lab/<id>/: experiment.json, clip.wav, and one
-<cut id>.wav per extracted description.
+<cut id>.wav per extracted cut.
 """
 
 import json
@@ -45,8 +50,10 @@ class InvalidLabRequest(Exception):
 @dataclass
 class Cut:
     id: str
-    description: str
+    description: str  # what SAM looks for (op "sam"); a label otherwise
     status: str = "pending"  # pending | done | failed
+    parent: str | None = None  # the cut it's made from; None: the clip
+    op: str = "sam"  # sam | remove_drums
     error: str = ""
     rating: int = 0  # 1..5; 0: not rated
     notes: str = ""
@@ -121,6 +128,23 @@ def measure(clip: np.ndarray, cuts: dict[str, tuple[str, np.ndarray]]) -> dict[s
     return out
 
 
+def _in_order(cuts: list[Cut]) -> list[Cut]:
+    """Parents before their children (a parent not in `cuts` is done)."""
+    ids = {c.id for c in cuts}
+    out: list[Cut] = []
+    placed: set[str] = set()
+    while len(out) < len(cuts):
+        ready = [
+            c for c in cuts
+            if c.id not in placed and (c.parent is None or c.parent not in ids or c.parent in placed)
+        ]
+        if not ready:  # a cycle can't happen, but never loop forever
+            ready = [c for c in cuts if c.id not in placed]
+        out += ready
+        placed.update(c.id for c in ready)
+    return out
+
+
 class LabStore:
     def __init__(self, root: Path):
         self.root = root
@@ -174,6 +198,18 @@ class LabStore:
 
 
 Isolate = Callable[[np.ndarray, str, str], np.ndarray]
+RemoveDrums = Callable[[np.ndarray], np.ndarray]
+
+OPS = ("sam", "remove_drums")
+DRUMLESS = "Without drums (Demucs)"
+
+
+def remove_drums(audio: np.ndarray) -> np.ndarray:
+    """`audio` minus Demucs' drums stem: everything but the drum kit."""
+    from .audio.stems import separate
+
+    drums = separate(audio)["drums"]
+    return (audio - drums[:, : audio.shape[1]]).astype(np.float32)
 
 
 class LabService:
@@ -183,6 +219,7 @@ class LabService:
         projects: ProjectStore,
         isolate: Isolate | None = None,
         unload_when_idle: Callable[[], None] | None = None,
+        drumless: RemoveDrums = remove_drums,
     ):
         self.store = store
         self.projects = projects
@@ -195,6 +232,7 @@ class LabService:
 
             unload_when_idle = models.unload_when_idle
         self._isolate = isolate
+        self._drumless = drumless
         self._unload_when_idle = unload_when_idle
 
     def _json(self, exp: Experiment) -> dict:
@@ -260,10 +298,26 @@ class LabService:
     def delete(self, exp_id: str) -> None:
         self.store.delete(exp_id)
 
-    def add_cuts(self, exp_id: str, descriptions: str) -> dict:
+    def add_cuts(
+        self, exp_id: str, descriptions: str = "", parent: str | None = None, op: str = "sam"
+    ) -> dict:
+        """New cuts of the clip (`parent` None) or of a cut: one per SAM
+        description, or (op "remove_drums") the parent without its drums."""
+        if op not in OPS:
+            raise InvalidLabRequest(f"Unknown operation {op!r}: use {', '.join(OPS)}")
+        wanted = [DRUMLESS] if op == "remove_drums" else _descriptions(descriptions)
+        if not wanted:
+            raise InvalidLabRequest("Nothing to add")
+
         def change(e: Experiment) -> None:
-            have = {c.description for c in e.cuts}
-            e.cuts += [Cut(uuid.uuid4().hex[:8], d) for d in _descriptions(descriptions) if d not in have]
+            if parent is not None:
+                e.cut(parent)  # LabNotFound if unknown
+            have = {(c.parent, c.op, c.description) for c in e.cuts}
+            e.cuts += [
+                Cut(uuid.uuid4().hex[:8], d, parent=parent, op=op)
+                for d in wanted
+                if (parent, op, d) not in have
+            ]
 
         return self._json(self.store.update(exp_id, change))
 
@@ -281,11 +335,21 @@ class LabService:
         return self._json(self.store.update(exp_id, change))
 
     def delete_cut(self, exp_id: str, cut_id: str) -> dict:
+        """The cut and everything made from it."""
+        gone: set[str] = set()
+
         def change(e: Experiment) -> None:
-            e.cuts.remove(e.cut(cut_id))
+            gone.add(e.cut(cut_id).id)
+            grew = True
+            while grew:
+                more = {c.id for c in e.cuts if c.parent in gone} - gone
+                gone.update(more)
+                grew = bool(more)
+            e.cuts = [c for c in e.cuts if c.id not in gone]
 
         exp = self.store.update(exp_id, change)
-        self.store.path(exp_id, f"{cut_id}.wav").unlink(missing_ok=True)
+        for i in gone:
+            self.store.path(exp_id, f"{i}.wav").unlink(missing_ok=True)
         self._remeasure(exp)
         return self._json(exp)
 
@@ -294,18 +358,29 @@ class LabService:
         cancel like a transcription). Cuts finished before a cancel are
         kept."""
         exp = self.store.load(exp_id)
-        todo = [c for c in exp.cuts if c.status != "done"]
+        todo = _in_order([c for c in exp.cuts if c.status != "done"])
         if not todo:
             return self._json(exp)
         clip = read_wav(self.store.path(exp_id, CLIP))
+        done = {c.id for c in exp.cuts if c.status == "done"}
         progress.begin(f"Lab: {exp.name}", [Step("isolate", c.description) for c in todo])
         try:
             with gpu_lock:
                 for cut in todo:
                     progress.step("isolate", cut.description)
+                    if cut.parent is not None and cut.parent not in done:
+                        self._set(exp_id, cut.id, status="failed", error="Its source failed")
+                        continue
+                    source = (
+                        clip if cut.parent is None
+                        else read_wav(self.store.path(exp_id, f"{cut.parent}.wav"))
+                    )
                     t0 = time.perf_counter()
                     try:
-                        audio = self._isolate(clip, cut.description, exp.isolator)
+                        audio = (
+                            self._drumless(source) if cut.op == "remove_drums"
+                            else self._isolate(source, cut.description, exp.isolator)
+                        )
                     except torch.OutOfMemoryError as e:
                         raise NotEnoughGpuMemory(
                             "Ran out of GPU memory. Close other apps using the GPU and retry."
@@ -316,6 +391,7 @@ class LabService:
                         self._set(exp_id, cut.id, status="failed", error=str(e))
                         continue
                     write_wav(self.store.path(exp_id, f"{cut.id}.wav"), audio)
+                    done.add(cut.id)
                     self._set(
                         exp_id, cut.id, status="done", error="",
                         seconds=round(time.perf_counter() - t0, 1),

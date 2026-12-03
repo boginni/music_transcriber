@@ -56,13 +56,19 @@ class _LabPageState extends State<LabPage> {
     }
   }
 
-  Future<void> _add() async {
+  /// More cuts from the clip ([source] null) or from a cut.
+  Future<void> _derive(LabDerive how, {LabCutEntity? source}) async {
+    if (how == LabDerive.removeDrums) {
+      return controller.removeDrums(parent: source?.id);
+    }
     final lines = await showDialog<List<String>>(
       context: context,
-      builder: (context) => const AddDescriptionsDialog(),
+      builder: (context) => AddDescriptionsDialog(
+        source: source == null ? null : labCutName(context, source),
+      ),
     );
     if (lines != null) {
-      await controller.addCuts(lines);
+      await controller.addCuts(lines, parent: source?.id);
     }
   }
 
@@ -276,9 +282,15 @@ class _LabPageState extends State<LabPage> {
                     ),
                     OutlinedButton.icon(
                       key: const ValueKey('lab-add'),
-                      onPressed: _add,
+                      onPressed: () => _derive(LabDerive.sam),
                       icon: const Icon(Icons.add),
                       label: Text(l10n.lab_add),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('lab-remove-drums'),
+                      onPressed: () => _derive(LabDerive.removeDrums),
+                      icon: const Icon(Icons.filter_alt_outlined),
+                      label: Text(l10n.lab_derive_drums),
                     ),
                   ],
                 ),
@@ -302,12 +314,15 @@ class _LabPageState extends State<LabPage> {
             padding: const .all(16),
             children: [
               _original(context),
-              for (final cut in open.cuts)
+              for (final (cut, depth) in open.tree)
                 Padding(
                   padding: const .only(top: 8),
                   child: LabCutCardComponent(
                     key: ValueKey('cut-${cut.id}'),
                     cut: cut,
+                    depth: depth,
+                    source: open.cut(cut.parent),
+                    onDerive: (how) => _derive(how, source: cut),
                     heard: store.heard == cut.id,
                     enabled: !store.running,
                     onHear: () => controller.hear(cut.id),
@@ -347,7 +362,17 @@ class _LabPageState extends State<LabPage> {
             icon: const Icon(Icons.headphones_outlined),
             selectedIcon: const Icon(Icons.headphones),
           ),
-          Text(context.l10n.lab_original, style: context.textTheme.titleMedium),
+          Expanded(
+            child: Text(
+              context.l10n.lab_original,
+              style: context.textTheme.titleMedium,
+            ),
+          ),
+          LabDeriveMenu(
+            key: const ValueKey('derive-clip'),
+            enabled: !store.running,
+            onDerive: _derive,
+          ),
         ],
       ),
     );

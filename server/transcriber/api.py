@@ -32,7 +32,8 @@ GET    /lab                   SAM description lab experiments (docs/sam-descript
 POST   /lab                   a new one: a clip of a project and descriptions to try
 GET    /lab/{id}              one, with its cuts, ratings and metrics; PATCH
                               renames it, DELETE deletes it
-POST   /lab/{id}/cuts         more descriptions to try
+POST   /lab/{id}/cuts         more cuts: SAM descriptions or drums removed, of the
+                              clip or of another cut
 PATCH  /lab/{id}/cuts/{c}     rate a cut (1..5) and note on it; DELETE removes it
 POST   /lab/{id}/run          extract the cuts not done yet (GPU task)
 GET    /lab/{id}/files/{name} the clip and the cuts' audio
@@ -414,8 +415,18 @@ def delete_lab(exp_id: str, lb: LabService = Depends(lab)):
 
 
 @app.post("/lab/{exp_id}/cuts")
-def add_lab_cuts(exp_id: str, descriptions: str = Form(...), lb: LabService = Depends(lab)):
-    return lb.add_cuts(exp_id, descriptions)
+def add_lab_cuts(
+    exp_id: str,
+    # One per line (op "sam").
+    descriptions: str = Form(""),
+    # The cut they're made from; empty: the clip.
+    parent: str = Form(""),
+    # sam: SAM cuts out each description; remove_drums: Demucs takes the
+    # drums out.
+    op: str = Form("sam"),
+    lb: LabService = Depends(lab),
+):
+    return lb.add_cuts(exp_id, descriptions, parent or None, op)
 
 
 @app.patch("/lab/{exp_id}/cuts/{cut_id}")

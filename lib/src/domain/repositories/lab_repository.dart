@@ -16,11 +16,14 @@ abstract interface class LabRepository {
 
   Future<Result<void>> deleteExperiment(String id);
 
-  /// More descriptions to try (pending until run).
+  /// More cuts (pending until run), of the clip or of [parent]: one per
+  /// SAM description, or ([op] removeDrums) the source without drums.
   Future<Result<LabExperimentEntity>> addCuts(
     String id,
-    List<String> descriptions,
-  );
+    List<String> descriptions, {
+    String? parent,
+    LabCutOp op = LabCutOp.sam,
+  });
 
   /// [rating] 1..5 (0: none); null leaves it (same for [notes]).
   Future<Result<LabExperimentEntity>> rateCut(

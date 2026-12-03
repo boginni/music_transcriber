@@ -227,7 +227,10 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
 
 /// More descriptions for an open experiment.
 class AddDescriptionsDialog extends StatefulWidget {
-  const AddDescriptionsDialog({super.key});
+  const AddDescriptionsDialog({super.key, this.source});
+
+  /// What SAM cuts them from (null: the clip).
+  final String? source;
 
   @override
   State<AddDescriptionsDialog> createState() => _AddDescriptionsDialogState();
@@ -249,7 +252,15 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
       title: Text(l10n.lab_add),
       content: SizedBox(
         width: 560,
-        child: LabDescriptionsField(controller: _descriptions),
+        child: Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          spacing: 12,
+          children: [
+            Text(l10n.lab_from(widget.source ?? l10n.lab_original)),
+            LabDescriptionsField(controller: _descriptions),
+          ],
+        ),
       ),
       actions: [
         TextButton(
