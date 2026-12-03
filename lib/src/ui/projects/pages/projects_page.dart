@@ -1,0 +1,134 @@
+import 'package:app_design_system/app_design_system.dart';
+import 'package:app_l10n/app_l10n.dart';
+import 'package:custom_go_router/custom_go_router.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../lab/lab_route.dart';
+import '../../project/project_route.dart';
+import '../../server_status/components/gpu_status_widget.dart';
+import '../components/projects_creating_component.dart';
+import '../components/projects_empty_component.dart';
+import '../components/projects_failure_component.dart';
+import '../components/projects_loading_component.dart';
+import '../components/projects_success_component.dart';
+import '../controllers/projects_controller.dart';
+import '../controllers/projects_store.dart';
+
+class ProjectsPage extends StatefulWidget {
+  const ProjectsPage({super.key, required this.controller});
+
+  final ProjectsController controller;
+
+  @override
+  State<ProjectsPage> createState() => _ProjectsPageState();
+}
+
+class _ProjectsPageState extends State<ProjectsPage> {
+  ProjectsController get controller => widget.controller;
+
+  ProjectsStore get store => controller.store;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
+      init();
+    });
+  }
+
+  Future<void> init() async {
+    await controller.init();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> onCreate() async {
+    final projectId = await controller.create(
+      fileTypeLabel: context.l10n.audio_files,
+    );
+    if (projectId != null && mounted) {
+      context.goToRoute(ProjectRoute(projectId: projectId));
+    }
+  }
+
+  void onOpen(ProjectSummaryEntity project) {
+    context.goToRoute(ProjectRoute(projectId: project.id));
+  }
+
+  Future<void> onDelete(ProjectSummaryEntity project) async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: context.l10n.delete_project_title,
+      content: context.l10n.delete_project_content(project.title),
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (confirmed) {
+      await controller.delete(project.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ValueListenableBuilder(
+      valueListenable: store,
+      builder: (context, state, child) {
+        final busy = state is ProjectsStoreCreatingState;
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(l10n.transcribe_title),
+            actions: [
+              ValueListenableBuilder(
+                valueListenable: controller.statusController.store,
+                builder: (context, status, child) => GpuStatusWidget(
+                  status: status.status,
+                  onFree: controller.statusController.freeGpu,
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                key: const ValueKey('open-lab'),
+                tooltip: l10n.lab_tooltip,
+                onPressed: busy ? null : () => context.pushRoute(LabRoute()),
+                icon: const Icon(Icons.science_outlined),
+              ),
+              Padding(
+                padding: const .only(left: 4, right: 12),
+                child: FilledButton.icon(
+                  key: const ValueKey('new-project'),
+                  onPressed: busy ? null : onCreate,
+                  icon: const Icon(Icons.library_music),
+                  label: Text(l10n.new_project),
+                ),
+              ),
+            ],
+          ),
+          body: switch (state) {
+            ProjectsStoreInitialState() ||
+            ProjectsStoreLoadingState() => const ProjectsLoadingComponent(),
+            ProjectsStoreFailureState(:final failure) =>
+              ProjectsFailureComponent(
+                failure: failure,
+                onRetry: controller.load,
+              ),
+            ProjectsStoreEmptyState() => const ProjectsEmptyComponent(),
+            ProjectsStoreSuccessState(:final projects) =>
+              ProjectsSuccessComponent(
+                projects: projects,
+                onOpen: onOpen,
+                onDelete: onDelete,
+              ),
+            ProjectsStoreCreatingState(:final title) =>
+              ProjectsCreatingComponent(title: title),
+          },
+        );
+      },
+    );
+  }
+}

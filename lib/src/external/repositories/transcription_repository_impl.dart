@@ -4,7 +4,6 @@ import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../domain/dto/entities/transcription/project_entity.dart';
-import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../domain/dto/params/transcription/transcription_params_entity.dart';
@@ -125,13 +124,4 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   @override
   Future<Result<void>> setInstrument(SetInstrumentParamsEntity params) =>
       _call(() => datasource.setInstrument(params));
-
-  @override
-  Future<Result<void>> unloadModels() => _call(datasource.unloadModels);
-
-  @override
-  Future<Result<void>> cancelTask() => _call(datasource.cancelTask);
-
-  @override
-  Stream<ServerStatusEntity> watchStatus() => datasource.watchStatus();
 }

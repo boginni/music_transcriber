@@ -3,143 +3,120 @@ import 'dart:async';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../../domain/dto/entities/lab/lab_entity.dart';
+import '../../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../../../domain/repositories/lab_repository.dart';
+import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
-import '../../transcribe/controllers/player_controller.dart';
-import '../../transcribe/controllers/server_status_controller.dart';
+import '../../player/controllers/player_controller.dart';
+import '../../server_status/controllers/server_status_controller.dart';
 import 'lab_store.dart';
 
-/// The SAM description lab (docs/sam-description-lab.md): experiments of
-/// descriptions on a clip, listened to side by side and rated.
 class LabController {
-  LabController(
-    this.repository,
-    this.transcription, {
-    required this.store,
-    required this.playerController,
-    required this.statusController,
-  });
-
   final LabRepository repository;
-
-  /// For the projects to clip, and cancelling a run.
-  final TranscriptionRepository transcription;
+  final TranscriptionRepository transcriptionRepository;
+  final ServerRepository serverRepository;
   final LabStore store;
   final PlayerController playerController;
   final ServerStatusController statusController;
+  final String? experimentId;
+
+  const LabController(
+    this.repository,
+    this.transcriptionRepository,
+    this.serverRepository, {
+    required this.store,
+    required this.playerController,
+    required this.statusController,
+    required this.experimentId,
+  });
 
   Future<void> init() async {
     statusController.connect();
-    await Future.wait([loadExperiments(), _loadProjects()]);
+    await load();
+    if (experimentId case final id?) {
+      await open(id);
+    }
   }
 
   void dispose() {
     playerController.dispose();
-    statusController.dispose();
+    statusController.disconnect();
   }
 
-  Future<void> loadExperiments() async {
-    final result = await repository.getExperiments();
-    if (result.isFailure) {
-      store
-        ..experiments = const []
-        ..failure = result.failure;
-      return;
-    }
-    store.experiments = result.success;
-  }
+  Future<void> load() async {
+    final (experiments, projects) = await (
+      repository.getExperiments(),
+      transcriptionRepository.getProjects(),
+    ).wait;
 
-  Future<void> _loadProjects() async {
-    final result = await transcription.getProjects();
-    if (result.isSuccess) {
-      store.projects = result.success;
+    if (experiments.isFailure) {
+      store.state = LabStoreState.failure(experiments.failure);
+      experiments.failure.throwError();
     }
-  }
+    if (projects.isFailure) {
+      store.state = LabStoreState.failure(projects.failure);
+      projects.failure.throwError();
+    }
 
-  /// Shows [result]'s experiment (and loads its audio), or its failure.
-  Future<bool> _show(Result<LabExperimentEntity> result) async {
-    if (result.isFailure) {
-      store.failure = result.failure;
-      return false;
-    }
-    store.failure = null;
-    await _setOpen(result.success);
-    return true;
-  }
-
-  Future<void> _setOpen(LabExperimentEntity experiment) async {
-    final before = store.open;
-    store.open = experiment;
-    final ids = {
-      LabStore.clipId,
-      for (final c in experiment.cuts)
-        if (c.url != null) c.id,
-    };
-    if (before?.id != experiment.id || !ids.contains(store.heard)) {
-      store.heard = LabStore.clipId;
-    }
-    await playerController.loadRecordings({
-      LabStore.clipId: experiment.clipUrl,
-      for (final c in experiment.cuts) c.id: ?c.url,
-    }, audible: store.heard);
+    final state = store.state;
+    store.state = state is LabStoreReadyState
+        ? state.copyWith(
+            experiments: experiments.success,
+            projects: projects.success,
+          )
+        : LabStoreState.ready(
+            experiments: experiments.success,
+            projects: projects.success,
+          );
   }
 
   Future<void> open(String id) async {
-    if (store.open?.id == id) {
+    final state = store.state;
+    if (state is LabStoreReadyState && state.open?.id == id) {
       return;
     }
     await _show(await repository.getExperiment(id));
   }
 
-  /// A new experiment, opened (not run: [run] extracts).
-  Future<bool> create(CreateLabExperimentParamsEntity params) async {
-    final ok = await _show(await repository.createExperiment(params));
-    if (ok) {
-      await loadExperiments();
-    }
-    return ok;
+  Future<void> create(CreateLabExperimentParamsEntity params) async {
+    await _show(await repository.createExperiment(params));
+    await load();
   }
 
   Future<void> rename(String name) async {
-    final open = store.open;
+    final open = _ready?.open;
     if (open != null && name.trim().isNotEmpty) {
       await _show(await repository.renameExperiment(open.id, name));
-      await loadExperiments();
+      await load();
     }
   }
 
   Future<void> deleteOpen() async {
-    final open = store.open;
+    final open = _ready?.open;
     if (open == null) {
       return;
     }
     final result = await repository.deleteExperiment(open.id);
-    if (result.isFailure) {
-      store.failure = result.failure;
-      return;
-    }
+    _throwIfFailed(result);
     playerController.unload();
-    store.open = null;
-    await loadExperiments();
+    _update((s) => s.copyWith(open: () => null));
+    await load();
   }
 
-  /// SAM cuts of the clip, or of [parent] (another cut).
   Future<void> addCuts(List<String> descriptions, {String? parent}) async {
-    final open = store.open;
+    final open = _ready?.open;
     final clean = [
       for (final d in descriptions)
         if (d.trim().isNotEmpty) d.trim(),
     ];
     if (open != null && clean.isNotEmpty) {
       await _show(await repository.addCuts(open.id, clean, parent: parent));
-      await loadExperiments();
+      await load();
     }
   }
 
-  /// The clip (or [parent]) without its drums, by Demucs: a source for
-  /// more cuts.
   Future<void> removeDrums({String? parent}) async {
-    final open = store.open;
+    final open = _ready?.open;
     if (open != null) {
       await _show(
         await repository.addCuts(
@@ -149,77 +126,82 @@ class LabController {
           op: LabCutOp.removeDrums,
         ),
       );
-      await loadExperiments();
+      await load();
     }
   }
 
-  /// Extracts the descriptions not done yet. Cancelled: what finished is
-  /// kept.
+  // A cancelled run keeps what it finished, so the experiment is fetched
+  // again whatever the outcome.
   Future<void> run() async {
-    final open = store.open;
-    if (open == null || store.running || open.pending.isEmpty) {
+    final state = _ready;
+    final open = state?.open;
+    if (state == null ||
+        open == null ||
+        state.running ||
+        open.pending.isEmpty) {
       return;
     }
     playerController.pause();
-    store
-      ..running = true
-      ..failure = null;
+    store.state = state.copyWith(running: true, failure: () => null);
+
     final result = await repository.run(open.id);
-    final cancelled = store.cancelling;
-    store
-      ..running = false
-      ..cancelling = false;
+
+    final cancelled = _ready?.cancelling ?? false;
+    _update((s) => s.copyWith(running: false, cancelling: false));
     if (result.isSuccess) {
       await _setOpen(result.success);
     } else {
-      // Cancelled (or failed midway): show what was finished.
-      if (!cancelled) {
-        store.failure = result.failure;
-      }
       final again = await repository.getExperiment(open.id);
       if (again.isSuccess) {
         await _setOpen(again.success);
       }
     }
-    await loadExperiments();
+    await load();
+    if (result.isFailure && !cancelled) {
+      _update((s) => s.copyWith(failure: () => result.failure));
+      result.failure.throwError();
+    }
   }
 
   Future<void> cancel() async {
-    if (!store.running) {
+    final state = _ready;
+    if (state == null || !state.running || state.cancelling) {
       return;
     }
-    store.cancelling = true;
-    final result = await transcription.cancelTask();
+    store.state = state.copyWith(cancelling: true);
+
+    final result = await serverRepository.cancelTask();
+
     if (result.isFailure) {
-      store.cancelling = false;
+      _update((s) => s.copyWith(cancelling: false));
     }
   }
 
-  /// Hear [id] ([LabStore.clipId] or a cut), from the same spot.
   void hear(String id) {
-    store.heard = id;
+    _update((s) => s.copyWith(heard: id));
     playerController.solo(id);
   }
 
-  /// The next (or previous) extracted cut, the clip first: quick A/B.
   void hearNext({bool back = false}) {
-    final open = store.open;
-    if (open == null) {
+    final state = _ready;
+    if (state == null || state.open == null) {
       return;
     }
-    final ids = [
-      LabStore.clipId,
-      for (final (c, _) in open.tree)
-        if (c.url != null) c.id,
-    ];
-    final i = ids.indexOf(store.heard);
+    final ids = state.audibleIds;
+    final i = ids.indexOf(state.heard);
     hear(ids[(i + (back ? -1 : 1)) % ids.length]);
   }
 
   Future<void> rate(LabCutEntity cut, int rating) => _rate(
     cut,
-    rating: rating == cut.rating ? 0 : rating, // the same star again: unrate
+    rating: rating == cut.rating ? 0 : rating,
   );
+
+  Future<void> rateHeard(int rating) async {
+    if (_ready?.heardCut case final cut?) {
+      await rate(cut, rating);
+    }
+  }
 
   Future<void> note(LabCutEntity cut, String notes) async {
     if (notes != cut.notes) {
@@ -227,8 +209,16 @@ class LabController {
     }
   }
 
+  Future<void> deleteCut(LabCutEntity cut) async {
+    final open = _ready?.open;
+    if (open != null) {
+      await _show(await repository.deleteCut(open.id, cut.id));
+      await load();
+    }
+  }
+
   Future<void> _rate(LabCutEntity cut, {int? rating, String? notes}) async {
-    final open = store.open;
+    final open = _ready?.open;
     if (open == null) {
       return;
     }
@@ -238,20 +228,52 @@ class LabController {
       rating: rating,
       notes: notes,
     );
-    if (result.isFailure) {
-      store.failure = result.failure;
-      return;
-    }
-    // Same audio: no reload needed.
-    store.open = result.success;
-    unawaited(loadExperiments());
+    _throwIfFailed(result);
+    _update((s) => s.copyWith(open: () => result.success));
+    unawaited(load());
   }
 
-  Future<void> deleteCut(LabCutEntity cut) async {
-    final open = store.open;
-    if (open != null) {
-      await _show(await repository.deleteCut(open.id, cut.id));
-      await loadExperiments();
+  Future<void> _show(Result<LabExperimentEntity> result) async {
+    _throwIfFailed(result);
+    _update((s) => s.copyWith(failure: () => null));
+    await _setOpen(result.success);
+  }
+
+  Future<void> _setOpen(LabExperimentEntity experiment) async {
+    final state = _ready;
+    if (state == null) {
+      return;
+    }
+    final ids = {
+      LabStoreReadyState.clipId,
+      for (final c in experiment.cuts)
+        if (c.url != null) c.id,
+    };
+    final heard = state.open?.id != experiment.id || !ids.contains(state.heard)
+        ? LabStoreReadyState.clipId
+        : state.heard;
+    store.state = state.copyWith(open: () => experiment, heard: heard);
+    await playerController.loadRecordings({
+      LabStoreReadyState.clipId: experiment.clipUrl,
+      for (final c in experiment.cuts) c.id: ?c.url,
+    }, audible: heard);
+  }
+
+  void _throwIfFailed(Result<Object?> result) {
+    if (result.isFailure) {
+      _update((s) => s.copyWith(failure: () => result.failure));
+      result.failure.throwError();
+    }
+  }
+
+  LabStoreReadyState? get _ready => switch (store.state) {
+    final LabStoreReadyState state => state,
+    _ => null,
+  };
+
+  void _update(LabStoreReadyState Function(LabStoreReadyState state) change) {
+    if (_ready case final state?) {
+      store.state = change(state);
     }
   }
 }

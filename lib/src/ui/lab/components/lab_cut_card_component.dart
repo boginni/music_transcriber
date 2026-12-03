@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import 'lab_derive_menu_widget.dart';
 
-/// One description's cut: hear it, what it measured, stars and notes.
 class LabCutCardComponent extends StatelessWidget {
   const LabCutCardComponent({
     super.key,
@@ -22,16 +22,12 @@ class LabCutCardComponent extends StatelessWidget {
 
   final LabCutEntity cut;
 
-  /// How far down the tree (0: made from the clip).
   final int depth;
 
-  /// What it's made from (null: the clip).
   final LabCutEntity? source;
 
-  /// Make more cuts from this one.
   final ValueChanged<LabDerive> onDerive;
 
-  /// The one playing (solo).
   final bool heard;
   final bool enabled;
   final VoidCallback onHear;
@@ -87,7 +83,7 @@ class LabCutCardComponent extends StatelessWidget {
                     ),
                     if (done) _Stars(cut: cut, onRate: onRate),
                     if (done)
-                      LabDeriveMenu(
+                      LabDeriveMenuWidget(
                         key: ValueKey('derive-${cut.id}'),
                         enabled: enabled,
                         onDerive: onDerive,
@@ -136,55 +132,6 @@ class LabCutCardComponent extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(left: 32.0 * depth),
       child: card,
-    );
-  }
-}
-
-/// A cut's name: its description, or what its operation did.
-String labCutName(BuildContext context, LabCutEntity cut) => switch (cut.op) {
-  LabCutOp.removeDrums => context.l10n.lab_without_drums,
-  LabCutOp.sam => cut.description,
-};
-
-enum LabDerive { sam, removeDrums }
-
-/// Make more cuts from a source: SAM descriptions, or without drums.
-class LabDeriveMenu extends StatelessWidget {
-  const LabDeriveMenu({
-    super.key,
-    required this.enabled,
-    required this.onDerive,
-  });
-
-  final bool enabled;
-  final ValueChanged<LabDerive> onDerive;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return PopupMenuButton<LabDerive>(
-      enabled: enabled,
-      tooltip: l10n.lab_derive,
-      icon: const Icon(Icons.call_split),
-      onSelected: onDerive,
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          key: const ValueKey('derive-sam'),
-          value: LabDerive.sam,
-          child: ListTile(
-            leading: const Icon(Icons.content_cut),
-            title: Text(l10n.lab_derive_sam),
-          ),
-        ),
-        PopupMenuItem(
-          key: const ValueKey('derive-drums'),
-          value: LabDerive.removeDrums,
-          child: ListTile(
-            leading: const Icon(Icons.filter_alt_outlined),
-            title: Text(l10n.lab_derive_drums),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -287,7 +234,6 @@ class _Metrics extends StatelessWidget {
   }
 }
 
-/// Saved when it loses focus or on Enter.
 class _NotesField extends StatefulWidget {
   const _NotesField({super.key, required this.notes, required this.onNote});
 

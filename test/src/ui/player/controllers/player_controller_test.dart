@@ -1,0 +1,149 @@
+import 'dart:typed_data';
+
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter_test/flutter_test.dart' hide TestFailure;
+import 'package:mocktail/mocktail.dart';
+import 'package:music_transcriber/src/domain/dto/params/playback_params_entity.dart';
+import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/ui/player/controllers/mix_frames.dart';
+import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
+import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
+import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
+
+import '../../../fixtures/mocks.dart';
+import '../../../fixtures/sheet_fixture.dart';
+
+void main() {
+  const rate = PlayerStoreState.rate;
+  late MockAudioRepository audio;
+  late PlayerController player;
+  final synthesized = <Float64List>[];
+
+  setUpAll(registerFallbacks);
+
+  setUp(() {
+    synthesized.clear();
+    audio = silentAudio();
+    when(() => audio.synthesize(any())).thenAnswer((i) async {
+      final notes =
+          (i.positionalArguments.single as SynthesizeParamsEntity).notes;
+      synthesized.add(notes);
+      var end = 0.0;
+      for (var n = 1; n < notes.length; n += 3) {
+        end = end > notes[n] ? end : notes[n];
+      }
+      return Result.success(
+        Int16List((end * rate).ceil() * 2)..fillRange(0, 2, 1000),
+      );
+    });
+    when(() => audio.loadRecording(any())).thenAnswer(
+      (_) async =>
+          Result.success(Int16List(rate * 8 * 2)..fillRange(0, 2, 1000)),
+    );
+    player = PlayerController(audio, store: PlayerStore());
+  });
+
+  test(
+    'given a sheet at half speed '
+    'then the parts are synthesized with their notes stretched, '
+    'the song time stays the same and recordings are left out',
+    () async {
+      final sheet = SheetModel.fromJson(sheetJson(), baseUrl: 'http://s');
+      await player.loadSheet(sheet);
+      await player.setSource(MixTrack.mixId, TrackSource.original);
+      final partsFrames = player.store.state.tracks
+          .where((t) => t.hasSynth)
+          .map((t) => t.pcm[TrackSource.synth]!.length ~/ 2)
+          .reduce((a, b) => a > b ? a : b);
+      player.seek(const Duration(seconds: 1));
+      synthesized.clear();
+
+      await player.setSpeed(0.5);
+
+      final original = sheet.includedParts.first.playNotes;
+      final slow = synthesized.first;
+      expect(slow[0], original[0] * 2);
+      expect(slow[1], original[1] * 2);
+      expect(slow[2], original[2]);
+      final state = player.store.state;
+      expect(state.position.inMilliseconds, closeTo(1000, 1));
+      expect(state.positionFrame, rate * 2);
+      expect(state.lengthFrames, closeTo(partsFrames * 2, 2));
+      final mix = state.tracks.firstWhere((t) => t.id == MixTrack.mixId);
+      expect(mix.silencedAt(state.speed), isTrue);
+      final first = mixFrames(state.tracks, 0, 1, master: 1, speed: 0.5);
+      final synthOnly = state.tracks
+          .where((t) => t.hasSynth)
+          .fold(0, (sum, t) => sum + (t.activePcmAt(0.5)![0] * 0.8).round());
+      expect(first[0], synthOnly);
+
+      await player.setSpeed(1);
+      expect(player.store.state.position.inMilliseconds, closeTo(1000, 1));
+    },
+  );
+
+  test(
+    'given a loaded recording '
+    'when played to its end '
+    'then the playhead follows the output and goes back to the start',
+    () async {
+      PlaybackParamsEntity? params;
+      when(() => audio.play(any())).thenAnswer((i) async {
+        params = i.positionalArguments.single as PlaybackParamsEntity;
+        return const Result.success(Duration(milliseconds: 50));
+      });
+      await player.loadRecording('http://s/recording.wav');
+
+      await player.play();
+
+      expect(player.store.state.playing, isTrue);
+      expect(player.store.state.outputLatency.inMilliseconds, 50);
+      expect(params!.endFrame(), rate * 8);
+      expect(params!.render(0, 1), [640, 640]);
+      params!.onFrame(rate * 4);
+      expect(player.store.state.position, const Duration(seconds: 4));
+      params!.onEnd();
+      expect(player.store.state.playing, isFalse);
+      expect(player.store.state.positionFrame, 0);
+    },
+  );
+
+  test(
+    'given the output fails '
+    'when playing '
+    'then playback stops with the failure shown and reported',
+    () async {
+      when(
+        () => audio.play(any()),
+      ).thenAnswer((_) async => const Result.failure(TestFailure()));
+      await player.loadRecording('http://s/recording.wav');
+
+      await expectLater(player.play(), throwsA(isA<TestFailure>()));
+
+      expect(player.store.state.playing, isFalse);
+      expect(player.store.state.failure, isA<TestFailure>());
+    },
+  );
+
+  test(
+    'given recordings loaded together '
+    'when one is soloed '
+    'then only it is heard, from the same spot',
+    () async {
+      await player.loadRecordings({
+        'clip': 'http://s/clip.wav',
+        'cut': 'http://s/cut.wav',
+      });
+      player.seek(const Duration(seconds: 2));
+
+      player.solo('cut');
+
+      final sources = {
+        for (final t in player.store.state.tracks) t.id: t.source,
+      };
+      expect(sources, {'clip': TrackSource.off, 'cut': TrackSource.original});
+      expect(player.store.state.position, const Duration(seconds: 2));
+    },
+  );
+}

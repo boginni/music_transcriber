@@ -1,0 +1,226 @@
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter_test/flutter_test.dart' hide TestFailure;
+import 'package:mocktail/mocktail.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/history_entity.dart';
+import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
+import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
+import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
+import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
+import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
+import 'package:music_transcriber/src/ui/server_status/controllers/server_status_store.dart';
+import 'package:music_transcriber/src/ui/sheet/controllers/sheet_controller.dart';
+import 'package:music_transcriber/src/ui/sheet/controllers/sheet_store.dart';
+import 'package:music_transcriber/src/ui/sheet/controllers/sheet_view_store.dart';
+
+import '../../../fixtures/mocks.dart';
+import '../../../fixtures/sheet_fixture.dart';
+import '../../../fixtures/transcription_fixture.dart';
+
+void main() {
+  late MockTranscriptionRepository repository;
+  late MockAudioRepository audio;
+  late SheetController controller;
+  final shown = sheet();
+
+  setUpAll(registerFallbacks);
+
+  setUp(() {
+    repository = MockTranscriptionRepository();
+    audio = silentAudio();
+    when(
+      () => repository.openJob(shown.id),
+    ).thenAnswer((_) async => Result.success(shown));
+    when(
+      repository.getSteps,
+    ).thenAnswer((_) async => const Result.success(<StepEntity>[]));
+    controller = SheetController(
+      repository,
+      MockDeviceRuntimeRepository(),
+      store: SheetStore(),
+      viewStore: SheetViewStore(),
+      playerController: PlayerController(audio, store: PlayerStore()),
+      statusController: ServerStatusController(
+        quietServer(),
+        store: ServerStatusStore(),
+      ),
+      jobId: shown.id,
+    );
+  });
+
+  SheetStoreReadyState ready() =>
+      controller.store.state as SheetStoreReadyState;
+
+  test(
+    'given a saved job '
+    'when it is opened '
+    'then the sheet is shown with its parts selected and loaded to play',
+    () async {
+      await controller.init();
+
+      expect(ready().sheet, shown);
+      expect(ready().selection, {'piano', 'bass'});
+      expect(ready().changed, isFalse);
+      final tracks = controller.playerController.store.state.tracks;
+      expect(tracks.map((t) => t.id), ['piano', 'bass', 'mix', 'drums']);
+      verify(() => audio.synthesize(any())).called(2);
+    },
+  );
+
+  test(
+    'given the server fails '
+    'when a job is opened '
+    'then the failure is shown and reported',
+    () async {
+      when(
+        () => repository.openJob(shown.id),
+      ).thenAnswer((_) async => const Result.failure(TestFailure()));
+
+      await expectLater(controller.load(), throwsA(isA<TestFailure>()));
+
+      expect(controller.store.state, isA<SheetStoreFailureState>());
+    },
+  );
+
+  test(
+    'given parts toggled on the sheet '
+    'when re-scoring '
+    'then the selection goes in score order with simplify',
+    () async {
+      when(
+        () => repository.rescore(any()),
+      ).thenAnswer((_) async => Result.success(shown));
+      await controller.init();
+
+      controller
+        ..setPart('piano', selected: false)
+        ..setPart('vocals', selected: true)
+        ..setPart('piano', selected: true)
+        ..setSimplify(false);
+      expect(ready().changed, isTrue);
+      await controller.rescore();
+
+      final params =
+          verify(() => repository.rescore(captureAny())).captured.single
+              as RescoreParamsEntity;
+      expect(params.jobId, shown.id);
+      expect(params.partIds, ['piano', 'bass', 'vocals']);
+      expect(params.simplify, isFalse);
+    },
+  );
+
+  test(
+    'given a part '
+    'when its instrument changes '
+    'then it is re-synthesized and the choice saved on the server',
+    () async {
+      when(
+        () => repository.setInstrument(any()),
+      ).thenAnswer((_) async => const Result.success());
+      await controller.init();
+      clearInteractions(audio);
+
+      await controller.setInstrument('piano', 40);
+
+      final piano = controller.playerController.store.state.tracks.first;
+      expect(piano.program, 40);
+      final synth =
+          verify(() => audio.synthesize(captureAny())).captured.single
+              as SynthesizeParamsEntity;
+      expect(synth.program, 40);
+      final saved =
+          verify(() => repository.setInstrument(captureAny())).captured.single
+              as SetInstrumentParamsEntity;
+      expect((saved.partId, saved.program), ('piano', 40));
+    },
+  );
+
+  test(
+    'given an open sheet '
+    'when a part is muted in the mixer, then hidden with its eye '
+    'then the view knows it is muted and hidden',
+    () async {
+      await controller.init();
+
+      await controller.setSource('bass', TrackSource.off);
+      controller.setShown('piano', shown: false);
+
+      final view = controller.viewStore.state;
+      expect(view.mutedParts, {'bass'});
+      expect(view.hiddenParts, {'piano'});
+      expect(view.hiddenOnSheet, {'piano'});
+      controller.setHideMuted(true);
+      expect(controller.viewStore.state.hiddenOnSheet, {'piano', 'bass'});
+    },
+  );
+
+  test(
+    'given an open sheet '
+    'when a step runs, then undo '
+    'then each shows the new sheet, undo restoring the parent',
+    () async {
+      final edited = SheetModel.fromJson({
+        ...sheetJson(),
+        'history': {
+          'current': 2,
+          'versions': [
+            {
+              'id': 1,
+              'step': 'transcription',
+              'created': 0,
+              'parent': null,
+              'notes': {},
+              'changed': {},
+            },
+            {
+              'id': 2,
+              'step': 'remove_doubled',
+              'created': 1,
+              'parent': 1,
+              'notes': {},
+              'changed': {'bass': -8},
+            },
+          ],
+        },
+      }, baseUrl: 'http://s');
+      when(
+        () => repository.runStep(shown.id, 'remove_doubled'),
+      ).thenAnswer((_) async => Result.success(edited));
+      when(
+        () => repository.restoreVersion(shown.id, 1),
+      ).thenAnswer((_) async => Result.success(shown));
+      await controller.init();
+
+      await controller.runStep('remove_doubled');
+      expect(ready().sheet.history?.current, 2);
+
+      await controller.undo();
+      verify(() => repository.restoreVersion(shown.id, 1)).called(1);
+      expect(ready().sheet.history?.current, 1);
+
+      await controller.undo();
+      verifyNever(() => repository.restoreVersion(shown.id, 0));
+    },
+  );
+
+  test(
+    'given the view '
+    'when zoomed and a panel toggled twice '
+    'then the zoom changes and the panel closes again',
+    () async {
+      final before = controller.viewStore.state.zoom;
+
+      controller
+        ..zoomIn()
+        ..setPanel(SheetPanel.info);
+      expect(controller.viewStore.state.zoom, greaterThan(before));
+      expect(controller.viewStore.state.panel, SheetPanel.info);
+
+      controller
+        ..resetZoom()
+        ..setPanel(SheetPanel.info);
+      expect(controller.viewStore.state.zoom, before);
+      expect(controller.viewStore.state.panel, isNull);
+    },
+  );
+}

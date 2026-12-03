@@ -1,6 +1,7 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../domain/dto/entities/lab/lab_entity.dart';
+import '../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../../domain/repositories/lab_repository.dart';
 import '../datasources/lab_datasource.dart';
 

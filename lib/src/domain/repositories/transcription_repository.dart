@@ -4,7 +4,6 @@ import '../dto/entities/transcription/history_entity.dart';
 import '../dto/entities/transcription/instrument_detection_entity.dart';
 import '../dto/entities/transcription/instrument_hint_entity.dart';
 import '../dto/entities/transcription/project_entity.dart';
-import '../dto/entities/transcription/server_status_entity.dart';
 import '../dto/entities/transcription/sheet_entity.dart';
 import '../dto/entities/transcription/transcription_job_entity.dart';
 import '../dto/params/transcription/transcription_params_entity.dart';
@@ -93,17 +92,4 @@ abstract interface class TranscriptionRepository {
   Future<Result<SheetEntity>> rescore(RescoreParamsEntity params);
 
   Future<Result<void>> setInstrument(SetInstrumentParamsEntity params);
-
-  // ------------------------------------------------------------ the server
-
-  /// Unloads the AI models from the GPU now.
-  Future<Result<void>> unloadModels();
-
-  /// Stops the running analysis / transcription (within seconds): its
-  /// request then fails and nothing is saved.
-  Future<Result<void>> cancelTask();
-
-  /// The server's GPU and progress, live. Ends or errors when the
-  /// connection drops (the server isn't running).
-  Stream<ServerStatusEntity> watchStatus();
 }

@@ -2,11 +2,16 @@ import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../analysis/analysis_route.dart';
 import '../history/history_route.dart';
+import '../instruments/instruments_route.dart';
 import '../lab/lab_route.dart';
+import '../project/project_route.dart';
+import '../projects/projects_route.dart';
+import '../sheet/sheet_route.dart';
 import '../shell/shell_routes.dart';
 import '../splash/splash_route.dart';
-import '../transcribe/transcribe_route.dart';
+import '../transcription_setup/transcription_setup_route.dart';
 
 class AppRoutes {
   AppRoutes();
@@ -17,8 +22,7 @@ class AppRoutes {
 
   GoRouter get routes {
     return _router ??= GoRouter(
-      // POC: start straight on the transcriber page.
-      initialLocation: TranscribeRoute().toPath(),
+      initialLocation: ProjectsRoute().toPath(),
       navigatorKey: navigatorKey,
       routes: [
         CustomGoRoute(
@@ -31,7 +35,22 @@ class AppRoutes {
           config: HistoryRouteConfig(),
         ),
         CustomGoRoute(
-          config: TranscribeRouteConfig(),
+          config: ProjectsRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: ProjectRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: AnalysisRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: InstrumentsRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: TranscriptionSetupRouteConfig(),
+        ),
+        CustomGoRoute(
+          config: SheetRouteConfig(),
         ),
         CustomGoRoute(
           config: LabRouteConfig(),

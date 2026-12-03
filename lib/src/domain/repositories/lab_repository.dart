@@ -1,6 +1,7 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../dto/entities/lab/lab_entity.dart';
+import '../dto/params/lab/create_lab_experiment_params_entity.dart';
 
 /// The SAM description lab: try descriptions on a clip, listen, rate.
 abstract interface class LabRepository {

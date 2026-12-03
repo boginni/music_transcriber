@@ -1,0 +1,124 @@
+import 'package:app_design_system/app_design_system.dart';
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../app/extensions/context_extensions.dart';
+import '../../app/extensions/duration_extensions.dart';
+import 'analysis_tile.dart';
+import 'project_actions.dart';
+import 'transcription_tile.dart';
+
+class ClipCardComponent extends StatelessWidget {
+  const ClipCardComponent({
+    super.key,
+    required this.project,
+    required this.clip,
+    required this.selected,
+    required this.actions,
+  });
+
+  final ProjectEntity project;
+  final ProjectClipEntity clip;
+  final bool selected;
+  final ProjectActions actions;
+
+  bool get _whole =>
+      clip.start == Duration.zero && clip.end >= project.duration;
+
+  String _range(BuildContext context) => context.l10n.clip_range(
+    clip.start.clipTime,
+    clip.end.clipTime,
+    clip.length.clipTime,
+  );
+
+  Future<void> _rename(BuildContext context) async {
+    final name = await NameDialog.show(
+      context,
+      title: context.l10n.rename,
+      initial: clip.name,
+      label: context.l10n.name_label,
+      saveLabel: context.l10n.save,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (name != null) {
+      actions.onRenameClip(clip, name);
+    }
+  }
+
+  Future<void> _delete(BuildContext context, int analyses, int jobs) async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: context.l10n.delete_clip_title,
+      content: context.l10n.delete_clip_content(analyses, jobs),
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (confirmed) {
+      actions.onDeleteClip(clip);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final analyses = project.analysesOf(clip.id);
+    final jobs = project.transcriptionsOf(clip.id);
+    final title = clip.name.isNotEmpty
+        ? clip.name
+        : _whole
+        ? l10n.whole_recording
+        : _range(context);
+    return Card.outlined(
+      margin: const .only(bottom: 12),
+      color: selected ? context.colorScheme.secondaryContainer : null,
+      child: Padding(
+        padding: const .symmetric(vertical: 4),
+        child: Column(
+          crossAxisAlignment: .stretch,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.content_cut),
+              title: Text(title, style: context.textTheme.titleSmall),
+              subtitle: clip.name.isNotEmpty || _whole
+                  ? Text(_range(context))
+                  : null,
+              onTap: () => actions.onSelectClip(clip),
+              trailing: Row(
+                mainAxisSize: .min,
+                children: [
+                  IconButton(
+                    tooltip: l10n.select_clip,
+                    onPressed: () => actions.onSelectClip(clip),
+                    icon: const Icon(Icons.highlight_alt),
+                  ),
+                  IconButton(
+                    tooltip: l10n.rename,
+                    onPressed: () => _rename(context),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                  IconButton(
+                    tooltip: l10n.delete,
+                    onPressed: () =>
+                        _delete(context, analyses.length, jobs.length),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                ],
+              ),
+            ),
+            for (final a in analyses)
+              Padding(
+                padding: const .only(left: 32),
+                child: AnalysisTile(analysis: a, actions: actions),
+              ),
+            for (final job in jobs)
+              Padding(
+                padding: const .only(left: 32),
+                child: TranscriptionTile(job: job, actions: actions),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

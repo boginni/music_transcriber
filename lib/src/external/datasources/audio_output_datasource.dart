@@ -4,8 +4,15 @@ import 'dart:typed_data';
 
 import '../../domain/repositories/audio_repository.dart';
 
-/// Plays raw PCM through PipeWire's `pw-play` (no native Flutter audio
-/// plugin needed on Linux).
+abstract interface class AudioSink {
+  Duration get latency;
+
+  void write(Int16List pcm);
+
+  void close();
+}
+
+// PipeWire's pw-play: no native Flutter audio plugin is needed on Linux.
 class AudioOutputDatasource {
   const AudioOutputDatasource();
 
@@ -30,7 +37,7 @@ class _PipeWireSink implements AudioSink {
 
   final Process _process;
 
-  /// pw-play's default node latency.
+  // pw-play's default node latency.
   @override
   Duration get latency => const Duration(milliseconds: 100);
 

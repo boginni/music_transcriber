@@ -1,4 +1,3 @@
-/// Descriptions to try, by what they're after (docs/sam-description-lab.md).
 enum LabPreset {
   guitar([
     'distorted electric guitar',

@@ -3,21 +3,22 @@ import 'dart:typed_data';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../domain/dto/entities/transcription/synth_instrument_entity.dart';
+import '../../domain/dto/params/playback_params_entity.dart';
 import '../../domain/dto/params/transcription/transcription_params_entity.dart';
 import '../../domain/repositories/audio_repository.dart';
-import '../datasources/audio_output_datasource.dart';
+import '../datasources/playback_datasource.dart';
 import '../datasources/recording_datasource.dart';
 import '../datasources/synth_datasource.dart';
 
 class AudioRepositoryImpl implements AudioRepository {
   final RecordingDatasource recordingDatasource;
   final SynthDatasource synthDatasource;
-  final AudioOutputDatasource outputDatasource;
+  final PlaybackDatasource playbackDatasource;
 
   const AudioRepositoryImpl(
     this.recordingDatasource,
     this.synthDatasource,
-    this.outputDatasource,
+    this.playbackDatasource,
   );
 
   @override
@@ -42,11 +43,14 @@ class AudioRepositoryImpl implements AudioRepository {
   }
 
   @override
-  Future<Result<AudioSink>> openOutput() async {
+  Future<Result<Duration>> play(PlaybackParamsEntity params) async {
     try {
-      return Result.success(await outputDatasource.open());
+      return Result.success(await playbackDatasource.play(params));
     } catch (e, s) {
       return Result.failureFromCatch(e, s);
     }
   }
+
+  @override
+  void stop() => playbackDatasource.stop();
 }

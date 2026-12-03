@@ -1,0 +1,158 @@
+import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
+import '../../../domain/dto/entities/transcription/label_mode.dart';
+import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+
+class TranscriptionSetupStore extends ChangeNotifier
+    implements ValueListenable<TranscriptionSetupStoreState> {
+  TranscriptionSetupStoreState _state = TranscriptionSetupStoreState.loading();
+
+  TranscriptionSetupStoreState get state => _state;
+
+  set state(TranscriptionSetupStoreState value) {
+    _state = value;
+    notifyListeners();
+  }
+
+  @override
+  TranscriptionSetupStoreState get value => _state;
+}
+
+sealed class TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreState();
+
+  factory TranscriptionSetupStoreState.loading() =
+      TranscriptionSetupStoreLoadingState;
+
+  factory TranscriptionSetupStoreState.invalidParams() =
+      TranscriptionSetupStoreInvalidParamsState;
+
+  factory TranscriptionSetupStoreState.failure(Failure failure) =
+      TranscriptionSetupStoreFailureState;
+
+  factory TranscriptionSetupStoreState.setup({
+    required ProjectEntity project,
+    required ClipEntity range,
+    required SeparationMode separation,
+    required List<DetectedInstrumentEntity> instruments,
+    required String? analysisId,
+  }) = TranscriptionSetupStoreSetupState;
+
+  factory TranscriptionSetupStoreState.transcribing(
+    TranscriptionSetupStoreSetupState setup, {
+    bool cancelling,
+  }) = TranscriptionSetupStoreTranscribingState;
+}
+
+class TranscriptionSetupStoreLoadingState extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreLoadingState();
+}
+
+class TranscriptionSetupStoreInvalidParamsState
+    extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreInvalidParamsState();
+}
+
+class TranscriptionSetupStoreFailureState extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreFailureState(this.failure);
+
+  final Failure failure;
+}
+
+class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreSetupState({
+    required this.project,
+    required this.range,
+    required this.separation,
+    required this.instruments,
+    required this.analysisId,
+    this.engine = TranscriptionEngine.muscriptor,
+    this.muscriptor = MuscriptorSize.large,
+    this.isolator = ModelSize.large,
+    this.fast = false,
+    this.defaultLabels = LabelMode.all,
+    this.labels = const {},
+  });
+
+  final ProjectEntity project;
+  final ClipEntity range;
+  final SeparationMode separation;
+  final List<DetectedInstrumentEntity> instruments;
+  final String? analysisId;
+  final TranscriptionEngine engine;
+  final MuscriptorSize muscriptor;
+  final ModelSize isolator;
+  final bool fast;
+  final LabelMode defaultLabels;
+  final Map<String, LabelMode> labels;
+
+  bool get isolating => separation == SeparationMode.instruments;
+
+  bool get usesMuscriptor => engine == TranscriptionEngine.muscriptor;
+
+  // Only MuScriptor is told instruments; the piano model hears notes.
+  bool get labelling => isolating && usesMuscriptor;
+
+  Map<String, LabelMode> get sentLabels => {
+    for (final i in instruments)
+      if (!i.isDrums) i.id: labels[i.id] ?? defaultLabels,
+  };
+
+  TranscriptionOptionsEntity get options {
+    final options = TranscriptionOptionsEntity(
+      engine: engine,
+      separation: separation,
+      fast: usesMuscriptor && fast,
+      isolator: isolator,
+      muscriptor: muscriptor,
+    );
+    if (instruments.isEmpty) {
+      return options;
+    }
+    return options.withHints(
+      [for (final i in instruments) i.id],
+      labels: isolating ? sentLabels : const {},
+    );
+  }
+
+  TranscriptionSetupStoreSetupState copyWith({
+    TranscriptionEngine? engine,
+    MuscriptorSize? muscriptor,
+    ModelSize? isolator,
+    bool? fast,
+    LabelMode? defaultLabels,
+    Map<String, LabelMode>? labels,
+  }) {
+    return TranscriptionSetupStoreSetupState(
+      project: project,
+      range: range,
+      separation: separation,
+      instruments: instruments,
+      analysisId: analysisId,
+      engine: engine ?? this.engine,
+      muscriptor: muscriptor ?? this.muscriptor,
+      isolator: isolator ?? this.isolator,
+      fast: fast ?? this.fast,
+      defaultLabels: defaultLabels ?? this.defaultLabels,
+      labels: labels ?? this.labels,
+    );
+  }
+}
+
+class TranscriptionSetupStoreTranscribingState
+    extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreTranscribingState(
+    this.setup, {
+    this.cancelling = false,
+  });
+
+  final TranscriptionSetupStoreSetupState setup;
+  final bool cancelling;
+}

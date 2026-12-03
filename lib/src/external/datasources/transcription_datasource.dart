@@ -1,13 +1,9 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:dio/dio.dart';
 
 import '../../domain/dto/entities/transcription/history_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../domain/dto/entities/transcription/project_entity.dart';
-import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../domain/dto/entities/transcription/transcription_job_entity.dart';
 import '../../domain/dto/params/transcription/transcription_params_entity.dart';
@@ -16,7 +12,6 @@ import '../dto/models/transcription/instrument_detection_model.dart';
 import '../dto/models/transcription/instrument_hint_model.dart';
 import '../dto/models/transcription/project_model.dart';
 import '../dto/models/transcription/recording_model.dart';
-import '../dto/models/transcription/server_status_model.dart';
 import '../dto/models/transcription/sheet_model.dart';
 import '../dto/models/transcription/transcription_job_model.dart';
 import '../dto/params/transcription/transcription_params_model.dart';
@@ -31,8 +26,8 @@ class TranscriptionDatasource {
 
   const TranscriptionDatasource(this.dio, {required this.baseUrl});
 
-  /// Running the AI models: a long song with many instruments can take an
-  /// hour. Progress comes over [watchStatus] meanwhile.
+  // The AI models can take an hour on a long song with many instruments;
+  // progress comes over the status socket meanwhile.
   static final _transcribing = Options(
     extra: {
       DioFailureHandlingInterceptor.receiveTimeoutKey: const Duration(
@@ -213,33 +208,6 @@ class TranscriptionDatasource {
 
   Future<SheetEntity> restoreVersion(String jobId, int versionId) async {
     return _sheet(await dio.post('/jobs/$jobId/versions/$versionId/restore'));
-  }
-
-  Future<void> unloadModels() async {
-    await dio.post('/gpu/unload');
-  }
-
-  Future<void> cancelTask() async {
-    await dio.post('/task/cancel');
-  }
-
-  /// The server's GPU and progress, every half second while connected. Ends
-  /// (or errors) when the connection drops.
-  Stream<ServerStatusEntity> watchStatus() async* {
-    final url = Uri.parse(baseUrl).replace(
-      scheme: baseUrl.startsWith('https') ? 'wss' : 'ws',
-      path: '/ws/status',
-    );
-    final socket = await WebSocket.connect(url.toString());
-    try {
-      await for (final message in socket) {
-        yield ServerStatusModel.fromJson(
-          jsonDecode(message as String) as Map<String, dynamic>,
-        );
-      }
-    } finally {
-      await socket.close();
-    }
   }
 
   Future<SheetEntity> rescore(RescoreParamsEntity params) async {

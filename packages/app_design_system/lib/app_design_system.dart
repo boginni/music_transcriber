@@ -3,3 +3,6 @@ export 'src/atoms/inverse_brightness_builder.dart';
 export 'src/atoms/rainbow_theme_builder.dart';
 export 'src/atoms/place_holder_image.dart';
 export 'src/atoms/favicon_widget.dart';
+export 'src/molecules/confirm_dialog.dart';
+export 'src/molecules/name_dialog.dart';
+export 'src/molecules/labeled_dropdown.dart';

@@ -1,0 +1,110 @@
+import 'package:app_design_system/app_design_system.dart';
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+
+import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../app/extensions/context_extensions.dart';
+import 'clip_card_component.dart';
+import 'project_actions.dart';
+import 'transcription_tile.dart';
+
+class ProjectSuccessComponent extends StatelessWidget {
+  const ProjectSuccessComponent({
+    super.key,
+    required this.project,
+    required this.selection,
+    required this.waveform,
+    required this.actions,
+  });
+
+  final ProjectEntity project;
+  final ClipEntity selection;
+  final Widget waveform;
+  final ProjectActions actions;
+
+  Future<void> _rename(BuildContext context) async {
+    final title = await NameDialog.show(
+      context,
+      title: context.l10n.rename,
+      initial: project.title,
+      label: context.l10n.title_label,
+      saveLabel: context.l10n.save,
+      cancelLabel: context.l10n.cancel,
+      isRequired: true,
+    );
+    if (title != null) {
+      actions.onRename(title);
+    }
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: context.l10n.delete_project_title,
+      content: context.l10n.delete_project_content(project.title),
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (confirmed) {
+      actions.onDelete();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final unclipped = project.unclipped;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: ListView(
+          padding: const .all(24),
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    project.title,
+                    style: context.textTheme.titleLarge,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.rename,
+                  onPressed: () => _rename(context),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  key: const ValueKey('delete-project'),
+                  tooltip: l10n.delete_project,
+                  onPressed: () => _delete(context),
+                  icon: const Icon(Icons.delete_outline),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            waveform,
+            const SizedBox(height: 32),
+            Text(l10n.clips_title, style: context.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            if (project.clips.isEmpty) Text(l10n.clips_empty),
+            for (final clip in project.clips)
+              ClipCardComponent(
+                key: ValueKey('clip-${clip.id}'),
+                project: project,
+                clip: clip,
+                selected: clip == selection,
+                actions: actions,
+              ),
+            if (unclipped.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(l10n.unclipped_title, style: context.textTheme.titleMedium),
+              for (final job in unclipped)
+                TranscriptionTile(job: job, actions: actions),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

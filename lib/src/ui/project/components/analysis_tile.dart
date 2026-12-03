@@ -1,0 +1,85 @@
+import 'package:app_design_system/app_design_system.dart';
+import 'package:app_l10n/app_l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../app/extensions/context_extensions.dart';
+import '../../app/extensions/model_size_extensions.dart';
+import '../../app/extensions/music_style_extensions.dart';
+import '../../app/extensions/separation_mode_extensions.dart';
+import 'project_actions.dart';
+import 'rename_delete_menu_widget.dart';
+
+class AnalysisTile extends StatelessWidget {
+  const AnalysisTile({
+    super.key,
+    required this.analysis,
+    required this.actions,
+  });
+
+  final AnalysisSummaryEntity analysis;
+  final ProjectActions actions;
+
+  String _described(BuildContext context) => [
+    analysis.style?.label(context) ?? context.l10n.style_unclear,
+    if (analysis.recommended case final mode?)
+      context.l10n.analysis_recommends(mode.shortLabel(context)),
+    analysis.detector.detectorName(context),
+  ].join(' · ');
+
+  Future<void> _rename(BuildContext context) async {
+    final name = await NameDialog.show(
+      context,
+      title: context.l10n.rename,
+      initial: analysis.name,
+      label: context.l10n.name_label,
+      saveLabel: context.l10n.save,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (name != null) {
+      actions.onRenameAnalysis(analysis, name);
+    }
+  }
+
+  Future<void> _delete(BuildContext context) async {
+    final confirmed = await ConfirmDialog.show(
+      context,
+      title: context.l10n.delete_analysis_title,
+      content: context.l10n.delete_analysis_content,
+      confirmLabel: context.l10n.delete,
+      cancelLabel: context.l10n.cancel,
+    );
+    if (confirmed) {
+      actions.onDeleteAnalysis(analysis);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final described = _described(context);
+    final created = DateFormat(
+      'd MMM, HH:mm',
+      context.locale.toLanguageTag(),
+    ).format(analysis.created);
+    return ListTile(
+      key: ValueKey('analysis-${analysis.id}'),
+      dense: true,
+      leading: const Icon(Icons.search),
+      title: Text(analysis.name.isNotEmpty ? analysis.name : described),
+      subtitle: Text(
+        [
+          if (analysis.name.isNotEmpty) described,
+          if (analysis.suggested.isNotEmpty)
+            context.l10n.analysis_suggested(analysis.suggested.join(', ')),
+          created,
+        ].join(' · '),
+      ),
+      onTap: () => actions.onOpenAnalysis(analysis),
+      trailing: RenameDeleteMenuWidget(
+        onRename: () => _rename(context),
+        onDelete: () => _delete(context),
+      ),
+    );
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/dto/entities/lab/lab_entity.dart';
+import '../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../dto/models/lab/lab_model.dart';
 import '../interceptors/dio_failure_handling_interceptor.dart';
 
