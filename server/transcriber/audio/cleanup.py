@@ -11,7 +11,13 @@
               it (both cuts are about as loud); real unisons exist too. It's
               a sheet option instead (see doubled_notes, sheet.py): shown
               only in the bigger part by default.
+  leaks       An isolated cut also holds some of the other instruments.
+              Told every chosen instrument, MuScriptor labels a leaked note
+              as its real instrument, but sometimes labels a real note as
+              another one. The cuts' loudness at the pitch decides.
 """
+
+from collections.abc import Callable
 
 import librosa
 import numpy as np
@@ -22,6 +28,7 @@ from .engines import NoteEvent
 RESTRIKE_GAP_S = 0.03  # a note restarting this soon after ending
 ATTACK_RATIO = 1.25  # louder by this much right after: a real new attack
 DOUBLED_ONSET_S = 0.05
+LEAK_WINDOW_S = 0.3  # loudness compared over a note's first moments
 
 _SR = 22050  # spectrum resolution is plenty at this rate
 _HOP = 256
@@ -78,6 +85,35 @@ def merge_restrikes(notes: list[NoteEvent], spectrum: Spectrum) -> tuple[list[No
                 current = n
         out.append(current)
     return sorted(out, key=lambda n: (n["onset_time"], n["midi_note"])), merged
+
+
+def own_notes(
+    part: str,
+    heard: dict[str, list[NoteEvent]],
+    spectrum: Callable[[str], Spectrum | None],
+) -> tuple[list[NoteEvent], int]:
+    """The notes of `part`'s cut, from MuScriptor's notes by label (`heard`).
+    A note labelled as another instrument leaked in from it, unless the cut
+    is the louder one at its pitch: then MuScriptor mislabelled a real note,
+    and it's kept. Returns the notes (by onset) and how many were dropped.
+    `spectrum(id)` is an instrument's cut, or None without one."""
+    own = list(heard.get(part, []))
+    mine = spectrum(part)
+    dropped = 0
+    for other, notes in heard.items():
+        if other == part:
+            continue
+        theirs = spectrum(other)
+        for n in notes:
+            t0, pitch = n["onset_time"], n["midi_note"]
+            t1 = min(n["offset_time"], t0 + LEAK_WINDOW_S)
+            if theirs is None or mine is None or (
+                mine.loudness(pitch, t0, t1) >= theirs.loudness(pitch, t0, t1)
+            ):
+                own.append(n)
+            else:
+                dropped += 1
+    return sorted(own, key=lambda n: (n["onset_time"], n["midi_note"])), dropped
 
 
 def doubled_notes(parts: dict[str, list[NoteEvent]]) -> dict[str, set[int]]:

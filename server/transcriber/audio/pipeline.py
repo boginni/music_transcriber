@@ -21,6 +21,7 @@ from ..config import SR
 from ..notation.parts import spec_for
 from ..progress import Step, progress
 from . import engines, instruments, stems
+from .cleanup import Spectrum, own_notes
 from .engines import NoteEvent
 from .instruments import Detection
 from .io import rms
@@ -181,6 +182,35 @@ def _transcribe_part(audio: np.ndarray, options: Options, part: str | None) -> l
     return [e for evs in found.values() for e in evs]
 
 
+def _transcribe_cut(
+    part: str, labels: list[str], options: Options, cuts: dict[str, np.ndarray], spectra: dict
+) -> tuple[list[NoteEvent], int]:
+    """An isolated instrument's notes, and how many leaked notes were dropped.
+
+    A cut isn't clean: the other instruments leak into it (a guitar burst in
+    the violin cut). Told only "violin", MuScriptor wrote the leak as violin
+    notes. Told every chosen instrument, it labels most of the leak as what
+    it is; its note starts also land closer to the attacks (measured on two
+    violin cuts: within 50 ms of an attack 79-82% of notes, against 36-68%).
+    It also mislabels real notes, though (on a 6-minute cut, 80 s of violin
+    as guitar), so a note it gives to another instrument is only dropped
+    when that instrument's cut is louder at its pitch (see own_notes)."""
+    if options.engine == "piano":
+        return engines.piano_notes(cuts[part]), 0
+    heard = engines.muscriptor_notes(
+        cuts[part], options.fast, [part, *(p for p in labels if p != part)]
+    )
+
+    def spectrum(p: str) -> Spectrum | None:
+        if p not in cuts:
+            return None
+        if p not in spectra:
+            spectra[p] = Spectrum(cuts[p])
+        return spectra[p]
+
+    return own_notes(part, heard, spectrum)
+
+
 def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
     progress.step("transcribe")
     if options.engine == "piano":
@@ -256,10 +286,11 @@ def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> No
     kept = [p for p in result.audio if p not in skipped]
     weight = RATE["transcribe"] * duration
     progress.plan([Step("transcribe", p, weight) for p in kept])
+    spectra: dict = {}
     for part in kept:
         progress.step("transcribe", part)
-        result.parts[part] = _transcribe_part(result.audio[part], options, part)
-        log(f"transcribe {part}: {len(result.parts[part])} notes")
+        result.parts[part], leaked = _transcribe_cut(part, pitched, options, result.audio, spectra)
+        log(f"transcribe {part}: {len(result.parts[part])} notes, {leaked} leaked dropped")
 
 
 def find_doubles(parts: dict[str, list[NoteEvent]]) -> dict[str, str]:

@@ -96,3 +96,29 @@ def test_given_an_acoustic_ensemble_then_each_instrument_isolated():
 
     assert rec.separation == "instruments"
     assert rec.instruments == ["voice", "electric_bass", "drums"]
+
+
+def test_given_isolated_instruments_then_each_cut_is_told_every_chosen_one(monkeypatch):
+    from transcriber.audio import pipeline
+
+    told = {}
+
+    def muscriptor(audio, fast=False, labels=None):
+        told[float(audio[0, 0])] = labels
+        return {labels[0]: scale(count=pipeline.MIN_PART_NOTES)}
+
+    monkeypatch.setattr(pipeline, "detect_timing", lambda mix: TIMING)
+    monkeypatch.setattr(pipeline.instruments, "isolate", lambda mix, label: {
+        "violin": np.full((2, 44100), 0.5, np.float32),
+        "electric_bass": np.full((2, 44100), 0.25, np.float32),
+    }.get(label, np.zeros((2, 44100), np.float32)))
+    monkeypatch.setattr(pipeline.engines, "muscriptor_notes", muscriptor)
+
+    result = pipeline.transcribe(
+        np.ones((2, 44100), np.float32),
+        pipeline.Options(separation="instruments", hints=("violin", "drums", "electric_bass")),
+        log=print,
+    )
+
+    assert told == {0.5: ["violin", "electric_bass"], 0.25: ["electric_bass", "violin"]}
+    assert set(result.parts) == {"violin", "electric_bass"}

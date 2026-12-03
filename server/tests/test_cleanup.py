@@ -1,6 +1,6 @@
 import numpy as np
 
-from transcriber.audio.cleanup import Spectrum, doubled_notes, merge_restrikes
+from transcriber.audio.cleanup import Spectrum, doubled_notes, merge_restrikes, own_notes
 from transcriber.config import SR
 
 
@@ -50,3 +50,33 @@ def test_given_two_parts_playing_the_same_notes_then_the_smaller_leaves_them_out
     small = [_note(0.02, 0.4, 60), _note(1.0, 1.4, 62), _note(3.0, 3.4, 40)]
 
     assert doubled_notes({"flutes": small, "violin": big}) == {"flutes": {0, 1}}
+
+
+def test_given_a_note_labelled_as_another_instrument_louder_in_its_cut_then_it_leaked():
+    violin = Spectrum(0.1 * _tone(69, 2.0, strikes=[0.5]))  # the guitar, faint
+    guitar = Spectrum(_tone(69, 2.0, strikes=[0.5]))
+    heard = {"violin": [_note(0.0, 0.4, 76)], "guitar": [_note(0.5, 1.0)]}
+
+    notes, dropped = own_notes("violin", heard, {"violin": violin, "guitar": guitar}.get)
+
+    assert dropped == 1
+    assert notes == [_note(0.0, 0.4, 76)]
+
+
+def test_given_a_note_labelled_as_another_instrument_louder_in_this_cut_then_it_is_kept():
+    violin = Spectrum(_tone(69, 2.0, strikes=[0.5]))
+    guitar = Spectrum(0.1 * _tone(69, 2.0, strikes=[0.5]))  # the violin leaking
+    heard = {"violin": [], "guitar": [_note(0.5, 1.0)]}
+
+    notes, dropped = own_notes("violin", heard, {"violin": violin, "guitar": guitar}.get)
+
+    assert dropped == 0
+    assert notes == [_note(0.5, 1.0)]
+
+
+def test_given_a_label_without_a_cut_then_its_notes_are_kept():
+    violin = Spectrum(_tone(69, 2.0, strikes=[0.5]))
+
+    notes, dropped = own_notes("violin", {"organ": [_note(0.5, 1.0)]}, {"violin": violin}.get)
+
+    assert (notes, dropped) == ([_note(0.5, 1.0)], 0)
