@@ -7,22 +7,18 @@ import '../../app/extensions/context_extensions.dart';
 import '../controllers/player_store.dart';
 import 'transport_component.dart';
 
-/// Transport (play, seek, bar counter) plus one mixer strip per track.
+/// The playback bar under the sheet: transport, position, speed, bar
+/// counter, and the keyboard shortcuts.
 class PlayerPanelComponent extends StatelessWidget {
   const PlayerPanelComponent({
     super.key,
     required this.store,
     required this.timing,
-    required this.instruments,
     required this.onTogglePlay,
     required this.onStop,
     required this.onSkip,
     required this.onSeek,
-    required this.onSource,
-    required this.onVolume,
-    required this.onInstrument,
     required this.onSpeed,
-    this.partColors = const {},
   });
 
   /// Playback speeds offered (1: as transcribed).
@@ -42,17 +38,10 @@ class PlayerPanelComponent extends StatelessWidget {
 
   final PlayerStore store;
   final TimingEntity timing;
-  final List<SynthInstrumentEntity> instruments;
   final VoidCallback onTogglePlay;
   final VoidCallback onStop;
   final ValueChanged<Duration> onSkip;
   final ValueChanged<Duration> onSeek;
-
-  /// Each part's color on the sheet, for its strip.
-  final Map<String, Color> partColors;
-  final void Function(MixTrack track, TrackSource source) onSource;
-  final void Function(MixTrack track, double volume) onVolume;
-  final void Function(MixTrack track, int program) onInstrument;
   final ValueChanged<double> onSpeed;
 
   static String _format(Duration d) =>
@@ -113,21 +102,12 @@ class PlayerPanelComponent extends StatelessWidget {
               context.l10n.recordings_silenced((store.speed * 100).round()),
               style: context.textTheme.bodySmall,
             ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final t in store.tracks)
-                TrackStripComponent(
-                  track: t,
-                  color: partColors[t.id],
-                  instruments: instruments,
-                  onSource: (s) => onSource(t, s),
-                  onVolume: (v) => onVolume(t, v),
-                  onInstrument: (p) => onInstrument(t, p),
-                ),
-            ],
+          Text(
+            context.l10n.keyboard_hints,
+            key: const ValueKey('keyboard-hints'),
+            style: context.textTheme.bodySmall?.copyWith(
+              color: context.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -170,6 +150,47 @@ extension on PlayerPanelComponent {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// One strip per track (the instruments panel).
+class MixerComponent extends StatelessWidget {
+  const MixerComponent({
+    super.key,
+    required this.store,
+    required this.instruments,
+    required this.onSource,
+    required this.onVolume,
+    required this.onInstrument,
+    this.partColors = const {},
+  });
+
+  final PlayerStore store;
+  final List<SynthInstrumentEntity> instruments;
+
+  /// Each part's color on the sheet, for its strip.
+  final Map<String, Color> partColors;
+  final void Function(MixTrack track, TrackSource source) onSource;
+  final void Function(MixTrack track, double volume) onVolume;
+  final void Function(MixTrack track, int program) onInstrument;
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final t in store.tracks)
+          TrackStripComponent(
+            track: t,
+            color: partColors[t.id],
+            instruments: instruments,
+            onSource: (s) => onSource(t, s),
+            onVolume: (v) => onVolume(t, v),
+            onInstrument: (p) => onInstrument(t, p),
+          ),
+      ],
     );
   }
 }

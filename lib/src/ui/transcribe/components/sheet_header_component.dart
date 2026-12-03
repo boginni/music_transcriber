@@ -7,7 +7,8 @@ import 'recording_clip_component.dart';
 import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
-/// Title, how it was transcribed, tempo/meter/key, exports, skipped parts.
+/// How it was transcribed, tempo/meter/key, exports, skipped parts (the
+/// info panel; the title is in the app bar).
 class SheetHeaderComponent extends StatelessWidget {
   const SheetHeaderComponent({
     super.key,
@@ -28,10 +29,6 @@ class SheetHeaderComponent extends StatelessWidget {
       crossAxisAlignment: .start,
       spacing: 8,
       children: [
-        Text(
-          sheet.name.isEmpty ? sheet.title : '${sheet.title} — ${sheet.name}',
-          style: context.textTheme.titleLarge,
-        ),
         Text(
           [
             sheet.engine.label(context),

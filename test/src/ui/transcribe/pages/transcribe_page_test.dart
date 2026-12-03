@@ -160,7 +160,11 @@ void main() {
     );
     when(() => repository.openJob(any())).thenAnswer(
       (_) async => Result.success(
-        SheetModel.fromJson(sheetJson(), baseUrl: 'http://s'),
+        SheetModel.fromJson({
+          ...sheetJson(),
+          'project': 'p00000000001',
+          'clip_id': 'c0000001',
+        }, baseUrl: 'http://s'),
       ),
     );
     when(() => audio.instruments).thenReturn(const [
@@ -218,20 +222,43 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ScoreViewComponent), findsOneWidget);
+      // Playback at the bottom, with the keyboard shortcuts.
       expect(find.byType(PlayerPanelComponent), findsOneWidget);
-      expect(find.text('Remove doubled notes'), findsOneWidget);
-      expect(find.text('History · v1'), findsOneWidget);
+      expect(find.byKey(const ValueKey('keyboard-hints')), findsOneWidget);
+      // The instruments panel is open: parts and mixer.
       expect(find.byType(TrackStripComponent), findsNWidgets(4));
       expect(find.text('Full recording'), findsOneWidget);
       expect(find.text('Piano · 300'), findsOneWidget);
-      expect(find.text('Guitar: skipped (nearly silent)'), findsOneWidget);
       // Nothing changed yet: "Update sheet" is disabled.
       final update = find.widgetWithText(FilledButton, 'Update sheet');
       expect(tester.widget<FilledButton>(update).onPressed, isNull);
-
       await tester.tap(find.text('Vocals · 40'));
       await tester.pump();
       expect(tester.widget<FilledButton>(update).onPressed, isNotNull);
+
+      // The other panels, from the icon rail.
+      await tester.tap(find.text('Cleanup'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TrackStripComponent), findsNothing);
+      expect(find.text('Remove doubled notes'), findsOneWidget);
+      expect(find.text('History · v1'), findsOneWidget);
+      await tester.tap(find.text('Info'));
+      await tester.pumpAndSettle();
+      expect(find.text('Guitar: skipped (nearly silent)'), findsOneWidget);
+      // Tapping the open one closes it.
+      await tester.tap(find.text('Info'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('panel-info')), findsNothing);
+
+      // Wider pages for wide displays.
+      await tester.tap(find.byIcon(Icons.fit_screen_outlined));
+      await tester.pumpAndSettle();
+      expect(controller.sheetOptionsStore.width, SheetWidth.full);
+
+      // Back goes to the sheet's project.
+      await tester.tap(find.byKey(const ValueKey('to-project')));
+      await tester.pumpAndSettle();
+      expect(controller.store.state, isA<TranscribeProjectState>());
     },
   );
 
@@ -338,8 +365,11 @@ void main() {
       ).called(1);
       verifyNever(() => repository.analyzeClip(any()));
 
-      controller.backToClip();
+      // From the analysis, the arrow goes back to the project (not the
+      // projects).
+      await tester.tap(find.byKey(const ValueKey('to-project')));
       await tester.pumpAndSettle();
+      expect(controller.store.state, isA<TranscribeProjectState>());
       await tester.tap(find.text('Analyze this part'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('detector')));

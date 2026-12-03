@@ -4,9 +4,10 @@ import 'package:flutter/material.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../controllers/sheet_options_store.dart';
 
-/// Which parts go on the sheet, and simplify; "Update sheet" applies them.
-class SheetOptionsBarComponent extends StatelessWidget {
-  const SheetOptionsBarComponent({
+/// Which parts go on the sheet, and simplify; "Update sheet" applies them
+/// (the instruments panel).
+class SheetPartsComponent extends StatelessWidget {
+  const SheetPartsComponent({
     super.key,
     required this.parts,
     required this.store,
@@ -21,30 +22,60 @@ class SheetOptionsBarComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: .center,
+      children: [
+        Text(context.l10n.on_the_sheet),
+        for (final p in parts)
+          FilterChip(
+            label: Text('${p.name} · ${p.noteCount}'),
+            tooltip: context.l10n.notes_detected(p.noteCount),
+            selected: store.selection.contains(p.id),
+            onSelected: enabled
+                ? (on) => store.setPart(p.id, selected: on)
+                : null,
+          ),
+        Row(
+          mainAxisSize: .min,
+          children: [
+            Text(context.l10n.simplify),
+            Switch(
+              value: store.simplify,
+              onChanged: enabled ? (v) => store.simplify = v : null,
+            ),
+          ],
+        ),
+        FilledButton.tonalIcon(
+          onPressed: enabled && store.changed && store.selection.isNotEmpty
+              ? onApply
+              : null,
+          icon: const Icon(Icons.auto_fix_high),
+          label: Text(context.l10n.update_sheet),
+        ),
+      ],
+    );
+  }
+}
+
+/// How the sheet looks: note names, pages or one line, page width, zoom
+/// (above the sheet).
+class SheetViewBarComponent extends StatelessWidget {
+  const SheetViewBarComponent({super.key, required this.store});
+
+  final SheetOptionsStore store;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const .symmetric(horizontal: 16, vertical: 8),
+      padding: const .symmetric(horizontal: 16, vertical: 6),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
+        alignment: WrapAlignment.end,
         crossAxisAlignment: .center,
         children: [
-          Text(context.l10n.on_the_sheet),
-          for (final p in parts)
-            FilterChip(
-              label: Text('${p.name} · ${p.noteCount}'),
-              tooltip: context.l10n.notes_detected(p.noteCount),
-              selected: store.selection.contains(p.id),
-              onSelected: enabled
-                  ? (on) => store.setPart(p.id, selected: on)
-                  : null,
-            ),
-          const SizedBox(width: 16),
-          Text(context.l10n.simplify),
-          Switch(
-            value: store.simplify,
-            onChanged: enabled ? (v) => store.simplify = v : null,
-          ),
-          const SizedBox(width: 8),
           FilterChip(
             avatar: const Icon(Icons.abc),
             label: Text(context.l10n.note_names),
@@ -71,6 +102,32 @@ class SheetOptionsBarComponent extends StatelessWidget {
             selected: {store.horizontal},
             onSelectionChanged: (s) => store.horizontal = s.first,
           ),
+          if (!store.horizontal)
+            SegmentedButton<SheetWidth>(
+              key: const ValueKey('sheet-width'),
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: [
+                ButtonSegment(
+                  value: SheetWidth.normal,
+                  icon: const Icon(Icons.crop_portrait),
+                  tooltip: context.l10n.width_normal,
+                ),
+                ButtonSegment(
+                  value: SheetWidth.wide,
+                  icon: const Icon(Icons.crop_landscape),
+                  tooltip: context.l10n.width_wide,
+                ),
+                ButtonSegment(
+                  value: SheetWidth.full,
+                  icon: const Icon(Icons.fit_screen_outlined),
+                  tooltip: context.l10n.width_full,
+                ),
+              ],
+              selected: {store.width},
+              onSelectionChanged: (s) => store.width = s.first,
+            ),
+          const SizedBox(width: 8),
           IconButton(
             tooltip: context.l10n.zoom_out,
             onPressed: store.canZoomOut ? store.zoomOut : null,
@@ -84,14 +141,6 @@ class SheetOptionsBarComponent extends StatelessWidget {
             tooltip: context.l10n.zoom_in,
             onPressed: store.canZoomIn ? store.zoomIn : null,
             icon: const Icon(Icons.zoom_in),
-          ),
-          const SizedBox(width: 8),
-          FilledButton.tonalIcon(
-            onPressed: enabled && store.changed && store.selection.isNotEmpty
-                ? onApply
-                : null,
-            icon: const Icon(Icons.auto_fix_high),
-            label: Text(context.l10n.update_sheet),
           ),
         ],
       ),

@@ -200,48 +200,75 @@ class _TranscribePageState extends State<TranscribePage> {
     ),
   );
 
+  /// The project subpages (analysis, choosing, setup) go back to the
+  /// project; the project itself closes to the projects.
+  bool get _inProjectSubpage => switch (store.state) {
+    TranscribeChoosingState() ||
+    TranscribeAnalyzeSetupState() ||
+    TranscribeSetupState() ||
+    TranscribeDetectingState() ||
+    TranscribeTranscribingState() => true,
+    _ => false,
+  };
+
   Widget _scaffold(BuildContext context, SheetEntity? sheet, bool busy) {
     final l10n = context.l10n;
     if (_inProject) {
       return Scaffold(
         key: const ValueKey('project'),
         appBar: AppBar(
-          leading: IconButton(
-            tooltip: l10n.projects,
-            onPressed: busy ? null : controller.close,
-            icon: const Icon(Icons.close),
-          ),
+          leading: _inProjectSubpage
+              ? IconButton(
+                  key: const ValueKey('to-project'),
+                  tooltip: l10n.back_to_project,
+                  onPressed: busy ? null : controller.toProject,
+                  icon: const Icon(Icons.arrow_back),
+                )
+              : IconButton(
+                  tooltip: l10n.projects,
+                  onPressed: busy ? null : controller.close,
+                  icon: const Icon(Icons.close),
+                ),
           title: Text(_projectTitle ?? l10n.projects),
           actions: [_gpu(), const SizedBox(width: 16)],
         ),
         body: body(),
       );
     }
-    final history = sheet?.history;
     return Scaffold(
       appBar: AppBar(
         leading: sheet == null
             ? null
             : IconButton(
-                tooltip: l10n.projects,
-                onPressed: busy ? null : controller.close,
-                icon: const Icon(Icons.home_outlined),
+                key: const ValueKey('to-project'),
+                tooltip: sheet.projectId != null
+                    ? l10n.back_to_project
+                    : l10n.projects,
+                onPressed: busy
+                    ? null
+                    : sheet.projectId != null
+                    ? controller.backToProject
+                    : controller.close,
+                icon: const Icon(Icons.arrow_back),
               ),
-        title: Text(l10n.transcribe_title),
+        title: Text(
+          sheet == null
+              ? l10n.transcribe_title
+              : sheet.name.isEmpty
+              ? sheet.title
+              : '${sheet.title} — ${sheet.name}',
+        ),
         actions: [
           _gpu(),
-          const SizedBox(width: 16),
-          if (sheet?.projectId != null)
-            Padding(
-              padding: const .only(right: 8),
-              child: OutlinedButton.icon(
-                onPressed: busy ? null : controller.backToProject,
-                icon: const Icon(Icons.folder_open_outlined),
-                label: Text(l10n.back_to_project),
-              ),
+          const SizedBox(width: 8),
+          if (sheet != null)
+            IconButton(
+              tooltip: l10n.projects,
+              onPressed: busy ? null : controller.close,
+              icon: const Icon(Icons.home_outlined),
             ),
           Padding(
-            padding: const .only(right: 12),
+            padding: const .only(left: 4, right: 12),
             child: FilledButton.icon(
               onPressed: busy
                   ? null
@@ -252,36 +279,123 @@ class _TranscribePageState extends State<TranscribePage> {
           ),
         ],
       ),
-      body: Column(
+      body: sheet == null ? body() : _sheetWorkspace(sheet, busy),
+    );
+  }
+
+  /// The side panel open next to the sheet (null: closed).
+  _SheetPanel? _panel = _SheetPanel.instruments;
+
+  /// View options on top; the icon rail and its panel on the left; the
+  /// sheet; playback at the bottom.
+  Widget _sheetWorkspace(SheetEntity sheet, bool busy) {
+    final l10n = context.l10n;
+    final history = sheet.history;
+    final cleanup = history != null && sheetOptions.availableSteps.isNotEmpty;
+    final panels = [
+      _SheetPanel.instruments,
+      if (cleanup) _SheetPanel.cleanup,
+      _SheetPanel.info,
+    ];
+    final open = panels.contains(_panel) ? _panel : null;
+    final panel = switch (open) {
+      null => null,
+      _SheetPanel.instruments => Column(
         crossAxisAlignment: .stretch,
+        spacing: 16,
         children: [
-          if (sheet != null) ...[
-            SheetOptionsBarComponent(
-              parts: sheet.parts,
-              store: controller.sheetOptionsStore,
-              enabled: !busy,
-              onApply: controller.rescore,
+          SheetPartsComponent(
+            parts: sheet.parts,
+            store: sheetOptions,
+            enabled: !busy,
+            onApply: controller.rescore,
+          ),
+          const Divider(height: 1),
+          ListenableBuilder(
+            listenable: player.store,
+            builder: (context, child) => MixerComponent(
+              store: player.store,
+              instruments: player.repository.instruments,
+              partColors: ScoreColors.of(
+                context.colorScheme,
+                [for (final p in sheet.parts) p.id],
+              ).parts,
+              onSource: player.setSource,
+              onVolume: player.setVolume,
+              onInstrument: controller.setInstrument,
             ),
-            if (history != null &&
-                controller.sheetOptionsStore.availableSteps.isNotEmpty) ...[
-              const Divider(height: 1),
-              EditHistoryBarComponent(
-                title: sheet.title,
-                history: history,
-                steps: controller.sheetOptionsStore.availableSteps,
-                enabled: !busy,
-                onStep: controller.runStep,
-                onRestore: controller.restoreVersion,
-                onUndo: controller.undo,
-              ),
-            ],
-            const Divider(height: 1),
-            playerPanel(sheet),
-            const Divider(height: 1),
-          ],
-          Expanded(child: body()),
+          ),
         ],
       ),
+      _SheetPanel.cleanup => EditHistoryBarComponent(
+        title: sheet.title,
+        history: history!,
+        steps: sheetOptions.availableSteps,
+        enabled: !busy,
+        onStep: controller.runStep,
+        onRestore: controller.restoreVersion,
+        onUndo: controller.undo,
+      ),
+      _SheetPanel.info => SheetHeaderComponent(
+        sheet: sheet,
+        onOpenExternally: controller.listenExternally,
+      ),
+    };
+    return Column(
+      crossAxisAlignment: .stretch,
+      children: [
+        SheetViewBarComponent(store: sheetOptions),
+        const Divider(height: 1),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: .stretch,
+            children: [
+              NavigationRail(
+                selectedIndex: open == null ? null : panels.indexOf(open),
+                labelType: NavigationRailLabelType.all,
+                onDestinationSelected: (i) => setState(
+                  () => _panel = panels[i] == open ? null : panels[i],
+                ),
+                destinations: [
+                  for (final p in panels)
+                    switch (p) {
+                      _SheetPanel.instruments => NavigationRailDestination(
+                        icon: const Icon(Icons.piano_outlined),
+                        selectedIcon: const Icon(Icons.piano),
+                        label: Text(l10n.panel_instruments),
+                      ),
+                      _SheetPanel.cleanup => NavigationRailDestination(
+                        icon: const Icon(Icons.auto_fix_high_outlined),
+                        selectedIcon: const Icon(Icons.auto_fix_high),
+                        label: Text(l10n.panel_cleanup),
+                      ),
+                      _SheetPanel.info => NavigationRailDestination(
+                        icon: const Icon(Icons.info_outline),
+                        selectedIcon: const Icon(Icons.info),
+                        label: Text(l10n.panel_info),
+                      ),
+                    },
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              if (panel != null) ...[
+                SizedBox(
+                  key: ValueKey('panel-${open!.name}'),
+                  width: 340,
+                  child: ListView(
+                    padding: const .all(16),
+                    children: [panel],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(child: body()),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        playerPanel(sheet),
+      ],
     );
   }
 
@@ -296,19 +410,11 @@ class _TranscribePageState extends State<TranscribePage> {
             PlayerPanelComponent(
               store: player.store,
               timing: sheet.timing,
-              instruments: player.repository.instruments,
               onTogglePlay: player.togglePlay,
               onStop: player.stop,
               onSkip: player.skip,
               onSeek: player.seek,
               onSpeed: player.setSpeed,
-              partColors: ScoreColors.of(
-                context.colorScheme,
-                [for (final p in sheet.parts) p.id],
-              ).parts,
-              onSource: player.setSource,
-              onVolume: player.setVolume,
-              onInstrument: controller.setInstrument,
             ),
             if (failure != null)
               Padding(
@@ -425,15 +531,12 @@ class _TranscribePageState extends State<TranscribePage> {
       TranscribeReadyState(:final sheet) => ListView(
         padding: const .all(16),
         children: [
-          SheetHeaderComponent(
-            sheet: sheet,
-            onOpenExternally: controller.listenExternally,
-          ),
-          const SizedBox(height: 16),
           Center(
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: sheetOptions.horizontal ? double.infinity : 1100,
+                maxWidth: sheetOptions.horizontal
+                    ? double.infinity
+                    : sheetOptions.width.maxWidth,
               ),
               child: Card.filled(
                 margin: .zero,
@@ -467,3 +570,6 @@ class _TranscribePageState extends State<TranscribePage> {
     };
   }
 }
+
+/// The panels the sheet's icon rail opens.
+enum _SheetPanel { instruments, cleanup, info }

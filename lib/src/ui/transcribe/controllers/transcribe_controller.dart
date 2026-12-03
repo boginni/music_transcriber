@@ -583,6 +583,20 @@ class TranscribeController {
     return [...detected, ...chosen.where((id) => !detected.contains(id))];
   }
 
+  /// Straight back to the open project from its subpages (analysis setup,
+  /// choosing, transcription setup), the part selected.
+  void toProject() {
+    final choice =
+        _choice ??
+        switch (store.state) {
+          TranscribeChoosingState(:final choice) => choice,
+          _ => null,
+        };
+    if (choice != null) {
+      store.state = TranscribeState.project(choice);
+    }
+  }
+
   /// One page back: from a setup page to where it was opened from, from
   /// choosing instruments to the project (the clip selected).
   void backToClip() {

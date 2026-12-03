@@ -672,5 +672,12 @@
                 "type": "String"
             }
         }
-    }
+    },
+    "panel_instruments": "Instruments",
+    "panel_cleanup": "Cleanup",
+    "panel_info": "Info",
+    "width_normal": "Normal width",
+    "width_wide": "Wide",
+    "width_full": "Full width",
+    "keyboard_hints": "Space: play/pause · ←/→: 5 s back/forward · Ctrl +/−/0: zoom · Click a note to play from there"
 }

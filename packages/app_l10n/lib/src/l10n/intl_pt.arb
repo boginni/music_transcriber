@@ -238,5 +238,12 @@
     "transcriber_label": "Transcritor:",
     "transcriber_muscriptor": "MuScriptor {size}",
     "transcriber_piano": "Modelo de piano",
-    "transcriber_tooltip": "Qual modelo escreve as notas.\nMuScriptor: qualquer instrumento; large é o mais preciso, medium e small são mais rápidos e leves.\nModelo de piano: tudo o que ouve vira piano."
+    "transcriber_tooltip": "Qual modelo escreve as notas.\nMuScriptor: qualquer instrumento; large é o mais preciso, medium e small são mais rápidos e leves.\nModelo de piano: tudo o que ouve vira piano.",
+    "panel_instruments": "Instrumentos",
+    "panel_cleanup": "Limpeza",
+    "panel_info": "Info",
+    "width_normal": "Largura normal",
+    "width_wide": "Larga",
+    "width_full": "Largura total",
+    "keyboard_hints": "Espaço: tocar/pausar · ←/→: 5 s para trás/frente · Ctrl +/−/0: zoom · Clique numa nota para tocar dali"
 }

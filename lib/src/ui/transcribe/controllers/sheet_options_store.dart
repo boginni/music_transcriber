@@ -55,6 +55,16 @@ class SheetOptionsStore extends ChangeNotifier
     notifyListeners();
   }
 
+  /// How wide the pages are (wide displays fit more bars per line).
+  SheetWidth _width = SheetWidth.normal;
+
+  SheetWidth get width => _width;
+
+  set width(SheetWidth value) {
+    _width = value;
+    notifyListeners();
+  }
+
   set noteNames(bool value) {
     _noteNames = value;
     notifyListeners();
@@ -107,4 +117,15 @@ class SheetOptionsStore extends ChangeNotifier
     for (final p in _sheet?.parts ?? const <SheetPartEntity>[])
       if (_selection.contains(p.id)) p.id,
   ];
+}
+
+/// How wide the sheet's pages are.
+enum SheetWidth {
+  normal(1100),
+  wide(1700),
+  full(double.infinity);
+
+  const SheetWidth(this.maxWidth);
+
+  final double maxWidth;
 }
