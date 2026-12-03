@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import '../../entities/picked_file_entity.dart';
-import '../../entities/transcription/isolator_model_size.dart';
+import '../../entities/transcription/label_mode.dart';
+import '../../entities/transcription/model_size.dart';
 import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode.dart';
 import '../../entities/transcription/transcription_engine.dart';
@@ -35,7 +36,11 @@ class TranscriptionOptionsEntity {
   final List<String> hints;
 
   /// [SeparationMode.instruments]: which SAM Audio cuts them out.
-  final IsolatorModelSize isolator;
+  final ModelSize isolator;
+
+  /// [SeparationMode.instruments]: how each instrument's cut is labelled
+  /// to MuScriptor (missing: [LabelMode.all]).
+  final Map<String, LabelMode> labels;
 
   const TranscriptionOptionsEntity({
     this.engine = TranscriptionEngine.muscriptor,
@@ -43,18 +48,22 @@ class TranscriptionOptionsEntity {
     this.simplify = true,
     this.fast = false,
     this.hints = const [],
-    this.isolator = IsolatorModelSize.large,
+    this.isolator = ModelSize.large,
+    this.labels = const {},
   });
 
-  TranscriptionOptionsEntity withHints(List<String> hints) =>
-      TranscriptionOptionsEntity(
-        engine: engine,
-        separation: separation,
-        simplify: simplify,
-        fast: fast,
-        hints: hints,
-        isolator: isolator,
-      );
+  TranscriptionOptionsEntity withHints(
+    List<String> hints, {
+    Map<String, LabelMode>? labels,
+  }) => TranscriptionOptionsEntity(
+    engine: engine,
+    separation: separation,
+    simplify: simplify,
+    fast: fast,
+    hints: hints,
+    isolator: isolator,
+    labels: labels ?? this.labels,
+  );
 }
 
 /// Upload a picked recording: a new project.
@@ -78,9 +87,13 @@ class AnalyzeClipParamsEntity {
   final String projectId;
   final String clipId;
 
+  /// Which PE-A-Frame listens.
+  final ModelSize detector;
+
   const AnalyzeClipParamsEntity({
     required this.projectId,
     required this.clipId,
+    this.detector = ModelSize.large,
   });
 }
 

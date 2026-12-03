@@ -1,4 +1,5 @@
-import 'isolator_model_size.dart';
+import 'label_mode.dart';
+import 'model_size.dart';
 import 'recording_entity.dart';
 import 'separation_mode.dart';
 import 'transcription_engine.dart';
@@ -19,7 +20,10 @@ class TranscriptionJobEntity {
   final bool fast;
 
   /// Which SAM Audio isolated the instruments (null: not isolated).
-  final IsolatorModelSize? isolator;
+  final ModelSize? isolator;
+
+  /// Instruments (names) whose cut wasn't labelled with every chosen one.
+  final Map<String, LabelMode> labels;
 
   /// Instruments the user named (names).
   final List<String> hints;
@@ -46,6 +50,7 @@ class TranscriptionJobEntity {
     required this.separation,
     required this.fast,
     this.isolator,
+    this.labels = const {},
     required this.hints,
     required this.parts,
     this.clip,

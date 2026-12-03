@@ -77,3 +77,18 @@ def test_given_a_lower_need_then_it_runs_in_less_vram():
     models.available_gb = lambda: 10.0
 
     assert models.use("isolator", need_gb=8.6) == 10.0
+
+
+def test_given_a_model_measured_then_its_vram_is_remembered_and_shown_with_its_size(vram_log, tmp_path):
+    from transcriber.audio.models import _VramLog, models
+
+    models.detector_size = "small"
+    vram_log.record("weights", models.key("detector"), 0.8)
+    vram_log.record("peak", models.key("detector"), 2.5)
+    vram_log.record("peak", "muscriptor", 0.0)  # nothing measured: ignored
+
+    again = _VramLog(tmp_path / "vram.json")
+    assert again.weights == {"detector:small": 0.8}
+    assert again.peak == {"detector:small": 2.5}
+    assert models.label("detector") == "PE-A-Frame small (instrument detector)"
+    assert models.label("muscriptor") == "MuScriptor"

@@ -1,4 +1,5 @@
-import '../../../../domain/dto/entities/transcription/isolator_model_size.dart';
+import '../../../../domain/dto/entities/transcription/label_mode.dart';
+import '../../../../domain/dto/entities/transcription/model_size.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 
@@ -19,6 +20,7 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
     required super.separation,
     required super.fast,
     super.isolator,
+    super.labels,
     required super.hints,
     required super.parts,
   });
@@ -41,7 +43,12 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
         separated: json['separated'] as bool,
       ),
       fast: json['fast'] as bool? ?? false,
-      isolator: IsolatorModelSize.fromJson(json['isolator']),
+      isolator: ModelSize.fromJson(json['isolator']),
+      labels: {
+        for (final MapEntry(:key, :value)
+            in (json['labels'] as Map? ?? const {}).entries)
+          key as String: LabelMode.fromJson(value),
+      },
       hints: (json['hints'] as List?)?.cast<String>() ?? const [],
       parts: (json['parts'] as List).cast<String>(),
       clip: ClipModel.fromJson(json['clip']),

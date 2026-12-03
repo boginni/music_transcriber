@@ -1,4 +1,5 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/isolator_model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/external/dto/params/transcription/transcription_params_model.dart';
@@ -22,6 +23,7 @@ void main() {
         'fast': 'false',
         'instruments': 'acoustic_piano,voice',
         'isolator': 'large',
+        'labels': '',
       });
     },
   );
@@ -49,10 +51,29 @@ void main() {
     () {
       const options = TranscriptionOptionsModel(
         hints: ['violin'],
-        isolator: IsolatorModelSize.small,
+        isolator: ModelSize.small,
       );
 
       expect(options.toJson()['isolator'], 'small');
+      expect(options.toJson()['labels'], '');
+    },
+  );
+
+  test(
+    'given instruments labelled apart '
+    'when isolating '
+    'then only those not labelled with every chosen one are listed',
+    () {
+      const options = TranscriptionOptionsModel(
+        hints: ['violin', 'electric_bass', 'acoustic_piano'],
+        labels: {
+          'violin': LabelMode.own,
+          'electric_bass': LabelMode.none,
+          'acoustic_piano': LabelMode.all,
+        },
+      );
+
+      expect(options.toJson()['labels'], 'violin:own,electric_bass:none');
     },
   );
 

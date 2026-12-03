@@ -42,6 +42,7 @@ from fastapi import (
     FastAPI,
     File,
     Form,
+    HTTPException,
     Request,
     UploadFile,
     WebSocket,
@@ -49,9 +50,17 @@ from fastapi import (
 )
 from fastapi.responses import FileResponse, JSONResponse
 
-from .audio.models import DEVICE, GpuUnavailable, NotEnoughGpuMemory, gpu_status
-from .audio.pipeline import Engine, Isolator, NoNotesFound, Options, Separation
-from .config import ISOLATOR, MUSCRIPTOR_MODEL, OUTPUT
+from .audio.models import DEVICE, GpuUnavailable, NotEnoughGpuMemory, gpu_status, models
+from .audio.pipeline import (
+    LABEL_MODES,
+    Detector,
+    Engine,
+    Isolator,
+    NoNotesFound,
+    Options,
+    Separation,
+)
+from .config import DETECTOR, ISOLATOR, MUSCRIPTOR_MODEL, OUTPUT
 from .jobs import JobNotFound, JobStore
 from .migrate import migrate_jobs
 from .notation.parts import spec_for
@@ -104,6 +113,10 @@ def _options(
     # separation="instruments": which SAM Audio cuts them out (large is the
     # cleanest; small and base load faster and fit in less VRAM).
     isolator: Isolator = Form(ISOLATOR),
+    # separation="instruments": how each cut is labelled to MuScriptor,
+    # "violin:own,electric_bass:none" (all: every chosen instrument, the
+    # default; own: only itself; none: no labels).
+    labels: str = Form(""),
 ) -> Options:
     return Options(
         engine=engine,
@@ -111,7 +124,18 @@ def _options(
         fast=fast,
         hints=tuple(n.strip() for n in instruments.split(",") if n.strip()),
         isolator=isolator,
+        labels=_labels(labels),
     )
+
+
+def _labels(text: str) -> tuple:
+    pairs = []
+    for item in filter(None, (x.strip() for x in text.split(","))):
+        part, _, mode = item.partition(":")
+        if mode not in LABEL_MODES:
+            raise HTTPException(400, f"Unknown labels {mode!r} for {part}: use {', '.join(LABEL_MODES)}")
+        pairs.append((part.strip(), mode))
+    return tuple(pairs)
 
 
 @app.get("/health")
@@ -184,8 +208,15 @@ def delete_clip(project_id: str, clip_id: str, s: TranscriberService = Depends(s
 
 
 @app.post("/projects/{project_id}/clips/{clip_id}/analyze")
-def analyze(project_id: str, clip_id: str, name: str = Form(""), s: TranscriberService = Depends(service)):
-    return s.analyze(project_id, clip_id, name)
+def analyze(
+    project_id: str,
+    clip_id: str,
+    name: str = Form(""),
+    # Which PE-A-Frame listens (large is the most accurate).
+    detector: Detector = Form(DETECTOR),
+    s: TranscriberService = Depends(service),
+):
+    return s.analyze(project_id, clip_id, name, detector)
 
 
 @app.post("/projects/{project_id}/clips/{clip_id}/transcribe")
@@ -247,6 +278,8 @@ async def status(ws: WebSocket):
             task = progress.snapshot()
             if task and task["part"]:
                 task["part_name"] = spec_for(task["part"]).name
+            if task:
+                task["model"] = models.activity()
             await ws.send_json({"gpu": gpu, "task": task})
             await asyncio.sleep(0.5)
     except (WebSocketDisconnect, RuntimeError):

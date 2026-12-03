@@ -1,3 +1,4 @@
+import '../../../../domain/dto/entities/transcription/label_mode.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
@@ -9,6 +10,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     super.fast,
     super.hints,
     super.isolator,
+    super.labels,
   });
 
   factory TranscriptionOptionsModel.fromEntity(
@@ -21,6 +23,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       fast: entity.fast,
       hints: entity.hints,
       isolator: entity.isolator,
+      labels: entity.labels,
     );
   }
 
@@ -32,7 +35,13 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       'simplify': simplify.toString(),
       'fast': fast.toString(),
       if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
-      if (separation == SeparationMode.instruments) 'isolator': isolator.name,
+      if (separation == SeparationMode.instruments) ...{
+        'isolator': isolator.name,
+        'labels': [
+          for (final MapEntry(:key, :value) in labels.entries)
+            if (value != LabelMode.all) '$key:${value.name}',
+        ].join(','),
+      },
     };
   }
 }

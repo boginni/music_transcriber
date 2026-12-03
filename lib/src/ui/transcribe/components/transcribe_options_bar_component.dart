@@ -1,15 +1,15 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import '../../../domain/dto/entities/transcription/isolator_model_size.dart';
+import '../../../domain/dto/entities/transcription/model_size.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../controllers/transcribe_options_store.dart';
 import 'separation_mode_l10n.dart';
 import 'transcription_engine_l10n.dart';
 
-/// How the next transcription runs: engine, what it hears, which model
-/// isolates instruments, fast mode (the project page).
+/// How the next analysis and transcription run: engine, what it hears, which
+/// models detect and isolate instruments, fast mode (the project page).
 class TranscribeOptionsBarComponent extends StatelessWidget {
   const TranscribeOptionsBarComponent({
     super.key,
@@ -58,18 +58,40 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
             ),
           ),
           Tooltip(
+            message: context.l10n.detector_tooltip,
+            child: Row(
+              mainAxisSize: .min,
+              spacing: 8,
+              children: [
+                Text(context.l10n.detector_label),
+                DropdownButton<ModelSize>(
+                  key: const ValueKey('detector'),
+                  value: store.detector,
+                  onChanged: enabled ? (v) => store.detector = v! : null,
+                  items: [
+                    for (final size in ModelSize.values)
+                      DropdownMenuItem(
+                        value: size,
+                        child: Text(detectorLabel(context, size)),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Tooltip(
             message: context.l10n.isolator_tooltip,
             child: Row(
               mainAxisSize: .min,
               spacing: 8,
               children: [
                 Text(context.l10n.isolator_label),
-                DropdownButton<IsolatorModelSize>(
+                DropdownButton<ModelSize>(
                   key: const ValueKey('isolator'),
                   value: store.isolator,
                   onChanged: enabled ? (v) => store.isolator = v! : null,
                   items: [
-                    for (final size in IsolatorModelSize.values)
+                    for (final size in ModelSize.values)
                       DropdownMenuItem(
                         value: size,
                         child: Text(isolatorLabel(context, size)),
@@ -100,9 +122,15 @@ class TranscribeOptionsBarComponent extends StatelessWidget {
 }
 
 /// SAM Audio large / base / small.
-String isolatorLabel(BuildContext context, IsolatorModelSize size) =>
-    switch (size) {
-      IsolatorModelSize.large => context.l10n.isolator_large,
-      IsolatorModelSize.base => context.l10n.isolator_base,
-      IsolatorModelSize.small => context.l10n.isolator_small,
-    };
+String isolatorLabel(BuildContext context, ModelSize size) => switch (size) {
+  ModelSize.large => context.l10n.isolator_large,
+  ModelSize.base => context.l10n.isolator_base,
+  ModelSize.small => context.l10n.isolator_small,
+};
+
+/// PE-A-Frame large / base / small.
+String detectorLabel(BuildContext context, ModelSize size) => switch (size) {
+  ModelSize.large => context.l10n.detector_large,
+  ModelSize.base => context.l10n.detector_base,
+  ModelSize.small => context.l10n.detector_small,
+};

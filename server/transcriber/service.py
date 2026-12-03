@@ -17,7 +17,7 @@ isolated.
 import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import BinaryIO
 
@@ -74,7 +74,7 @@ MIN_CLIP_S = 2.0
 PEAKS = 1000  # waveform resolution sent to the app
 
 DetectTiming = Callable[[np.ndarray], Timing]
-Analyze = Callable[[np.ndarray], Analysis]
+Analyze = Callable[..., Analysis]  # (mix, size=PE-A-Frame size)
 
 
 class _Timer:
@@ -243,7 +243,7 @@ class TranscriberService:
 
     # ------------------------------------------------------------ analyses
 
-    def analyze(self, project_id: str, clip_id: str, name: str = "") -> dict:
+    def analyze(self, project_id: str, clip_id: str, name: str = "", detector: str = "large") -> dict:
         """Which instruments play in a clip and what style it is (seconds),
         and how to transcribe it: saved with the project, then confirmed or
         changed by the user before the slow part."""
@@ -255,7 +255,7 @@ class TranscriberService:
             progress.step("detect")
             with gpu_lock:
                 try:
-                    analysis = self._analyze(mix)
+                    analysis = self._analyze(mix, size=detector)
                 except torch.OutOfMemoryError as e:
                     raise NotEnoughGpuMemory(
                         "Ran out of GPU memory. Close other apps using the GPU and retry."
@@ -281,6 +281,7 @@ class TranscriberService:
             },
             name=_name(name),
             created=time.time(),
+            detector=detector,
         )
         self.projects.update(project_id, lambda p: p.analyses.append(record))
         return _detection_response(project, clip, record)
@@ -329,10 +330,7 @@ class TranscriberService:
         record = project.analysis(analysis_id) if analysis_id else None
         if options.separation != "instruments" and "drums" in options.hints:
             # Drums are only isolated (for playback), never named to MuScriptor.
-            options = Options(
-                engine=options.engine, separation=options.separation, fast=options.fast,
-                hints=tuple(h for h in options.hints if h != "drums"),
-            )
+            options = replace(options, hints=tuple(h for h in options.hints if h != "drums"))
         self.validate_hints(options)
         detected = None
         if options.separation == "instruments":
@@ -420,6 +418,8 @@ class TranscriberService:
             fast=options.fast,
             hints=list(options.hints) if _hints_apply(options) else [],
             isolator=options.isolator if options.separation == "instruments" else None,
+            labels={p: m for p, m in options.labels if m != "all"}
+            if options.separation == "instruments" else {},
             timing=result.timing,
             parts=result.parts,
             stems=stems,
@@ -602,6 +602,7 @@ def _job_summary(j: Job) -> dict:
         "separation": j.separation,
         "fast": j.fast,
         "isolator": j.isolator,
+        "labels": {spec_for(p).name: m for p, m in j.labels.items()},
         "hints": [spec_for(h).name for h in j.hints],
         "parts": [spec_for(p).name for p in score_order(j.parts)],
         "clip": j.clip,
@@ -618,6 +619,7 @@ def _analysis_summary(a: AnalysisRecord) -> dict:
         "name": a.name,
         "clip": a.clip,
         "created": a.created,
+        "detector": a.detector,
         "style": d.get("style"),
         "recommended": (d.get("recommended") or {}).get("separation"),
         "suggested": [spec_for(i).name for i in d.get("suggested", []) if i != "drums"],

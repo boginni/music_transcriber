@@ -5,7 +5,9 @@ import 'package:music_transcriber/src/domain/dto/entities/transcription/separati
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/history_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
@@ -48,13 +50,34 @@ class MockAudioRepository extends Mock implements AudioRepository {}
 
 class FakeSynthesizeParams extends Fake implements SynthesizeParamsEntity {}
 
+class FakeAddClipParams extends Fake implements AddClipParamsEntity {}
+
+class FakeAnalyzeClipParams extends Fake implements AnalyzeClipParamsEntity {}
+
+const _detection = InstrumentDetectionEntity(
+  id: 'a0000001',
+  title: 'Song',
+  duration: Duration(seconds: 95),
+  instruments: [],
+  estimate: TranscriptionEstimateEntity(
+    fixed: Duration.zero,
+    isolate: Duration.zero,
+    transcribe: Duration.zero,
+    transcribeFast: Duration.zero,
+  ),
+);
+
 void main() {
   late MockTranscriptionRepository repository;
   late MockAudioRepository audio;
   late TranscribeController controller;
   late StreamController<ServerStatusEntity> status;
 
-  setUpAll(() => registerFallbackValue(FakeSynthesizeParams()));
+  setUpAll(() {
+    registerFallbackValue(FakeSynthesizeParams());
+    registerFallbackValue(FakeAddClipParams());
+    registerFallbackValue(FakeAnalyzeClipParams());
+  });
 
   setUp(() {
     repository = MockTranscriptionRepository();
@@ -100,6 +123,14 @@ void main() {
               id: 'c0000001',
               start: Duration.zero,
               end: Duration(seconds: 95),
+            ),
+          ],
+          analyses: [
+            AnalysisSummaryEntity(
+              id: 'a0000001',
+              name: 'First look',
+              clipId: 'c0000001',
+              created: DateTime(2026, 12, 1),
             ),
           ],
           transcriptions: [
@@ -253,6 +284,63 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
       await tester.pump();
       expect(store.position, Duration.zero);
+    },
+  );
+
+  testWidgets(
+    'given a part analyzed before '
+    'when analyzing it '
+    'then the earlier analysis can be opened, or it is analyzed again '
+    'with the detector chosen',
+    (tester) async {
+      tester.view.physicalSize = const Size(1400, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      when(() => repository.addClip(any())).thenAnswer(
+        (_) async => const Result.success(
+          ProjectClipEntity(
+            id: 'c0000001',
+            start: Duration.zero,
+            end: Duration(seconds: 95),
+          ),
+        ),
+      );
+      when(
+        () => repository.getAnalysis('p00000000001', 'a0000001'),
+      ).thenAnswer((_) async => const Result.success(_detection));
+      when(
+        () => repository.analyzeClip(any()),
+      ).thenAnswer((_) async => const Result.success(_detection));
+      await tester.pumpWidget(
+        MaterialAppTesting(
+          builder: (context) => TranscribePage(controller: controller),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Song'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Analyze this part'));
+      await tester.pumpAndSettle();
+      expect(find.text('Already analyzed'), findsOneWidget);
+      await tester.tap(find.text('First look').last);
+      await tester.pumpAndSettle();
+      verify(
+        () => repository.getAnalysis('p00000000001', 'a0000001'),
+      ).called(1);
+      verifyNever(() => repository.analyzeClip(any()));
+
+      controller.backToClip();
+      await tester.pumpAndSettle();
+      controller.optionsStore.detector = ModelSize.small;
+      await tester.tap(find.text('Analyze this part'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('analyze-again')));
+      await tester.pumpAndSettle();
+      final params =
+          verify(() => repository.analyzeClip(captureAny())).captured.single
+              as AnalyzeClipParamsEntity;
+      expect(params.detector, ModelSize.small);
     },
   );
 }

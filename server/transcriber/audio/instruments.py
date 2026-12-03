@@ -141,11 +141,13 @@ class Detection:
 
 
 @torch.inference_mode()
-def shares(audio: np.ndarray, labels: list[str]) -> dict[str, tuple[float, float, float]]:
-    """How much of `audio` (stereo SR) each instrument sounds in:
-    {label: (share 0..1, seconds, peak frame probability)}."""
+def shares(
+    audio: np.ndarray, labels: list[str], size: str = "large",
+) -> dict[str, tuple[float, float, float]]:
+    """How much of `audio` (stereo SR) each instrument sounds in, heard by
+    PE-A-Frame `size`: {label: (share 0..1, seconds, peak frame probability)}."""
     models.use("detector")
-    model, transform = models.detector()
+    model, transform = models.detector(size)
     sr = transform.audio_processor.sampling_rate
     mono = resample(torch.from_numpy(audio).mean(0), SR, sr)
 
@@ -204,10 +206,11 @@ class Analysis:
         return best if best and self.styles[best] >= STYLE_MIN_SHARE else None
 
 
-def analyze(mix: np.ndarray, candidates: list[str] | None = None) -> Analysis:
-    """Instruments and style of `mix` (stereo SR), in one pass of the detector."""
+def analyze(mix: np.ndarray, candidates: list[str] | None = None, size: str = "large") -> Analysis:
+    """Instruments and style of `mix` (stereo SR), in one pass of PE-A-Frame
+    `size` (large | base | small)."""
     labels = candidates or list(PROMPTS)
-    scores = shares(mix, labels + list(STYLES))
+    scores = shares(mix, labels + list(STYLES), size)
     found = []
     for label in labels:
         share, seconds, peak = scores[label]

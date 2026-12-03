@@ -83,6 +83,8 @@ class Job:
     analysis: str | None = None  # the analysis it followed, if any
     name: str = ""  # given by the user; empty: described by its settings
     isolator: str | None = None  # SAM Audio size, when isolating instruments
+    # How each isolated cut was labelled to MuScriptor, when not "all".
+    labels: dict[str, str] = field(default_factory=dict)
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -128,6 +130,7 @@ class Job:
             analysis=d.get("analysis"),
             name=d.get("name", ""),
             # Before the choice, isolating always used SAM Audio large.
+            labels=d.get("labels", {}),
             isolator=d.get("isolator") or ("large" if d.get("separation") == "instruments" else None),
         )
 

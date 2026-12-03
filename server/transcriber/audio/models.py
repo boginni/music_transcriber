@@ -15,6 +15,7 @@ NotEnoughGpuMemory instead of running slowly.
 """
 
 import gc
+import json
 import os
 import threading
 import time
@@ -22,7 +23,7 @@ import urllib.request
 
 import torch
 
-from ..config import DETECTOR_MODEL, ISOLATOR_MODELS, MODELS_DIR, MUSCRIPTOR_MODEL
+from ..config import DETECTOR_MODELS, ISOLATOR_MODELS, MODELS_DIR, MUSCRIPTOR_MODEL
 from ..progress import progress
 
 DEVICE = "cuda"
@@ -48,10 +49,10 @@ WORKING_SET_GB = {
 }
 
 
-# What the app calls each model while it loads.
+# What the app calls each model ({size}: the one chosen).
 MODEL_NAMES = {
-    "detector": "PE-A-Frame (instrument detector)",
-    "isolator": "SAM Audio (instrument isolator)",
+    "detector": "PE-A-Frame {size} (instrument detector)",
+    "isolator": "SAM Audio {size} (instrument isolator)",
     "muscriptor": "MuScriptor",
     "separator": "Demucs",
     "piano": "piano model",
@@ -77,6 +78,36 @@ PIANO_CHECKPOINT_URL = (
 )
 
 
+def _allocated_gb() -> float:
+    """VRAM the server's tensors take now (0 before CUDA starts)."""
+    return torch.cuda.memory_allocated() / 1e9 if torch.cuda.is_initialized() else 0.0
+
+
+class _VramLog:
+    """What each model was measured to take, remembered across runs (a
+    file next to the models): its weights once loaded, and the server's peak
+    while it worked, by model and size ("isolator:large")."""
+
+    def __init__(self, path):
+        self.path = path
+        try:
+            data = json.loads(path.read_text())
+        except (OSError, ValueError):
+            data = {}
+        self.weights: dict[str, float] = data.get("weights", {})
+        self.peak: dict[str, float] = data.get("peak", {})
+
+    def record(self, kind: str, key: str, gb: float) -> None:
+        if gb < 0.05:  # nothing measured (a stand-in model, or no CUDA)
+            return
+        getattr(self, kind)[key] = round(gb, 2)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self.path.write_text(json.dumps({"weights": self.weights, "peak": self.peak}, indent=1))
+        except OSError:
+            pass  # only a hint for the app
+
+
 class _Models:
     def __init__(self):
         self._lock = threading.Lock()
@@ -86,17 +117,74 @@ class _Models:
         self.budget_gb = _budget_gb()
         self.available_gb = lambda: _available_gb()  # tests replace it
         self.isolator_size: str | None = None  # the SAM Audio size loaded
+        self.detector_size: str | None = None  # the PE-A-Frame size loaded
+        self.vram = _VramLog(MODELS_DIR / "vram.json")
+        self._loading: tuple[str, float] | None = None  # model, VRAM before it
+        self._active: str | None = None  # the model the current stage uses
+
+    def key(self, name: str) -> str:
+        """`name` with its size, if it has one: "isolator:large"."""
+        size = getattr(self, f"{name}_size", None)
+        return f"{name}:{size}" if size else name
+
+    def label(self, name: str) -> str:
+        """What the app calls `name`: "SAM Audio large (instrument isolator)"."""
+        size = getattr(self, f"{name}_size", None) or ""
+        return " ".join(MODEL_NAMES.get(name, name).format(size=size).split())
 
     def _get(self, name: str, load):
         with self._lock:
             if name not in self._loaded:
-                progress.loading(MODEL_NAMES.get(name, name))
+                progress.loading(self.label(name))
+                before = _allocated_gb()
+                self._loading = (name, before)
                 try:
                     self._loaded[name] = load()
                 finally:
                     progress.loading(None)
+                    self._loading = None
+                if torch.cuda.is_initialized():
+                    self.vram.record("weights", self.key(name), _allocated_gb() - before)
             self._used[name] = time.monotonic()
             return self._loaded[name]
+
+    def _finish_stage(self) -> None:
+        """Remembers the peak VRAM of the stage that just ended."""
+        if self._active and torch.cuda.is_initialized():
+            self.vram.record("peak", self.key(self._active), torch.cuda.max_memory_allocated() / 1e9)
+        self._active = None
+
+    def activity(self) -> dict | None:
+        """The model being loaded or working, and its VRAM: while loading,
+        how much of its weights are in (of what it took last time); while
+        working, the server's VRAM (of its peak last time, or the estimate).
+        None when idle."""
+        if not torch.cuda.is_initialized():
+            return None
+        if loading := self._loading:
+            name, before = loading
+            return {
+                "name": self.label(name),
+                "loading": True,
+                "gb": round(max(_allocated_gb() - before, 0.0), 2),
+                "expected_gb": self.vram.weights.get(self.key(name)),
+            }
+        if name := self._active:
+            return {
+                "name": self.label(name),
+                "loading": False,
+                "gb": round(_allocated_gb(), 2),
+                "expected_gb": self.vram.peak.get(self.key(name), WORKING_SET_GB.get(name)),
+            }
+        return None
+
+    def loaded_labels(self) -> list[str]:
+        """The loaded models with their sizes and weights, for the app."""
+        out = []
+        for name in list(self._loaded):
+            gb = self.vram.weights.get(self.key(name))
+            out.append(f"{self.label(name)} · {gb:.1f}G" if gb else self.label(name))
+        return out
 
     def unload_all(self) -> list[str]:
         """Frees the VRAM of every model; returns which were loaded."""
@@ -111,7 +199,9 @@ class _Models:
 
     def unload_when_idle(self, after_s: float = UNLOAD_AFTER_S) -> None:
         """Unloads everything after `after_s` without a request (a new
-        request in the meantime takes the GPU lock first and wins)."""
+        request in the meantime takes the GPU lock first and wins). Called
+        when a request ends."""
+        self._finish_stage()
         if self._idle_timer:
             self._idle_timer.cancel()
         if after_s < 0:
@@ -134,6 +224,10 @@ class _Models:
         and the VRAM actually free. `need_gb` overrides their working sets
         (a model that can work in less memory). Returns the VRAM available
         to them; raises NotEnoughGpuMemory if it's less than needed."""
+        self._finish_stage()
+        self._active = names[0]
+        if torch.cuda.is_initialized():
+            torch.cuda.reset_peak_memory_stats()
         with self._lock:
             need = need_gb if need_gb is not None else sum(WORKING_SET_GB[n] for n in names)
             planned = sum(WORKING_SET_GB[n] for n in names)
@@ -173,18 +267,25 @@ class _Models:
         """MuScriptor (Kyutai/Mirelo 2026): multi-instrument transcription."""
         return self._get("muscriptor", _load_muscriptor)
 
-    def detector(self):
-        """PE-A-Frame (Meta 2025): (model, transform), audio frames vs. text."""
-        return self._get("detector", _load_detector)
+    def detector(self, size: str = "large"):
+        """PE-A-Frame (Meta 2025): (model, transform), audio frames vs. text.
+        One size is kept loaded: asking for another replaces it."""
+        self._keep_size("detector", size)
+        return self._get("detector", lambda: _load_detector(DETECTOR_MODELS[size]))
+
+    def _keep_size(self, name: str, size: str) -> None:
+        """Drops `name` if another size of it is loaded."""
+        attr = f"{name}_size"
+        with self._lock:
+            if getattr(self, attr) != size and self._loaded.pop(name, None) is not None:
+                gc.collect()
+                free_cache()
+            setattr(self, attr, size)
 
     def isolator(self, size: str = "large"):
         """SAM Audio (Meta 2025): (model, processor), text-prompted separation.
         One size is kept loaded: asking for another replaces it."""
-        with self._lock:
-            if self.isolator_size != size and self._loaded.pop("isolator", None) is not None:
-                gc.collect()
-                free_cache()
-            self.isolator_size = size
+        self._keep_size("isolator", size)
         return self._get("isolator", lambda: _load_isolator(ISOLATOR_MODELS[size]))
 
 
@@ -218,7 +319,7 @@ def gpu_status() -> dict | None:
         "total_mb": mem.total // 2**20,
         "server_mb": torch.cuda.memory_reserved() // 2**20 if torch.cuda.is_initialized() else 0,
         "util": util.gpu,
-        "models": models.loaded(),
+        "models": models.loaded_labels(),
     }
 
 
@@ -279,12 +380,12 @@ def _load_muscriptor():
     )
 
 
-def _load_detector():
+def _load_detector(name: str):
     from core.audio_visual_encoder import PEAudioFrame, PEAudioFrameTransform
 
-    print(f"Loading instrument detector ({DETECTOR_MODEL}) on {DEVICE}...")
-    model = PEAudioFrame.from_config(DETECTOR_MODEL, pretrained=True)
-    return model.to(DEVICE, torch.bfloat16).eval(), PEAudioFrameTransform.from_config(DETECTOR_MODEL)
+    print(f"Loading instrument detector ({name}) on {DEVICE}...")
+    model = PEAudioFrame.from_config(name, pretrained=True)
+    return model.to(DEVICE, torch.bfloat16).eval(), PEAudioFrameTransform.from_config(name)
 
 
 class _NoVision(torch.nn.Module):

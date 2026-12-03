@@ -1,5 +1,6 @@
 import 'package:music_transcriber/src/domain/dto/entities/transcription/detected_instrument_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:music_transcriber/src/ui/transcribe/controllers/player_store.dart';
@@ -33,6 +34,7 @@ const _detection = InstrumentDetectionEntity(
       suggested: true,
     ),
     DetectedInstrumentEntity(id: 'drums', name: 'Drums', share: 0.8),
+    DetectedInstrumentEntity(id: 'violin', name: 'Violin', share: 0.5),
   ],
   estimate: TranscriptionEstimateEntity(
     fixed: Duration(seconds: 60),
@@ -74,6 +76,63 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 
 void main() {
   testWidgets(
+    'given instruments to isolate '
+    'when the default labelling changes and one is set apart '
+    'then each is sent its own, the one set apart standing out',
+    (tester) async {
+      Map<String, LabelMode>? sentLabels;
+      await _pump(
+        tester,
+        ClipAnalysisComponent(
+          detection: _detection,
+          recording: _recording,
+          clip: _clip,
+          player: PlayerStore(),
+          onPlay: () {},
+          onPause: () {},
+          onSeek: (_) {},
+          separation: SeparationMode.instruments,
+          initial: const {'acoustic_piano', 'violin', 'drums'},
+          fast: false,
+          status: null,
+          onTranscribe: (chosen, mode, {labels = const {}}) =>
+              sentLabels = labels,
+          onBack: () {},
+          onCancel: () {},
+        ),
+      );
+      // Every instrument but drums follows the default.
+      expect(find.text('Default (All chosen instruments)'), findsNWidgets(2));
+
+      await tester.tap(find.byKey(const ValueKey('labels-violin')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No labels').last);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.label_important), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('labels-default')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Only itself').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Default (Only itself)'), findsOneWidget); // piano
+
+      await tester.tap(find.text('Transcribe'));
+      expect(sentLabels, {
+        'acoustic_piano': LabelMode.own,
+        'violin': LabelMode.none,
+      });
+
+      // Set to the default, it follows the default again.
+      await tester.tap(find.byKey(const ValueKey('labels-default')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('No labels').last);
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.label_important), findsNothing);
+      expect(find.text('Default (No labels)'), findsNWidgets(2));
+    },
+  );
+
+  testWidgets(
     'given an electronic part analyzed '
     'when it opens on isolating and the starred raw recording is picked '
     'then the instruments list gives way to the playable part',
@@ -95,7 +154,8 @@ void main() {
           initial: _detection.recommended!.instruments.toSet(),
           fast: false,
           status: null,
-          onTranscribe: (chosen, mode) => sent = (chosen, mode),
+          onTranscribe: (chosen, mode, {labels = const {}}) =>
+              sent = (chosen, mode),
           onBack: () {},
           onCancel: () {},
         ),
@@ -159,6 +219,12 @@ void main() {
               steps: 7,
               fraction: 0.25,
               elapsed: Duration(minutes: 2),
+              model: ModelActivityEntity(
+                name: 'SAM Audio large (instrument isolator)',
+                loading: false,
+                gb: 9.84,
+                expectedGb: 11.69,
+              ),
               phases: [
                 TaskPhaseEntity(
                   phase: TaskPhase.isolate,
@@ -190,6 +256,12 @@ void main() {
       expect(find.text('2:00 elapsed · about 6:00 left'), findsOneWidget);
       expect(find.text('11.0 / 16.0 GB'), findsOneWidget);
       expect(find.text('97%'), findsOneWidget);
+      expect(
+        find.text(
+          'SAM Audio large (instrument isolator) working: 9.8G/11.7G of VRAM',
+        ),
+        findsOneWidget,
+      );
     },
   );
 

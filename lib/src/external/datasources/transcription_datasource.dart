@@ -124,6 +124,7 @@ class TranscriptionDatasource {
   ) async {
     final response = await dio.post(
       '/projects/${params.projectId}/clips/${params.clipId}/analyze',
+      data: FormData.fromMap({'detector': params.detector.name}),
       options: _transcribing,
     );
     return InstrumentDetectionModel.fromJson(

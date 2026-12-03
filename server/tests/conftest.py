@@ -77,6 +77,15 @@ class FakePipeline:
         return Transcription(TIMING, parts={"acoustic_piano": scale()})
 
 
+@pytest.fixture(autouse=True)
+def vram_log(tmp_path, monkeypatch):
+    """Model VRAM measured in tests stays out of the real log."""
+    from transcriber.audio.models import _VramLog, models
+
+    monkeypatch.setattr(models, "vram", _VramLog(tmp_path / "vram.json"))
+    return models.vram
+
+
 @pytest.fixture
 def store(tmp_path) -> JobStore:
     return JobStore(tmp_path / "output")
@@ -99,12 +108,18 @@ STYLES = {"electronic": 0.0, "rock_pop": 0.6, "jazz": 0.0, "orchestral": 0.1, "s
 
 
 @pytest.fixture
-def svc(store, pipeline) -> TranscriberService:
+def analyzed() -> list[str]:
+    """The PE-A-Frame size of each analysis."""
+    return []
+
+
+@pytest.fixture
+def svc(store, pipeline, analyzed) -> TranscriberService:
     return TranscriberService(
         store,
         transcribe=pipeline,
         detect_timing=lambda mix: TIMING,
-        analyze=lambda mix: Analysis(list(DETECTED), dict(STYLES)),
+        analyze=lambda mix, size: analyzed.append(size) or Analysis(list(DETECTED), dict(STYLES)),
         unload_when_idle=lambda: None,
     )
 

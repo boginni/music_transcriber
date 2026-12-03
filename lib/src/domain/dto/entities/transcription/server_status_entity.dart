@@ -88,6 +88,9 @@ class TaskProgressEntity {
   /// A model being loaded before the step can run (seconds), if any.
   final String? loadingModel;
 
+  /// The model being loaded or working, with its VRAM.
+  final ModelActivityEntity? model;
+
   /// Progress per phase, in order (only those this task has).
   final List<TaskPhaseEntity> phases;
 
@@ -111,6 +114,7 @@ class TaskProgressEntity {
     required this.elapsed,
     this.partName,
     this.loadingModel,
+    this.model,
     this.phases = const [],
   });
 
@@ -120,5 +124,32 @@ class TaskProgressEntity {
       return null;
     }
     return elapsed * ((1 - fraction) / fraction);
+  }
+}
+
+/// A model the server is loading or running, and the VRAM it takes.
+class ModelActivityEntity {
+  /// With its size: "SAM Audio large (instrument isolator)".
+  final String name;
+  final bool loading;
+
+  /// Loading: its weights in VRAM so far. Working: the server's VRAM.
+  final double gb;
+
+  /// What that came to last time (weights; the peak while working); null
+  /// before it was ever measured.
+  final double? expectedGb;
+
+  const ModelActivityEntity({
+    required this.name,
+    required this.loading,
+    required this.gb,
+    this.expectedGb,
+  });
+
+  /// 4.2G/10G, or 4.2G when nothing is expected yet.
+  String get memory {
+    String g(double v) => '${v.toStringAsFixed(1)}G';
+    return expectedGb == null ? g(gb) : '${g(gb)}/${g(expectedGb!)}';
   }
 }

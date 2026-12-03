@@ -614,5 +614,55 @@
     "isolator_large": "SAM Audio large",
     "isolator_base": "SAM Audio base",
     "isolator_small": "SAM Audio small",
-    "isolator_tooltip": "Which SAM Audio cuts each instrument out when isolating.\nLarge: the cleanest cuts; ~12 GB of VRAM, ~30 s to load.\nBase: ~8 GB, ~20 s to load.\nSmall: ~7 GB, ~15 s to load, about twice as fast."
+    "isolator_tooltip": "Which SAM Audio cuts each instrument out when isolating.\nLarge: the cleanest cuts; ~12 GB of VRAM, ~30 s to load.\nBase: ~8 GB, ~20 s to load.\nSmall: ~7 GB, ~15 s to load, about twice as fast.",
+    "detector_label": "Detector:",
+    "detector_large": "PE-A-Frame large",
+    "detector_base": "PE-A-Frame base",
+    "detector_small": "PE-A-Frame small",
+    "detector_tooltip": "Which PE-A-Frame listens when analyzing a part (which instruments play, what style).\nLarge is the most accurate; base and small load faster and need less VRAM.",
+    "previous_analyses_title": "Already analyzed",
+    "previous_analyses_content": "This part has analyses already: open one, or analyze it again.",
+    "analyze_again": "Analyze again ({detector})",
+    "@analyze_again": {
+        "placeholders": {
+            "detector": {
+                "type": "String"
+            }
+        }
+    },
+    "model_loading_memory": "Loading {model}: {memory} of VRAM",
+    "model_working_memory": "{model} working: {memory} of VRAM",
+    "@model_loading_memory": {
+        "placeholders": {
+            "model": {
+                "type": "String"
+            },
+            "memory": {
+                "type": "String"
+            }
+        }
+    },
+    "@model_working_memory": {
+        "placeholders": {
+            "model": {
+                "type": "String"
+            },
+            "memory": {
+                "type": "String"
+            }
+        }
+    },
+    "labels_default": "Labels for every instrument:",
+    "labels_all": "All chosen instruments",
+    "labels_own": "Only itself",
+    "labels_none": "No labels",
+    "labels_by_default": "Default ({mode})",
+    "labels_tooltip": "What MuScriptor is told when it transcribes each isolated instrument.\nAll chosen instruments: notes that leaked in from another instrument get its name and are dropped.\nOnly itself: every note is written as this instrument.\nNo labels: MuScriptor names notes freely, and all of them go to this instrument.\nEach instrument can differ from this default.",
+    "@labels_by_default": {
+        "placeholders": {
+            "mode": {
+                "type": "String"
+            }
+        }
+    }
 }

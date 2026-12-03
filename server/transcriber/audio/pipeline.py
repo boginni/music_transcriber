@@ -31,6 +31,12 @@ from .timing import Timing, detect_timing
 Engine = Literal["muscriptor", "piano"]
 Separation = Literal["none", "stems", "instruments"]
 Isolator = Literal["large", "base", "small"]  # SAM Audio size
+Detector = Literal["large", "base", "small"]  # PE-A-Frame size
+# What MuScriptor is told when transcribing an isolated cut: every chosen
+# instrument (leaked notes get their own label and are dropped), only the
+# cut's own, or nothing (it labels freely; every note is the cut's).
+Labels = Literal["all", "own", "none"]
+LABEL_MODES: tuple[Labels, ...] = ("all", "own", "none")
 
 MIN_PART_NOTES = 12  # fewer than this is noise, not a part
 MIN_STEM_RMS_RATIO = 0.06  # separated audio quieter than this vs. the mix is bleed
@@ -93,6 +99,12 @@ class Options:
     # cut out instead of detected with separation="instruments".
     hints: tuple[str, ...] = ()
     isolator: Isolator = "large"  # separation="instruments": SAM Audio size
+    # separation="instruments": per instrument, how its cut is labelled
+    # (missing: "all").
+    labels: tuple[tuple[str, Labels], ...] = ()
+
+    def labels_for(self, part: str) -> Labels:
+        return dict(self.labels).get(part, "all")
 
 
 @dataclass
@@ -196,9 +208,19 @@ def _transcribe_cut(
     violin cuts: within 50 ms of an attack 79-82% of notes, against 36-68%).
     It also mislabels real notes, though (on a 6-minute cut, 80 s of violin
     as guitar), so a note it gives to another instrument is only dropped
-    when that instrument's cut is louder at its pitch (see own_notes)."""
+    when that instrument's cut is louder at its pitch (see own_notes).
+
+    That's options.labels "all"; "own" tells it only `part`, "none" nothing,
+    and every note it writes is `part`'s."""
     if options.engine == "piano":
         return engines.piano_notes(cuts[part]), 0
+    mode = options.labels_for(part)
+    if mode != "all":
+        # The cut is taken as all `part`, whatever MuScriptor calls a note.
+        told = [part] if mode == "own" else None
+        heard = engines.muscriptor_notes(cuts[part], options.fast, told)
+        notes = [n for ns in heard.values() for n in ns]
+        return sorted(notes, key=lambda n: (n["onset_time"], n["midi_note"])), 0
     heard = engines.muscriptor_notes(
         cuts[part], options.fast, [part, *(p for p in labels if p != part)]
     )

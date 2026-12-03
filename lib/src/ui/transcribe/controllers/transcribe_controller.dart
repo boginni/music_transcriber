@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../../../domain/dto/entities/transcription/label_mode.dart';
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
@@ -341,7 +342,11 @@ class TranscribeController {
       return;
     }
     final result = await repository.analyzeClip(
-      AnalyzeClipParamsEntity(projectId: choice.project.id, clipId: clip.id),
+      AnalyzeClipParamsEntity(
+        projectId: choice.project.id,
+        clipId: clip.id,
+        detector: optionsStore.detector,
+      ),
     );
     if (_cancelled(result, before: TranscribeState.project(choice))) {
       return;
@@ -447,8 +452,9 @@ class TranscribeController {
   /// [separation] becomes the options bar's too.
   Future<void> transcribeChosen(
     Set<String> chosen,
-    SeparationMode separation,
-  ) async {
+    SeparationMode separation, {
+    Map<String, LabelMode> labels = const {},
+  }) async {
     final state = store.state;
     if (state is! TranscribeChoosingState) {
       return;
@@ -458,7 +464,10 @@ class TranscribeController {
     await _transcribeClip(
       state.choice,
       state.clip,
-      options.withHints(_inDetectionOrder(chosen, state.detection)),
+      options.withHints(
+        _inDetectionOrder(chosen, state.detection),
+        labels: separation == SeparationMode.instruments ? labels : const {},
+      ),
       analysisId: state.detection.id,
       before: state,
     );

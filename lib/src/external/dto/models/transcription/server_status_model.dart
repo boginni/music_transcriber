@@ -25,6 +25,15 @@ class ServerStatusModel extends ServerStatusEntity {
               stage: TaskStage.fromJson(task['stage']),
               partName: task['part_name'] as String?,
               loadingModel: task['loading'] as String?,
+              model: switch (task['model']) {
+                final Map<String, dynamic> m => ModelActivityEntity(
+                  name: m['name'] as String,
+                  loading: m['loading'] as bool? ?? false,
+                  gb: (m['gb'] as num? ?? 0).toDouble(),
+                  expectedGb: (m['expected_gb'] as num?)?.toDouble(),
+                ),
+                _ => null,
+              },
               phases: [
                 for (final p
                     in (task['phases'] as List? ?? const [])

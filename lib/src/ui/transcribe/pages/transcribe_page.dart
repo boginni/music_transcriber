@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/gpu_status_component.dart';
@@ -180,6 +181,27 @@ class _TranscribePageState extends State<TranscribePage> {
     TranscribeTranscribingState() => true,
     _ => false,
   };
+
+  /// Analyzes [range], unless the user opens one of its earlier analyses.
+  Future<void> _analyze(ProjectEntity project, ClipEntity range) async {
+    final previous = analysesOfRange(project, range);
+    if (previous.isEmpty) {
+      return controller.analyzeClip(range);
+    }
+    final answer = await askPreviousAnalysis(
+      context,
+      previous: previous,
+      detector: detectorLabel(context, controller.optionsStore.detector),
+    );
+    switch (answer) {
+      case null:
+        return;
+      case (open: final analysis?):
+        return controller.openAnalysis(analysis);
+      case (open: null):
+        return controller.analyzeClip(range);
+    }
+  }
 
   String? get _projectTitle => switch (store.state) {
     TranscribeProjectState(:final choice) ||
@@ -369,7 +391,7 @@ class _TranscribePageState extends State<TranscribePage> {
             onSkip: player.skip,
             onSeek: player.seek,
             onPlayClip: (clip) => player.playRange(clip.start, clip.end),
-            onAnalyze: controller.analyzeClip,
+            onAnalyze: (range) => _analyze(choice.project, range),
             onTranscribeRaw: controller.transcribeRaw,
           ),
         ),

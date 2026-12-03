@@ -129,6 +129,14 @@ class TranscribeProgressComponent extends StatelessWidget {
           Text('${(task.fraction * 100).round()}%'),
         ],
       ),
+      if (task.model case final model?)
+        Text(
+          key: const ValueKey('model-activity'),
+          model.loading
+              ? l10n.model_loading_memory(model.name, model.memory)
+              : l10n.model_working_memory(model.name, model.memory),
+          style: context.textTheme.bodySmall,
+        ),
       // One bar per phase (isolating, transcribing), or one for the task.
       if (task.phases.isEmpty)
         LinearProgressIndicator(
