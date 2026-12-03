@@ -1,0 +1,160 @@
+# CLAUDE.md
+
+Rules for changing code in this repository. Architecture and setup: `README.md` (app) and `server/README.md` (server). Goals and scope: `docs/vision.md`; read it before proposing features, and ask before crossing its out-of-scope list.
+
+## Project
+
+Music Transcriber turns a recording into sheet music you can play back, check by ear and clean up. All the AI runs locally on the user's NVIDIA GPU. It has two parts:
+- **The Flutter app** (repo root): Clean Architecture (`domain` / `external` / `ui`) plus a Dart workspace in `packages/`. Built and tested only on Linux desktop.
+- **`server/`**: a Python FastAPI server (uv) that runs the models (SAM Audio, Demucs, PE-A-Frame, MuScriptor) and turns notes into a score.
+
+Domain vocabulary is **English**, with music terms (`part`, `clip`, `staff`, `bar`, `isolator`, `stem`); name new identifiers in the language of their neighbours.
+
+## Existing code is the standard, read with context
+
+The hand-written base (`ui/app`, `ui/shell`, `ui/home`, `ui/history`, `ui/splash`, `domain`, `external` outside transcription/lab, and `packages/`) is the reference. **`ui/transcribe`, `ui/lab` and their domain/external counterparts, and most of `server/`, were grown quickly during a proof of concept and are due for refactoring: don't copy their patterns** (mutable controllers, large pages, doc comments everywhere, prefixed l10n keys).
+- When a pattern conflicts with these rules or doesn't fit the need, point it out instead of quietly repeating or diverging from it.
+- **Making later refactoring easy is the goal.** When it's unclear how something will scale, build it to come apart easily: small pieces, constructor-injected dependencies, nothing tangled with other features.
+- Don't start unrequested refactors. Suggest them and let the user decide.
+
+## Commands
+
+```bash
+# App
+flutter pub get
+flutter analyze
+flutter test                      # 3 known failures: the old template goldens (shorten_url_list_tile, home_page)
+flutter run -d linux --dart-define-from-file=.env
+cd packages/app_l10n && flutter gen-l10n
+
+# Server
+cd server && uv run uvicorn transcriber.api:app --port 8765
+cd server && uv run pytest -q -p no:warnings   # no GPU needed
+cd server && uvx ruff check transcriber tests  # --fix for import order
+```
+
+Verify with `flutter analyze` and the tests; say when a change isn't exercised by tests. Run the Python tests and ruff for every server change.
+
+## Layer rules (non-negotiable)
+
+- `ui` imports only `domain` and workspace packages, never `external/`. Sole exception: `ui/app/app_dependencies.dart` (composition root).
+- `domain` never imports `external/` or `ui/`.
+- `external` implements domain contracts and is the only layer touching SDKs and I/O (Dio, file system, `Process`/PipeWire, clipboard…). Static/singleton SDK calls go behind a class.
+- Constructor parameters are interface types, never `*Impl`.
+
+## Platform
+
+- Linux desktop is the only target for now (see `docs/vision.md`). `dart:io` and platform-specific code are allowed **only inside `external/` datasources**; platform checks and `dart:io` types never leak into `domain` or `ui`.
+
+## Workspace packages (`packages/`)
+
+Each package is built to be **exported to another project as is**.
+
+| Package | Holds | Depends on |
+| --- | --- | --- |
+| `error_handler_with_result` | `Result<T>`, `Failure` hierarchy | — |
+| `custom_go_router` | Typed routes over `go_router` | — |
+| `app_l10n` | Strings (`.arb`) and `context.l10n` | — |
+| `app_assets` | Images, fonts and other assets | — |
+| `app_design_system` | Design-system widgets | `app_assets` |
+
+- A package never imports the app (`package:music_transcriber/...`) or another package's `lib/src`. Edges only along the table; keep the graph shallow and acyclic and justify new edges.
+- Each package is complete: own `pubspec.yaml` (`resolution: workspace`), `README.md`, `CHANGELOG.md`, barrel file `lib/<package>.dart`, and code generation run from inside it. Several packages still lack a `CHANGELOG.md`; add one when touching them.
+- Reusable-outside-the-app things (strings, assets, generic widgets, infrastructure) belong in packages; app business logic stays in `lib/`.
+- Use the packages: UI text goes in **both** `packages/app_l10n/lib/src/l10n/intl_en.arb` and `intl_pt.arb` via `context.l10n.<key>` (no hard-coded strings); assets go in `app_assets`, not the app `pubspec.yaml`; prefer design-system components and theme values over inline ones.
+- **Strings (l10n):**
+  - Name each key after its English text, written out literally in snake_case (`url_cannot_be_empty`, `sent_url_is_invalid`). "Could not load saved scores" → `could_not_load_saved_scores`, not `library_load_error`. Prefixed keys such as `lab_*`, `engine_label` or `delete_score_title` are legacy; never copy them.
+  - Use `x`, `y`, `z`, `w` for variables, in that order, both in the key and in the placeholder: "Bar {x}" → `bar_x`; "{x} of {y} notes" → `x_of_y_notes`.
+  - For long texts, keep the key literal but shorten it: keep the words that identify the text and drop filler. Add a suffix such as `_title` or `_message` only when the same text needs two keys.
+  - **Automate it:** the agent may move any hard-coded UI string in its own diff into both `.arb` files and run `flutter gen-l10n` without asking.
+- Don't extract new packages unasked. Suggest it when it clearly fits.
+
+## Required patterns
+
+### Repository chain
+```
+domain/repositories/x_repository.dart       abstract interface class XRepository { Future<Result<T>> ... }
+external/datasources/x_datasource.dart      class XDatasource { Future<T> ... }   // throws
+external/repositories/x_repository_impl.dart  try { return Result.success(await datasource.m()); } catch (e, s) { return Result.failureFromCatch(e, s); }
+```
+- Entities and params live in `domain/dto/entities` and `domain/dto/params`; JSON parsing lives in `external/dto/models` (`XModel` → `XEntity`).
+- **Datasources are the backend:** all I/O (HTTP to the server, files, audio output, SDKs) happens there and nowhere else.
+- **Repositories own business logic and composition** and may combine many datasources into one object (`AudioRepositoryImpl`).
+- When a controller combines several repositories to build one thing, weigh (case by case) a single repository returning the finished object.
+- New failures extend `Failure` and set `isFatal`: domain ones in `domain/`, HTTP ones in `external/architecture/` (`data_failures.dart`).
+
+### UI feature
+Layout per feature: `ui/<feature>/<feature>_route.dart`, `controllers/`, `pages/`, `components/` (reference: `ui/history`, `ui/home`).
+- `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`HomeStore`, `ShortenHistoryStore`).
+- **The store holds all state** that affects what's shown (tabs, form values, toggles, expanded items, data). `StatefulWidget`s hold only framework plumbing (animation/scroll/text controllers, focus nodes) driven from store values, so any widget can be shown in any state by injecting a store.
+- **Controllers are `const`, stateless plain classes** (`HomeController`): only `final` injected dependencies (repositories positional, stores as `required` named, child controllers). No mutable fields, `late`, caches, flags, timers or subscriptions. They set `store.state` and nothing else UI-related.
+- On failure: `store.state = XStoreState.failure(result.failure); result.failure.throwError();`. Never swallow errors; the global handler reports them.
+- `XPage` is a `StatefulWidget` that calls `controller.init()` in a post-frame callback, then switches exhaustively over the state (`ValueListenableBuilder` / `ListenableBuilder`), one component per state (`shorten_history_<state>_component.dart`).
+- Widgets for one feature go in its `components/`; design-system ones in `packages/app_design_system`.
+- Naming: `XComponent` is a page section owned by that page (`HomeHeaderComponent`); `XWidget` is a small reusable piece. Role suffixes `_dialog`, `_tile`, `_modal`, `_builder` stay.
+
+### Routing
+Every screen must open from a URL alone, like a web app.
+- Inputs are primitives in path/query params. Never feed a screen objects via `extra`, constructors or globals. Detail screens take an **id** and load in their controller.
+- `getRouteFromParams` rebuilds the full route from params only. Params are nullable and parsed leniently (`int.tryParse(params['id'] ?? '')`).
+- **Expect missing or invalid params.** `hasValidParams` is never called by the router, so every screen that takes params must cope: the controller sets a failure state and throws, or (better, when it fits) a dedicated invalid-params state.
+- Each feature has `XRouteConfig extends AppRouteConfig` (static `basePath`, `hasValidParams`, `getRouteFromParams`) and `XRoute extends AppRoute` (`toPath`, `toScreen`), registered in `ui/app/app_routes.dart`. The route builds the stores and controllers (`ShellRoute`, `HistoryRoute`).
+- Navigate with typed routes (`context.goToRoute(XRoute(...))`, `context.pushRoute(...)`), never raw paths.
+
+### Dependency injection
+- Register datasources and repositories in `AppDependencies._init` as `registerFactory<Interface>(() => Impl(i.get(), ...))`, grouped with `// --` separators. Never controllers or stores (except app-wide `AppStore`); routes build those.
+- Debug/mock variants are chosen at registration by an `Environment` flag, never `if (mock)` inside production classes.
+- **Scoped containers:** a route group can own a `GetIt.asNewInstance()` container (`ui/shell/shell_dependencies.dart`) for things shared only within it. New contexts with shared state get `<context>_dependencies.dart` next to their routes file.
+- **Locator-resolved dependencies are positional, interface-typed params** in every layer: `ShortenUrlRepositoryImpl(i.get())`, `HomeController(AppDependencies.get(), AppDependencies.get(), store: store, ...)`. Everything the caller builds or chooses (stores, child controllers, `appController`, route params) is `required` named.
+- **Only routes use a service locator.** Exceptions: the containers' own registration and bootstrap in `main.dart`. Deeper dependencies are passed through constructors from the route.
+
+### Configuration
+- Compile-time only, via `Environment` (`String/bool.fromEnvironment`) fed by `--dart-define-from-file=.env`. New keys go in `.env` and `example.env`. The server URL is `TRANSCRIBER_URL`.
+
+### Tests
+- Mirror `lib/` under `test/src/`. Name tests `given ... when ... then ...` (Dart) and `test_given_..._then_...` (Python).
+- Widget tests inject fake repositories and stores; no real server or GPU. Server tests use fakes for the models (`server/tests/`).
+- Visual checks may render scratch goldens outside the repo; don't commit new goldens unasked.
+
+## Server (`server/`)
+
+Layers, outside in; each calls only the ones below it (`server/README.md` has the table):
+- `api.py`: HTTP only — form fields in, status codes out, no logic.
+- `service.py` (and `lab.py`'s service): the use cases.
+- `jobs.py`, `projects.py`, `history.py`: typed state and the folders on disk.
+- `audio/` (models and DSP), `notation/` (notes → staves → JSON/MusicXML/MIDI), `sheet.py` (job → JSON the app parses).
+- GPU work runs under `gpu_lock` and reports through `progress`; models load through `models.use(...)` so they can be unloaded when idle.
+- Style: ruff (`E F W I B UP`, line length 100), typed dataclasses over dicts, small functions. New dependencies go through `uv add`, never pip.
+- API changes are contract changes: update the app's datasource, model and tests in the same change.
+
+## Code style
+
+- Follow `analysis_options.yaml` (relative imports, single quotes, trailing commas, `prefer_final_locals`, `unawaited_futures`, no `print`).
+- **No `///` doc comments, Python docstrings or explanatory comments**, except for something truly non-obvious (a model quirk, a measured threshold, a workaround).
+- Small single-purpose classes; split rather than grow. Prefer `const` constructors and immutable state.
+
+## Coupling and duplication
+
+A guide, not a rule: don't duplicate or extract by reflex. Validated code (a page, a datasource, a feature folder) should be liftable and copyable with little untangling.
+- **Duplicate rather than tie together.** When two segments need the same few lines, copying is often better than a shared helper both now depend on.
+- **Extract only with a real purpose:** a meaningful named operation, hidden complexity, or a true single point of change.
+- **No webs of calls:** no features reaching into each other's controllers, stores or components. Dependencies flow one way, through constructors. Existing code breaks this (`ui/history` imports `ui/home/controllers/shorten_history_store.dart`); don't repeat it: copy, or point out that it belongs in a shared place.
+- **Share what must have one source of truth** (domain contracts, `Result`/`Failure`, routing, design system, the server's JSON formats) in a domain contract or a package, never via a helper borrowed from another feature.
+
+## Music, models and measurements
+
+- **Measure before keeping.** A change to isolation, transcription or cleanup is a guess until it's tested on the reference cases (`docs/tuning-ideas.md`). The ear-verified violin parts of *Reanimate* and *VACANT INTERFERENCE* must never get worse.
+- Keep the three questions separate: what the isolator is told to look for, what instrument is really there, and how it's written and played.
+- Nothing destructive: derived audio keeps its source, note edits are versions.
+
+## Don't touch without asking
+
+- `.env`, model weights and caches (`~/.cache/huggingface`, `server/models/`).
+- `server/output/`: the user's recordings, jobs and lab experiments. Copyrighted audio never enters git or leaves the machine.
+- Version in `pubspec.yaml` and `server/pyproject.toml`.
+- `docs/vision.md` scope decisions.
+
+## Git
+
+- Branches: `main`, `dev` (work happens on `dev`).
+- **Commit only when the current request asks for it.**
