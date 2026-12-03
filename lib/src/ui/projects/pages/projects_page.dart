@@ -64,7 +64,10 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_project,
-      content: context.l10n.x_its_recording_and_all_its_detections_will_be_removed(project.title),
+      content: context.l10n
+          .x_its_recording_and_all_its_detections_will_be_removed(
+            project.title,
+          ),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );

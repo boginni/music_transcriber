@@ -17,11 +17,9 @@ import '../dto/models/transcription/transcription_job_model.dart';
 import '../dto/params/transcription/transcription_params_model.dart';
 import '../interceptors/dio_failure_handling_interceptor.dart';
 
-/// The local transcription server's API (see server/transcriber/api.py).
 class TranscriptionDatasource {
   final Dio dio;
 
-  /// Prefix for the file paths the server answers with.
   final String baseUrl;
 
   const TranscriptionDatasource(this.dio, {required this.baseUrl});

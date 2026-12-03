@@ -1,6 +1,5 @@
 import '../../../../domain/dto/entities/transcription/score_entity.dart';
 
-/// Parses the server's `score` (see server/pipeline/notation.py).
 class ScoreModel extends ScoreEntity {
   const ScoreModel({
     required super.sharps,
@@ -68,7 +67,7 @@ class ScoreElementModel extends ScoreElementEntity {
     required super.notes,
   });
 
-  /// [barStart]: quarter notes from the start of the score to its bar.
+  // barStart: quarter notes from the start of the score to its bar.
   factory ScoreElementModel.fromJson(
     Map<String, dynamic> json, {
     required int barStart,
@@ -98,7 +97,7 @@ class ScoreNoteModel extends ScoreNoteEntity {
     required super.tie,
   });
 
-  /// `[step, octave, alter, accidental, tie]`.
+  // `[step, octave, alter, accidental, tie]`.
   factory ScoreNoteModel.fromJson(List<dynamic> json) {
     return ScoreNoteModel(
       step: json[0] as int,

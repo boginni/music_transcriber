@@ -2,16 +2,12 @@ import 'dart:math' as math;
 
 import '../../../../domain/dto/entities/transcription/score_entity.dart';
 
-/// Where everything of a [ScoreEntity] goes at a given width. All lengths are in
-/// pixels; [sp] (one staff space, the gap between two staff lines) sets the
-/// zoom. Pure geometry, so it is computed once per width and drawn many times.
+// Where everything of a ScoreEntity goes at a given width. All lengths are in
+// pixels; sp (one staff space, the gap between two staff lines) sets the
+// zoom. Pure geometry, so it is computed once per width and drawn many times.
 class ScoreLayout {
   ScoreLayout._(this.score, this.sp, this.width, this.systems);
 
-  /// Lays [score] out in lines ("systems") of whole bars that fill [width].
-  /// With [noteNames], each staff gets room for the notes' names. With
-  /// [singleLine], every bar goes on one line at its natural width (the
-  /// horizontal view) and [width] is ignored.
   factory ScoreLayout.compute(
     ScoreEntity score,
     double width, {
@@ -68,7 +64,6 @@ class ScoreLayout {
 
   double get height => systems.isEmpty ? 0 : systems.last.bottom;
 
-  /// The system playing at [quarters], or -1 before the first.
   int systemAt(double quarters) {
     var lo = 0;
     var hi = systems.length - 1;
@@ -86,8 +81,6 @@ class ScoreLayout {
   }
 }
 
-/// Where a staff's note names go: above it, or below the lower staff of a
-/// grand staff (so its names don't sit under the upper staff's notes).
 class NameBand {
   const NameBand({
     required this.top,
@@ -100,7 +93,6 @@ class NameBand {
   final bool below;
 }
 
-/// One line of music: every staff, for bars [firstBar, endBar).
 class SystemLayout {
   SystemLayout({
     required this.firstBar,
@@ -120,45 +112,34 @@ class SystemLayout {
     this.nameBands,
   });
 
-  /// Per staff, the band its note names go in (null: no names on it);
-  /// null without note names.
   final List<NameBand?>? nameBands;
 
   final int firstBar;
   final int endBar;
 
-  /// Y of this system within the whole score, and its height.
   final double top;
   final double height;
   double get bottom => top + height;
 
-  /// Y of each staff's top line, relative to [top].
   final List<double> staffTops;
 
-  /// Where staff lines start (after the labels) and where the clef goes.
   final double headerX;
 
-  /// Where the first bar starts (after clef, key and time signature).
   final double musicX;
   final double right;
 
-  /// X of the bar line closing each bar.
   final List<double> barLines;
 
-  /// Every onset on this line, in time order: (quarters, x of the noteheads).
+  // Every onset on this line, in time order: (quarters, x of the noteheads).
   final List<(double, double)> slots;
 
-  /// Per staff, its notes and rests in time order.
   final List<List<ElementLayout>> elements;
 
-  /// Whether this is the first line (it shows the time signature).
   final bool first;
 
-  /// Score positions (quarter notes) this line covers.
   final double startQ;
   final double endQ;
 
-  /// X of the playback cursor at [quarters], gliding between onsets.
   double cursorX(double quarters) {
     if (slots.isEmpty) return musicX;
     var i = 0;
@@ -171,7 +152,6 @@ class SystemLayout {
     return x0 + (x1 - x0) * ((quarters - q0) / (q1 - q0)).clamp(0, 1);
   }
 
-  /// The onset closest to [x] (for click-to-seek), in quarters.
   double? quartersNear(double x) {
     double? best;
     var bestDx = double.infinity;
@@ -196,16 +176,14 @@ class ElementLayout {
 
   final ScoreElementEntity element;
 
-  /// Center of the (undisplaced) noteheads, or of the rest.
   final double x;
   final List<HeadLayout> heads;
   final bool stemUp;
 
-  /// Where ties leaving this element end: the next element's x, or the end
-  /// of the line when it is on the next one.
+  // Where ties leaving this element end: the next element's x, or the end
+  // of the line when it is on the next one.
   double? tieToX;
 
-  /// The tie arriving at this element starts on the previous line.
   bool tieFromPreviousLine = false;
 }
 
@@ -214,19 +192,18 @@ class HeadLayout {
 
   final ScoreNoteEntity note;
 
-  /// Half-spaces above the staff's bottom line.
+  // Half-spaces above the staff's bottom line.
   final int position;
 
-  /// Sideways shift (chords with seconds put one head on the other side).
+  // Sideways shift (chords with seconds put one head on the other side).
   final double dx;
 
-  /// 0 = right next to the notehead, 1 = one column further left, ...
+  // 0 = right next to the notehead, 1 = one column further left, ...
   final int accidentalColumn;
 }
 
 // --------------------------------------------------------------- internals
 
-/// Spacing rules, in staff spaces.
 abstract final class Spacing {
   static const labelWidth = 6.0;
   static const clef = 3.6;
@@ -242,7 +219,7 @@ abstract final class Spacing {
   static const stem = 3.5;
   static const headWidth = 1.3;
 
-  /// Room after an onset whose shortest note lasts [quarters].
+  // Room after an onset whose shortest note lasts quarters.
   static double after(double quarters) => 1.5 + 2.2 * math.sqrt(quarters);
 }
 
@@ -251,7 +228,7 @@ class _Bar {
 
   final int index;
 
-  /// Offset in bar (quarters) -> natural room before (accidentals) and after.
+  // Offset in bar (quarters) -> natural room before (accidentals) and after.
   final Map<double, (double, double)> onsets;
   final double naturalWidth;
 }
@@ -263,7 +240,6 @@ class _Metrics {
   final double sp;
   final bool noteNames;
 
-  /// One row of note names.
   static const nameRow = 1.25;
 
   double headerWidth({required bool first}) =>
@@ -295,10 +271,6 @@ class _Metrics {
     return _Bar(b, onsets, natural);
   }
 
-  /// Vertical room a staff needs above its top line and below its bottom line
-  /// for the notes in [bars].
-  /// Room above and below a staff for its notes in [bars], plus the note
-  /// names' height when they are on (0: none to write).
   (double, double, double) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
     var hi = 8;
     var lo = 0;
@@ -323,7 +295,6 @@ class _Metrics {
     );
   }
 
-  /// The lower staff of each grand staff: its names go below it.
   Set<int> get _namesBelow => {
     for (final g in score.groups)
       if (g.length > 1) g.last,
@@ -482,7 +453,6 @@ class _Metrics {
     );
   }
 
-  /// Points every tie at the note it ends on, also across lines.
   void linkTies(List<SystemLayout> systems) {
     for (var s = 0; s < score.staves.length; s++) {
       ElementLayout? prev;

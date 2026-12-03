@@ -30,7 +30,6 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     );
   }
 
-  /// Form fields of `POST /projects/{id}/clips/{c}/transcribe`.
   Map<String, dynamic> toJson() {
     return {
       'engine': engine.name,

@@ -107,7 +107,9 @@ class TrackStripWidget extends StatelessWidget {
                     IconButton(
                       key: ValueKey('eye-${track.id}'),
                       visualDensity: VisualDensity.compact,
-                      tooltip: shown ? l10n.hide_on_the_sheet : l10n.show_on_the_sheet,
+                      tooltip: shown
+                          ? l10n.hide_on_the_sheet
+                          : l10n.show_on_the_sheet,
                       onPressed: () => onShow?.call(!shown),
                       icon: Icon(
                         shown

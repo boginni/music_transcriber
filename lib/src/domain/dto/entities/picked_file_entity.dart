@@ -1,4 +1,3 @@
-/// A file the user picked on the device.
 class PickedFileEntity {
   final String path;
   final String name;

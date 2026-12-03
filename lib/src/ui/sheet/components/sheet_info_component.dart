@@ -84,7 +84,10 @@ class SheetInfoComponent extends StatelessWidget {
               ),
           ],
         ),
-        Text(l10n.click_anywhere_on_the_sheet_to_play, style: context.textTheme.bodySmall),
+        Text(
+          l10n.click_anywhere_on_the_sheet_to_play,
+          style: context.textTheme.bodySmall,
+        ),
       ],
     );
   }

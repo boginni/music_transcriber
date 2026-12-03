@@ -7,12 +7,10 @@ abstract interface class DeviceRuntimeRepository {
 
   Future<Result<String?>> getClipboardData();
 
-  /// Lets the user pick a file with one of [extensions]; null if cancelled.
   Future<Result<PickedFileEntity?>> pickFile({
     required String label,
     required List<String> extensions,
   });
 
-  /// Opens [url] in the system's default app (browser, audio player...).
   Future<Result<void>> openExternally(String url);
 }

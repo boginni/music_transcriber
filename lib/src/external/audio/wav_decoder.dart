@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Minimal WAV reader for what the server produces: PCM 16-bit at
-/// [expectedRate]. Returns interleaved stereo; mono is duplicated.
+// Minimal WAV reader for what the server produces: PCM 16-bit at
+// expectedRate. Returns interleaved stereo; mono is duplicated.
 Int16List decodeWav(Uint8List bytes, {int expectedRate = 44100}) {
   final data = ByteData.sublistView(bytes);
   String tag(int at) => String.fromCharCodes(bytes.sublist(at, at + 4));

@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 
 import '../audio/wav_decoder.dart';
 
-/// Recordings the transcription server serves (mix, separated stems).
 class RecordingDatasource {
   final Dio dio;
 

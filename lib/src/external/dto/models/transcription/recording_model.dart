@@ -3,7 +3,6 @@ import '../../../../domain/dto/entities/transcription/recording_entity.dart';
 Duration _seconds(num value) =>
     Duration(microseconds: (value * 1000000).round());
 
-/// `POST /recordings` and `POST /jobs/{id}/recording`.
 class RecordingModel extends RecordingEntity {
   const RecordingModel({
     required super.id,
@@ -13,7 +12,6 @@ class RecordingModel extends RecordingEntity {
     required super.url,
   });
 
-  /// [baseUrl] prefixes the server's path to the audio.
   factory RecordingModel.fromJson(
     Map<String, dynamic> json, {
     required String baseUrl,
@@ -33,7 +31,7 @@ class RecordingModel extends RecordingEntity {
 class ClipModel extends ClipEntity {
   const ClipModel({required super.start, required super.end});
 
-  /// `[start, end]` in seconds, or null (all of the recording).
+  // `[start, end]` in seconds, or null (all of the recording).
   static ClipEntity? fromJson(Object? json) {
     if (json is! List || json.length != 2) {
       return null;
@@ -44,7 +42,6 @@ class ClipModel extends ClipEntity {
     );
   }
 
-  /// Form fields `start` and `end`, in seconds.
   static Map<String, String> toForm(ClipEntity clip) => {
     'start': (clip.start.inMilliseconds / 1000).toString(),
     'end': (clip.end.inMilliseconds / 1000).toString(),

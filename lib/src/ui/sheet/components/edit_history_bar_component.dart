@@ -5,8 +5,6 @@ import 'package:intl/intl.dart';
 import '../../../domain/dto/entities/transcription/history_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 
-/// The post-processing steps to run on the sheet's notes (each saves a new
-/// version), undo, and the history of versions.
 class EditHistoryBarComponent extends StatelessWidget {
   const EditHistoryBarComponent({
     super.key,
@@ -24,7 +22,6 @@ class EditHistoryBarComponent extends StatelessWidget {
   final List<StepEntity> steps;
   final bool enabled;
 
-  /// A step's id and, for one with a setting, the value chosen.
   final void Function(String id, double? value) onStep;
   final ValueChanged<int> onRestore;
   final VoidCallback onUndo;
@@ -66,7 +63,9 @@ class EditHistoryBarComponent extends StatelessWidget {
             ),
           const SizedBox(width: 8),
           IconButton(
-            tooltip: parent == null ? null : l10n.undo_back_to_version_x(parent),
+            tooltip: parent == null
+                ? null
+                : l10n.undo_back_to_version_x(parent),
             onPressed: enabled && parent != null ? onUndo : null,
             icon: const Icon(Icons.undo),
           ),
@@ -91,7 +90,6 @@ class EditHistoryBarComponent extends StatelessWidget {
   }
 }
 
-/// A step's name in the user's language (the server's for unknown ones).
 String stepName(BuildContext context, String id, [String? fallback]) =>
     switch (id) {
       VersionEntity.transcription => context.l10n.transcription,
@@ -102,16 +100,17 @@ String stepName(BuildContext context, String id, [String? fallback]) =>
       _ => fallback ?? id,
     };
 
-String stepDescription(BuildContext context, StepEntity step) =>
-    switch (step.id) {
-      'merge_restrikes' => context.l10n.a_note_that_ends_and_starts_again_at_once,
-      'remove_doubled' => context.l10n.a_note_two_parts_play_at_the_same_moment,
-      'remove_quiet' => context.l10n.removes_notes_much_quieter_than_the_loud_notes,
-      'remove_strays' => context.l10n.removes_notes_far_above_or_below,
-      _ => step.description,
-    };
+String stepDescription(
+  BuildContext context,
+  StepEntity step,
+) => switch (step.id) {
+  'merge_restrikes' => context.l10n.a_note_that_ends_and_starts_again_at_once,
+  'remove_doubled' => context.l10n.a_note_two_parts_play_at_the_same_moment,
+  'remove_quiet' => context.l10n.removes_notes_much_quieter_than_the_loud_notes,
+  'remove_strays' => context.l10n.removes_notes_far_above_or_below,
+  _ => step.description,
+};
 
-/// [value] in the setting's terms: "24 dB quieter", "2.5 octaves away".
 String stepSettingValue(BuildContext context, StepEntity step, double value) {
   final text = value == value.roundToDouble()
       ? value.round().toString()
@@ -123,7 +122,6 @@ String stepSettingValue(BuildContext context, StepEntity step, double value) {
   };
 }
 
-/// Chooses a step's setting, then runs it.
 class StepSettingDialog extends StatefulWidget {
   const StepSettingDialog({
     super.key,
@@ -186,7 +184,6 @@ class _StepSettingDialogState extends State<StepSettingDialog> {
   }
 }
 
-/// Every version, newest first: what made it, what changed, restore.
 class HistoryDialog extends StatelessWidget {
   const HistoryDialog({
     super.key,
@@ -231,7 +228,10 @@ class HistoryDialog extends StatelessWidget {
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
           children: [
-            Text(l10n.each_clean_up_step_saves_a_new_version, style: context.textTheme.bodySmall),
+            Text(
+              l10n.each_clean_up_step_saves_a_new_version,
+              style: context.textTheme.bodySmall,
+            ),
             const SizedBox(height: 8),
             Flexible(
               child: ListView(

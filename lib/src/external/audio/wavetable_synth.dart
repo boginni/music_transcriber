@@ -1,13 +1,13 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// A small wavetable synthesizer: turns a part's notes into audio on the
-/// device, so trying another instrument is instant and needs no server.
-/// Pure Dart: run it off the UI isolate (see SynthDatasource).
-///
-/// Each instrument is a harmonic recipe (one cycle of its waveform) plus an
-/// envelope: plucked/struck sounds fade and get duller, bowed/blown ones hold
-/// and may get vibrato. It's a sketch of the instrument, not a sample.
+// A small wavetable synthesizer: turns a part's notes into audio on the
+// device, so trying another instrument is instant and needs no server.
+// Pure Dart: run it off the UI isolate (see SynthDatasource).
+//
+// Each instrument is a harmonic recipe (one cycle of its waveform) plus an
+// envelope: plucked/struck sounds fade and get duller, bowed/blown ones hold
+// and may get vibrato. It's a sketch of the instrument, not a sample.
 class Patch {
   const Patch({
     required this.harmonics,
@@ -21,22 +21,19 @@ class Patch {
     this.gain = 1,
   });
 
-  /// Amplitude of harmonic 1, 2, 3, ...
   final List<double> harmonics;
   final double attack;
 
-  /// Time to fall from the attack peak to [sustain].
   final double decay;
   final double sustain;
   final double release;
 
-  /// Plucked/struck: seconds for a held note to fade to ~1/e (0 = holds).
+  // Plucked/struck: seconds for a held note to fade to ~1/e (0 = holds).
   final double fade;
 
-  /// Plucked/struck: seconds for the upper harmonics to die away (0 = never).
+  // Plucked/struck: seconds for the upper harmonics to die away (0 = never).
   final double dullAfter;
 
-  /// Vibrato depth in semitones (after the note has settled).
   final double vibrato;
   final double gain;
 }
@@ -93,7 +90,6 @@ const _reed = Patch(
   gain: 0.75,
 );
 
-/// General MIDI programs the app offers, with the patch that plays each.
 final Map<int, (String, Patch)> instruments = {
   0: ('Grand Piano', _piano),
   4: (
@@ -389,7 +385,7 @@ final Map<int, (String, Patch)> instruments = {
 Patch patchFor(int program) =>
     (instruments[program] ?? instruments[_nearest(program)]!).$2;
 
-/// Closest offered program (GM groups instruments by family in blocks of 8).
+// Closest offered program (GM groups instruments by family in blocks of 8).
 int _nearest(int program) => instruments.keys.reduce(
   (a, b) => (a - program).abs() <= (b - program).abs() ? a : b,
 );
@@ -397,8 +393,8 @@ int _nearest(int program) => instruments.keys.reduce(
 const sampleRate = 44100;
 const _tableSize = 2048;
 
-/// One cycle of [harmonics], keeping only those below [maxHarmonic] (so high
-/// notes don't alias), normalized to peak 1.
+// One cycle of harmonics, keeping only those below maxHarmonic (so high
+// notes don't alias), normalized to peak 1.
 Float32List _table(List<double> harmonics, int maxHarmonic) {
   final t = Float32List(_tableSize);
   final n = math.min(harmonics.length, maxHarmonic);
@@ -421,8 +417,6 @@ Float32List _table(List<double> harmonics, int maxHarmonic) {
   return t;
 }
 
-/// Renders [notes] (flat: start_s, end_s, midi, start_s, ...) with [program]
-/// to interleaved stereo 16-bit PCM at [sampleRate].
 Int16List synthesize(Float64List notes, int program) {
   final patch = patchFor(program);
   var lastEnd = 0.0;

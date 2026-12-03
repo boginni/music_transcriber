@@ -4,7 +4,6 @@ import '../../../../domain/dto/entities/transcription/model_size.dart';
 Duration _seconds(Object? v) =>
     Duration(microseconds: ((v! as num) * 1e6).round());
 
-/// `GET /lab` items.
 class LabExperimentSummaryModel extends LabExperimentSummaryEntity {
   const LabExperimentSummaryModel({
     required super.id,
@@ -36,7 +35,6 @@ class LabExperimentSummaryModel extends LabExperimentSummaryEntity {
       );
 }
 
-/// `GET /lab/{id}`; file paths made absolute with the server's URL.
 class LabExperimentModel extends LabExperimentEntity {
   const LabExperimentModel({
     required super.id,

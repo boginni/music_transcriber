@@ -1,6 +1,3 @@
-/// Sizes of the AI models that can be chosen: PE-A-Frame (which instruments
-/// play) and SAM Audio (cutting each one out). Large is the most accurate;
-/// smaller ones load faster and need less VRAM.
 enum ModelSize {
   large,
   base,
@@ -14,7 +11,7 @@ enum ModelSize {
   };
 }
 
-/// MuScriptor's sizes (it has no "base").
+// MuScriptor's sizes (it has no "base").
 enum MuscriptorSize {
   large,
   medium,

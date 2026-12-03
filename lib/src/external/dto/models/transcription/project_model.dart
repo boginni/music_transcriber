@@ -10,7 +10,6 @@ Duration _seconds(Object? value) =>
 DateTime _time(Object? value) =>
     DateTime.fromMillisecondsSinceEpoch(((value! as num) * 1000).round());
 
-/// `GET /projects`.
 class ProjectSummaryModel extends ProjectSummaryEntity {
   const ProjectSummaryModel({
     required super.id,
@@ -35,7 +34,6 @@ class ProjectSummaryModel extends ProjectSummaryEntity {
   }
 }
 
-/// `GET /projects/{id}` (and `POST /projects`).
 class ProjectModel extends ProjectEntity {
   const ProjectModel({
     required super.id,
@@ -49,7 +47,6 @@ class ProjectModel extends ProjectEntity {
     super.transcriptions,
   });
 
-  /// [baseUrl] prefixes the server's path to the recording.
   factory ProjectModel.fromJson(
     Map<String, dynamic> json, {
     required String baseUrl,
@@ -75,7 +72,6 @@ class ProjectModel extends ProjectEntity {
   }
 }
 
-/// A clip, as `POST /projects/{id}/clips` and the project return it.
 class ProjectClipModel extends ProjectClipEntity {
   const ProjectClipModel({
     required super.id,

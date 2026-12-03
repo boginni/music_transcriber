@@ -1,4 +1,3 @@
-/// An instrument MuScriptor can be told to look for.
 class InstrumentHintEntity {
   final String id;
   final String name;

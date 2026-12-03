@@ -15,7 +15,6 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
 
   const TranscriptionRepositoryImpl(this.datasource);
 
-  /// The datasource's answer, or the failure it threw.
   static Future<Result<T>> _call<T>(Future<T> Function() run) async {
     try {
       return Result.success(await run());

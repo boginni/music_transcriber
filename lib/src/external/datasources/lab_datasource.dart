@@ -5,16 +5,13 @@ import '../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../dto/models/lab/lab_model.dart';
 import '../interceptors/dio_failure_handling_interceptor.dart';
 
-/// The server's SAM description lab (`/lab`, see server/transcriber/lab.py).
 class LabDatasource {
   final Dio dio;
 
-  /// Prefix for the file paths the server answers with.
   final String baseUrl;
 
   const LabDatasource(this.dio, {required this.baseUrl});
 
-  /// Extracting many descriptions takes minutes.
   static final _running = Options(
     extra: {
       DioFailureHandlingInterceptor.receiveTimeoutKey: const Duration(

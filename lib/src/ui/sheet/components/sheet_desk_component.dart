@@ -84,7 +84,9 @@ class SheetDeskComponent extends StatelessWidget {
                       Row(
                         children: [
                           Text(
-                            l10n.quarter_note_equals_x(sheet.timing.bpm.round()),
+                            l10n.quarter_note_equals_x(
+                              sheet.timing.bpm.round(),
+                            ),
                             style: small,
                           ),
                           const Spacer(),

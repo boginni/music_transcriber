@@ -42,7 +42,10 @@ class ProjectSuccessComponent extends StatelessWidget {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_project,
-      content: context.l10n.x_its_recording_and_all_its_detections_will_be_removed(project.title),
+      content: context.l10n
+          .x_its_recording_and_all_its_detections_will_be_removed(
+            project.title,
+          ),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -98,7 +101,10 @@ class ProjectSuccessComponent extends StatelessWidget {
               ),
             if (unclipped.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(l10n.other_transcriptions, style: context.textTheme.titleMedium),
+              Text(
+                l10n.other_transcriptions,
+                style: context.textTheme.titleMedium,
+              ),
               for (final job in unclipped)
                 TranscriptionTile(job: job, actions: actions),
             ],

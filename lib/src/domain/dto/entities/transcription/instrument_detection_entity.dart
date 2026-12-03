@@ -1,30 +1,20 @@
 import 'detected_instrument_entity.dart';
 import 'separation_mode.dart';
 
-/// A part of a recording analyzed before the slow part: which instruments
-/// play, what style it is, and how the server recommends transcribing it.
-/// The user confirms or changes that.
 class InstrumentDetectionEntity {
-  /// The analysis' id.
   final String id;
 
-  /// Given by the user; empty: described by what it found.
   final String name;
 
-  /// The project's clip it analyzed.
   final String clipId;
 
-  /// The project's.
   final String title;
 
-  /// Of the clip.
   final Duration duration;
 
-  /// Most present first.
   final List<DetectedInstrumentEntity> instruments;
   final TranscriptionEstimateEntity estimate;
 
-  /// The most present style; null when none is clear.
   final MusicStyle? style;
   final RecommendationEntity? recommended;
 
@@ -40,7 +30,7 @@ class InstrumentDetectionEntity {
     this.recommended,
   });
 
-  /// Chosen by hand: no detector listened (no shares, style or estimate).
+  // Chosen by hand: no detector listened (no shares, style or estimate).
   bool get manual => id.isEmpty;
 
   Set<String> get suggested => {
@@ -51,22 +41,17 @@ class InstrumentDetectionEntity {
 
 enum MusicStyle { electronic, rockPop, jazz, orchestral, soloPiano }
 
-/// Why a way of transcribing is recommended.
 enum RecommendationReason {
-  /// Synths blur when isolated: the raw mix, instruments named.
   electronic,
 
-  /// One instrument: isolating only loses detail.
   solo,
 
-  /// Several acoustic instruments: each isolated.
   ensemble,
 }
 
 class RecommendationEntity {
   final SeparationMode separation;
 
-  /// Named to the engine (raw recording) or isolated.
   final List<String> instruments;
   final RecommendationReason reason;
 
@@ -77,19 +62,14 @@ class RecommendationEntity {
   });
 }
 
-/// How long transcribing takes on the server's GPU, in parts.
 class TranscriptionEstimateEntity {
-  /// Loading the models, finding the beats.
   final Duration fixed;
 
-  /// Per isolated instrument (drums too).
   final Duration isolate;
 
-  /// Per transcribed instrument.
   final Duration transcribe;
   final Duration transcribeFast;
 
-  /// Whole runs in the other modes.
   final Duration raw;
   final Duration rawFast;
   final Duration stems;
@@ -106,7 +86,6 @@ class TranscriptionEstimateEntity {
     this.stemsFast = Duration.zero,
   });
 
-  /// For [separation] with [chosen] instrument ids.
   Duration forMode(
     SeparationMode separation,
     Set<String> chosen, {
@@ -117,8 +96,8 @@ class TranscriptionEstimateEntity {
     SeparationMode.instruments => forChoice(chosen, fast: fast),
   };
 
-  /// For [chosen] instrument ids. A single pitched instrument is
-  /// transcribed once; drums are isolated, not transcribed.
+  // For chosen instrument ids. A single pitched instrument is
+  // transcribed once; drums are isolated, not transcribed.
   Duration forChoice(Set<String> chosen, {required bool fast}) {
     final pitched = chosen.where((id) => id != 'drums').length;
     return fixed +

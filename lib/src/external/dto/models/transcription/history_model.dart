@@ -1,6 +1,5 @@
 import '../../../../domain/dto/entities/transcription/history_entity.dart';
 
-/// The sheet's `history`.
 class HistoryModel extends HistoryEntity {
   const HistoryModel({required super.current, required super.versions});
 
@@ -32,7 +31,6 @@ class HistoryModel extends HistoryEntity {
   }
 }
 
-/// `GET /steps`.
 class StepModel extends StepEntity {
   const StepModel({
     required super.id,

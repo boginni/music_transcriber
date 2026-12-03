@@ -48,7 +48,8 @@ class TranscriptionTile extends StatelessWidget {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_transcription,
-      content: context.l10n.its_notes_versions_and_isolated_audio_will_be_removed,
+      content:
+          context.l10n.its_notes_versions_and_isolated_audio_will_be_removed,
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
@@ -75,8 +76,7 @@ class TranscriptionTile extends StatelessWidget {
           [
             if (job.name.isNotEmpty) settings,
             job.parts.join(', '),
-            if (job.hints.isNotEmpty)
-              l10n.told_x(job.hints.join(', ')),
+            if (job.hints.isNotEmpty) l10n.told_x(job.hints.join(', ')),
           ].join(' · '),
           [
             created,

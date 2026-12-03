@@ -34,7 +34,6 @@ class SheetModel extends SheetEntity {
     super.clip,
   });
 
-  /// Server paths ("/files/...") become URLs under [baseUrl].
   factory SheetModel.fromJson(
     Map<String, dynamic> json, {
     required String baseUrl,

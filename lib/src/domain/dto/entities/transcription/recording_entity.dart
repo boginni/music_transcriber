@@ -1,15 +1,12 @@
-/// A recording opened on the server (decoded, not transcribed yet): the
-/// user picks the part of it to transcribe.
 class RecordingEntity {
-  /// The server's draft id; it becomes the job's id once transcribed.
+  // The server's draft id; it becomes the job's id once transcribed.
   final String id;
   final String title;
   final Duration duration;
 
-  /// The waveform: loudest sample per slice, 0..1, evenly over [duration].
+  // The waveform: loudest sample per slice, 0..1, evenly over duration.
   final List<double> peaks;
 
-  /// The whole recording, to preview it.
   final String url;
 
   const RecordingEntity({
@@ -23,7 +20,6 @@ class RecordingEntity {
   ClipEntity get whole => ClipEntity(start: Duration.zero, end: duration);
 }
 
-/// A part of a recording.
 class ClipEntity {
   final Duration start;
   final Duration end;

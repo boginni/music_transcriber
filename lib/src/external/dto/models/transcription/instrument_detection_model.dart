@@ -2,7 +2,6 @@ import '../../../../domain/dto/entities/transcription/detected_instrument_entity
 import '../../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
 
-/// The server's style names.
 const musicStyles = {
   'electronic': MusicStyle.electronic,
   'rock_pop': MusicStyle.rockPop,
@@ -11,7 +10,6 @@ const musicStyles = {
   'solo_piano': MusicStyle.soloPiano,
 };
 
-/// `POST /projects/{id}/clips/{c}/analyze`, `GET /projects/{id}/analyses/{a}`.
 class InstrumentDetectionModel extends InstrumentDetectionEntity {
   const InstrumentDetectionModel({
     required super.id,

@@ -95,7 +95,9 @@ class _NewExperimentDialogState extends State<NewExperimentDialog> {
                         key: const ValueKey('lab-start'),
                         controller: _start,
                         inputFormatters: number,
-                        decoration: InputDecoration(labelText: l10n.start_seconds),
+                        decoration: InputDecoration(
+                          labelText: l10n.start_seconds,
+                        ),
                       ),
                     ),
                     Expanded(

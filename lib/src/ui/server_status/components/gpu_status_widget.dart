@@ -74,7 +74,8 @@ class GpuStatusWidget extends StatelessWidget {
           ),
           if (onFree != null && gpu.models.isNotEmpty && status?.task == null)
             IconButton(
-              tooltip: '${l10n.free_gpu_memory}: ${l10n.unload_the_ai_models_now}',
+              tooltip:
+                  '${l10n.free_gpu_memory}: ${l10n.unload_the_ai_models_now}',
               visualDensity: VisualDensity.compact,
               onPressed: onFree,
               icon: const Icon(Icons.eject, size: 18),

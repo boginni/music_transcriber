@@ -50,7 +50,11 @@ class ClipCardComponent extends StatelessWidget {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_clip,
-      content: context.l10n.its_x_detections_and_y_transcriptions_will_be_deleted_too(analyses, jobs),
+      content: context.l10n
+          .its_x_detections_and_y_transcriptions_will_be_deleted_too(
+            analyses,
+            jobs,
+          ),
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );

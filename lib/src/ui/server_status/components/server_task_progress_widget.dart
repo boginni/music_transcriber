@@ -81,9 +81,7 @@ class ServerTaskProgressWidget extends StatelessWidget {
             ),
           Expanded(
             child: Text(
-              loading != null
-                  ? l10n.loading_x(loading)
-                  : task.label(context),
+              loading != null ? l10n.loading_x(loading) : task.label(context),
               style: context.textTheme.bodyLarge,
             ),
           ),

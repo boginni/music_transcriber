@@ -6,7 +6,6 @@ final class Environment {
     defaultValue: 'https://url-shortener-server.onrender.com/api',
   );
 
-  /// Local transcription server (see server/README.md).
   static const String transcriberUrl = String.fromEnvironment(
     'TRANSCRIBER_URL',
     defaultValue: 'http://127.0.0.1:8765',

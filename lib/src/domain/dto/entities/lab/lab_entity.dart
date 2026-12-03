@@ -1,7 +1,5 @@
 import '../transcription/model_size.dart';
 
-/// A SAM description lab experiment in the list (see
-/// docs/sam-description-lab.md).
 class LabExperimentSummaryEntity {
   final String id;
   final String name;
@@ -11,7 +9,6 @@ class LabExperimentSummaryEntity {
   final ModelSize isolator;
   final DateTime created;
 
-  /// Descriptions in it, extracted, rated.
   final int cuts;
   final int done;
   final int rated;
@@ -30,7 +27,6 @@ class LabExperimentSummaryEntity {
   });
 }
 
-/// A clip of a project's recording and the descriptions SAM cut out of it.
 class LabExperimentEntity {
   final String id;
   final String name;
@@ -59,8 +55,6 @@ class LabExperimentEntity {
   Iterable<LabCutEntity> get pending =>
       cuts.where((c) => c.status != LabCutStatus.done);
 
-  /// Every cut after the one it's made from, with its depth (0: made from
-  /// the clip): the tree, top to bottom.
   List<(LabCutEntity, int)> get tree {
     final out = <(LabCutEntity, int)>[];
     final ids = {for (final c in cuts) c.id};
@@ -81,12 +75,9 @@ class LabExperimentEntity {
   LabCutEntity? cut(String? id) => cuts.where((c) => c.id == id).firstOrNull;
 }
 
-/// How a cut is made from its source.
 enum LabCutOp {
-  /// SAM Audio cuts out its description.
   sam,
 
-  /// Demucs takes the drum kit out.
   removeDrums;
 
   static LabCutOp fromJson(Object? value) =>
@@ -107,25 +98,21 @@ enum LabCutStatus {
   };
 }
 
-/// What SAM cut out for one description, and how the user rated it.
 class LabCutEntity {
   final String id;
   final String description;
   final LabCutStatus status;
 
-  /// The cut it's made from (null: the clip).
   final String? parent;
   final LabCutOp op;
   final String error;
 
-  /// 1..5; 0: not rated.
+  // 1..5; 0: not rated.
   final int rating;
   final String notes;
 
-  /// Extraction time.
   final Duration took;
 
-  /// Its audio (null until extracted).
   final String? url;
   final LabCutMetricsEntity? metrics;
 
@@ -145,13 +132,12 @@ class LabCutEntity {
 }
 
 class LabCutMetricsEntity {
-  /// Loudness against the clip (0: as loud).
+  // Loudness against the clip (0: as loud).
   final double levelDb;
 
-  /// % of the clip's energy in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz, 4–10 kHz.
+  // % of the clip's energy in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz, 4–10 kHz.
   final List<double> bands;
 
-  /// The most similar other cut (a copy of it if near 1).
   final String? closestId;
   final String? closestDescription;
   final double? closestCorrelation;
@@ -164,6 +150,6 @@ class LabCutMetricsEntity {
     this.closestCorrelation,
   });
 
-  /// Nearly the same audio as another cut.
+  // Nearly the same audio as another cut.
   bool get isCopy => (closestCorrelation ?? 0) >= 0.9;
 }

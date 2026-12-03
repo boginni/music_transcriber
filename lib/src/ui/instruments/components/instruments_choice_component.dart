@@ -40,9 +40,11 @@ class InstrumentsChoiceComponent extends StatelessWidget {
   String _reason(BuildContext context, RecommendationReason reason) {
     final l10n = context.l10n;
     return switch (reason) {
-      RecommendationReason.electronic => l10n.recommended_the_raw_recording_with_the_instruments_named,
+      RecommendationReason.electronic =>
+        l10n.recommended_the_raw_recording_with_the_instruments_named,
       RecommendationReason.solo => l10n.recommended_the_raw_recording,
-      RecommendationReason.ensemble => l10n.recommended_each_instrument_isolated,
+      RecommendationReason.ensemble =>
+        l10n.recommended_each_instrument_isolated,
     };
   }
 
@@ -117,7 +119,9 @@ class InstrumentsChoiceComponent extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ...switch (state.separation) {
-              SeparationMode.stems => [Text(l10n.demucs_splits_the_recording_into_fixed_stems)],
+              SeparationMode.stems => [
+                Text(l10n.demucs_splits_the_recording_into_fixed_stems),
+              ],
               SeparationMode.none => [
                 preview,
                 if (state.sent.isNotEmpty) ...[
@@ -149,7 +153,9 @@ class InstrumentsChoiceComponent extends StatelessWidget {
       Text(
         manual
             ? l10n.instruments_to_isolate
-            : l10n.instruments_to_isolate_about_x_each(detection.estimate.isolate.clockTime),
+            : l10n.instruments_to_isolate_about_x_each(
+                detection.estimate.isolate.clockTime,
+              ),
         style: context.textTheme.titleSmall,
       ),
       if (manual)
@@ -166,7 +172,10 @@ class InstrumentsChoiceComponent extends StatelessWidget {
           ),
         )
       else
-        Text(l10n.the_detector_also_hears_instruments_not_there, style: context.textTheme.bodySmall),
+        Text(
+          l10n.the_detector_also_hears_instruments_not_there,
+          style: context.textTheme.bodySmall,
+        ),
       for (final i in state.listed)
         CheckboxListTile(
           key: ValueKey('instrument-${i.id}'),
@@ -175,7 +184,8 @@ class InstrumentsChoiceComponent extends StatelessWidget {
           title: Text(i.name),
           subtitle: Text(
             [
-              if (i.share > 0) l10n.heard_in_x_percent_of_the_song((i.share * 100).round()),
+              if (i.share > 0)
+                l10n.heard_in_x_percent_of_the_song((i.share * 100).round()),
               if (i.isDrums) l10n.drums_for_playback_only,
             ].join(' · '),
           ),

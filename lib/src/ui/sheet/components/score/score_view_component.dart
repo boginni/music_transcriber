@@ -10,10 +10,6 @@ import 'score_colors.dart';
 import 'score_layout.dart';
 import 'system_painter.dart';
 
-/// Sheet music drawn with widgets: one painted line of music ("system") per
-/// row, or all of it on one line scrolling sideways ([horizontal]); a
-/// playback cursor and the sounding notes highlighted, the part being played
-/// kept in view, and a click anywhere seeks there.
 class ScoreViewComponent extends StatefulWidget {
   const ScoreViewComponent({
     required this.score,
@@ -31,34 +27,24 @@ class ScoreViewComponent extends StatefulWidget {
     super.key,
   });
 
-  /// While playing, scroll to keep the cursor in view.
   final bool follow;
 
-  /// The whole score; [hiddenParts]' staves are left out.
   final ScoreEntity score;
   final Set<String> hiddenParts;
 
-  /// Every part id in score order: sets each part's color.
   final List<String> partOrder;
 
-  /// Shown when every part is hidden.
   final String allHiddenText;
 
-  /// C..B in the user's language, to write each note's name above its
-  /// staff; null: no names.
   final List<String>? noteNames;
   final TimingEntity timing;
   final PlayerStore player;
   final ValueChanged<Duration> onSeek;
 
-  /// Zoom: pixels between two staff lines.
   final double staffSpace;
 
-  /// All the music on one line, scrolling sideways (the parts' names stay
-  /// in view).
   final bool horizontal;
 
-  /// What the score is drawn on (behind the names kept in view).
   final Color? background;
 
   @override
@@ -69,12 +55,12 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     with SingleTickerProviderStateMixin {
   ScoreEntity? _shown;
 
-  /// The hidden parts the layout is made without (lags
-  /// [ScoreViewComponent.hiddenParts] while a part fades out).
+  // The hidden parts the layout is made without (lags
+  // ScoreViewComponent.hiddenParts while a part fades out).
   late Set<String> _inEffect = widget.hiddenParts;
 
-  /// Parts being hidden or shown: 0 on the sheet, 1 gone. Hiding fades the
-  /// staff into the page, then closes the gap; showing does the reverse.
+  // Parts being hidden or shown: 0 on the sheet, 1 gone. Hiding fades the
+  // staff into the page, then closes the gap; showing does the reverse.
   Set<String> _moving = const {};
   late final _move = AnimationController(
     vsync: this,
@@ -109,7 +95,6 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     }
   }
 
-  /// No animation: the layout without [hidden] at once.
   void _settle(Set<String> hidden) {
     _move.stop();
     _moving = const {};
@@ -157,7 +142,6 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     }
   }
 
-  /// Where [system]'s moving parts are, and how far along they are.
   _Collapse? _collapse(ScoreLayout layout, SystemLayout system) {
     if (_moving.isEmpty) {
       return null;
@@ -217,7 +201,6 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     return _layout = fresh;
   }
 
-  /// While playing, scrolls the line under the cursor into view.
   void _follow() {
     final player = widget.player;
     final layout = _layout;
@@ -247,7 +230,6 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     );
   }
 
-  /// Keeps the cursor in the left part of the view, scrolling ahead of it.
   void _followSideways(SystemLayout system, PlayerStore player) {
     if (!_sideways.hasClients) {
       return;
@@ -380,7 +362,6 @@ class _ScoreViewComponentState extends State<ScoreViewComponent>
     );
   }
 
-  /// One line of music: engraving, playback, and click-to-seek.
   Widget _system(
     ScoreLayout layout,
     SystemLayout system,
@@ -451,7 +432,6 @@ class _LabelsPainter extends CustomPainter {
       system.shouldRepaint(old.system) || old.background != background;
 }
 
-/// The moving parts: cursor and highlighted sounding notes.
 class _PlaybackPainter extends CustomPainter {
   _PlaybackPainter({
     required this.layout,
@@ -581,8 +561,6 @@ class _PlaybackPainter extends CustomPainter {
       old.timing != timing;
 }
 
-/// Staves on their way off (or onto) the sheet: their [bands] (top, bottom
-/// within the system) fade into the page, then close up.
 class _Collapse {
   const _Collapse({
     required this.bands,
@@ -592,11 +570,10 @@ class _Collapse {
 
   final List<(double, double)> bands;
 
-  /// 0..1: how faded / how closed up.
+  // 0..1: how faded / how closed up.
   final double fade;
   final double shrink;
 
-  /// Height closed up so far.
   double get gone => shrink * bands.fold(0.0, (sum, b) => sum + b.$2 - b.$1);
 
   @override
@@ -610,8 +587,6 @@ class _Collapse {
   int get hashCode => Object.hash(fade, shrink, bands.length);
 }
 
-/// Paints [inner] with [collapse]'s bands faded (painted over with the
-/// [paper]) and then closed: everything below a band moves up as it shrinks.
 class _CollapsingPainter extends CustomPainter {
   _CollapsingPainter(
     this.inner,
@@ -624,7 +599,6 @@ class _CollapsingPainter extends CustomPainter {
   final _Collapse? collapse;
   final Color paper;
 
-  /// Draw the bands fading out (else leave them out).
   final bool fadeBands;
 
   @override

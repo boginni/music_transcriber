@@ -7,12 +7,10 @@ import '../../../../domain/dto/entities/transcription/score_entity.dart';
 import 'score_colors.dart';
 import 'score_layout.dart';
 
-/// Bundled music font (clefs, rests, accidentals). See pubspec.yaml.
 const musicFont = 'NotoMusic';
 
 // ------------------------------------------------------------------ glyphs
 
-/// Music symbols as text in [musicFont] (Unicode "Musical Symbols").
 abstract final class _Glyph {
   static const gClef = '\u{1D11E}';
   static const fClef = '\u{1D122}';
@@ -36,9 +34,9 @@ abstract final class _Glyph {
   };
 }
 
-/// Draws [text] so that its ink's vertical anchor sits at [y]: glyphs in this
-/// font sit on the baseline at different heights, so each call says which
-/// fraction of the font size above the baseline should land on [y].
+// Draws text so that its ink's vertical anchor sits at y: glyphs in this
+// font sit on the baseline at different heights, so each call says which
+// fraction of the font size above the baseline should land on y.
 void _glyph(
   Canvas canvas,
   String text,
@@ -68,7 +66,6 @@ void _glyph(
   );
 }
 
-/// "C♯", "Si♭": [names] are C..B in the user's language.
 String noteName(List<String> names, ScoreNoteEntity note) {
   final sign = switch (note.alter) {
     1 => '♯',
@@ -82,7 +79,6 @@ String noteName(List<String> names, ScoreNoteEntity note) {
 
 // ---------------------------------------------------------------- painting
 
-/// Everything static on one line of music.
 class SystemPainter extends CustomPainter {
   SystemPainter(
     this.layout,
@@ -95,7 +91,6 @@ class SystemPainter extends CustomPainter {
   final SystemLayout system;
   final ScoreColors colors;
 
-  /// C..B in the user's language (e.g. Dó..Si); null: no names.
   final List<String>? noteNames;
 
   Color get ink => colors.ink;
@@ -168,9 +163,6 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// Every head's name next to its staff (above it; below the lower staff
-  /// of a grand staff), a chord's stacked highest on top like its heads.
-  /// A note held over from before (tied) is named faded.
   void _noteNames(Canvas canvas) {
     if (noteNames == null || system.nameBands == null) {
       return;
@@ -182,9 +174,6 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// [el]'s note names (see [_noteNames]); [color] instead of the part's
-  /// (also for the tied ones), [scale]d about each name's center. Also used
-  /// to light up the names of sounding notes.
   void drawNoteNames(
     Canvas canvas,
     int s,
@@ -242,10 +231,8 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// Just the parts' names (kept in view while scrolling sideways).
   void paintLabels(Canvas canvas) => _labels(canvas);
 
-  /// Each part's name in its color (the mixer strip's).
   void _labels(Canvas canvas) {
     void label(int staff, String text, double centerY) {
       final style = TextStyle(
@@ -323,7 +310,6 @@ class SystemPainter extends CustomPainter {
     );
   }
 
-  /// Clef, key signature and (first line) time signature.
   void _header(Canvas canvas, int s) {
     final staff = score.staves[s];
     final treble = staff.clef == ClefEntity.treble;
@@ -382,7 +368,6 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// Plain text centered on (x, y).
   void _text(
     Canvas canvas,
     String text,
@@ -406,7 +391,6 @@ class SystemPainter extends CustomPainter {
     tp.paint(canvas, Offset(x - tp.width / 2, y - tp.height / 2));
   }
 
-  /// [sign] with its center at (left edge [x], [y]).
   void _accidental(
     Canvas canvas,
     String sign,
@@ -499,8 +483,6 @@ class SystemPainter extends CustomPainter {
     }
   }
 
-  /// A note or chord: ledger lines, heads, accidentals, stem, flags, dots,
-  /// ties. Also used to recolor sounding notes.
   void drawNote(Canvas canvas, int s, ElementLayout el, Color color) {
     final e = el.element;
     final hw = Spacing.headWidth * sp;

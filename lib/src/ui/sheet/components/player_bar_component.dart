@@ -98,7 +98,9 @@ class PlayerBarComponent extends StatelessWidget {
           if (player.speed != 1 &&
               player.tracks.any((t) => t.silencedAt(player.speed)))
             Text(
-              l10n.recordings_are_silent_at_x_percent((player.speed * 100).round()),
+              l10n.recordings_are_silent_at_x_percent(
+                (player.speed * 100).round(),
+              ),
               style: context.textTheme.bodySmall,
             ),
           Text(

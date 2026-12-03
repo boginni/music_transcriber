@@ -23,7 +23,10 @@ class LabExperimentsComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     if (experiments.isEmpty) {
-      return Padding(padding: const .all(16), child: Text(l10n.no_experiments_yet));
+      return Padding(
+        padding: const .all(16),
+        child: Text(l10n.no_experiments_yet),
+      );
     }
     return ListView(
       children: [

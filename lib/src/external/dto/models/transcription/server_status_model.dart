@@ -1,6 +1,5 @@
 import '../../../../domain/dto/entities/transcription/server_status_entity.dart';
 
-/// A message of the server's `/ws/status` socket.
 class ServerStatusModel extends ServerStatusEntity {
   const ServerStatusModel({super.gpu, super.task});
 
