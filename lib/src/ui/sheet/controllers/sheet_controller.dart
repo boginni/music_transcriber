@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:sheet_music/sheet_music.dart';
 
 import '../../../domain/dto/entities/transcription/history_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
@@ -21,6 +22,7 @@ class SheetController {
   final SheetViewStore viewStore;
   final PlayerController playerController;
   final ServerStatusController statusController;
+  final ScoreViewController scoreController;
   final String? jobId;
 
   const SheetController(
@@ -30,10 +32,18 @@ class SheetController {
     required this.viewStore,
     required this.playerController,
     required this.statusController,
+    required this.scoreController,
     required this.jobId,
   });
 
-  Future<void> init() async {
+  // The note names come in the app's language, from the page.
+  Future<void> init({
+    List<String>? letterNames,
+    List<String>? solfegeNames,
+  }) async {
+    _updateView(
+      (s) => s.copyWith(letterNames: letterNames, solfegeNames: solfegeNames),
+    );
     statusController.connect();
     await load();
   }
@@ -170,6 +180,42 @@ class SheetController {
     );
   }
 
+  static const minBpm = 20;
+  static const maxBpm = 300;
+
+  // Plays the parts at `bpm`, within minBpm..maxBpm.
+  Future<void> setTempo(int bpm) async {
+    final timing = _timing;
+    if (timing == null) {
+      return;
+    }
+    await playerController.setSpeed(
+      timing.speedFor(bpm.clamp(minBpm, maxBpm)),
+    );
+  }
+
+  // A tempo as typed; anything but a whole number is ignored.
+  Future<void> setTypedTempo(String typed) async {
+    if (int.tryParse(typed.trim()) case final bpm?) {
+      await setTempo(bpm);
+    }
+  }
+
+  Future<void> nudgeTempo(int by) async {
+    final timing = _timing;
+    if (timing != null) {
+      await setTempo(timing.bpmAt(playerController.store.state.speed) + by);
+    }
+  }
+
+  Future<void> resetTempo() => playerController.setSpeed(1);
+
+  TimingEntity? get _timing => switch (store.state) {
+    SheetStoreReadyState(:final sheet) => sheet.timing,
+    SheetStoreBusyState(:final ready) => ready.sheet.timing,
+    _ => null,
+  };
+
   Future<void> undo() async {
     final state = store.state;
     if (state is! SheetStoreReadyState) {
@@ -277,6 +323,11 @@ class SheetController {
     Duration? position,
   }) async {
     store.state = SheetStoreState.ready(sheet, steps: steps);
+    scoreController.load(
+      sheet.score,
+      sheet.timing,
+      options: _scoreOptions(viewStore.state),
+    );
     final loading = playerController.loadSheet(sheet, position: position);
     _syncMuted();
     await loading;
@@ -303,5 +354,15 @@ class SheetController {
     SheetViewStoreState Function(SheetViewStoreState state) change,
   ) {
     viewStore.state = change(viewStore.state);
+    scoreController.setOptions(_scoreOptions(viewStore.state));
   }
+
+  static ScoreViewOptionsEntity _scoreOptions(SheetViewStoreState view) =>
+      ScoreViewOptionsEntity(
+        hiddenParts: view.hiddenOnSheet,
+        noteNames: view.shownNoteNames,
+        staffSpace: view.staffSpace,
+        horizontal: view.horizontal,
+        follow: view.follow,
+      );
 }

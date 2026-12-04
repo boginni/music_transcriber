@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import '../../../../domain/dto/entities/transcription/score_entity.dart';
+import '../entities/score_entity.dart';
 
 // Where everything of a ScoreEntity goes at a given width. All lengths are in
 // pixels; sp (one staff space, the gap between two staff lines) sets the

@@ -1,5 +1,6 @@
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
+import 'package:sheet_music/sheet_music.dart';
 
 import '../app/app_dependencies.dart';
 import '../player/controllers/player_controller.dart';
@@ -37,6 +38,8 @@ class SheetRoute extends AppRoute {
   late final viewStore = SheetViewStore();
   late final playerStore = PlayerStore();
   late final statusStore = ServerStatusStore();
+  late final scoreStore = ScoreViewStore();
+  late final scorePlaybackStore = ScorePlaybackStore();
 
   @override
   String toPath() => Uri(
@@ -58,6 +61,10 @@ class SheetRoute extends AppRoute {
         statusController: ServerStatusController(
           AppDependencies.get(),
           store: statusStore,
+        ),
+        scoreController: ScoreViewController(
+          store: scoreStore,
+          playback: scorePlaybackStore,
         ),
         jobId: jobId,
       ),

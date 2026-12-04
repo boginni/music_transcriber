@@ -57,6 +57,7 @@ Each package is built to be **exported to another project as is**.
 | `app_l10n` | Strings (`.arb`) and `context.l10n` | — |
 | `app_assets` | Images, fonts and other assets | — |
 | `app_design_system` | Design-system widgets | `app_assets` |
+| `sheet_music` | Score model and timing, engraving, and `ScoreView` (store, controller, components) following a `ScorePlayhead`; its own music font | — |
 
 - A package never imports the app (`package:music_transcriber/...`) or another package's `lib/src`. Edges only along the table; keep the graph shallow and acyclic and justify new edges.
 - Each package is complete: own `pubspec.yaml` (`resolution: workspace`), `README.md`, `CHANGELOG.md`, barrel file `lib/<package>.dart`, and code generation run from inside it. Several packages still lack a `CHANGELOG.md`; add one when touching them.
@@ -85,7 +86,10 @@ external/repositories/x_repository_impl.dart  try { return Result.success(await 
 
 ### UI feature
 Layout per feature: `ui/<feature>/<feature>_route.dart`, `controllers/`, `pages/`, `components/` (reference: `ui/history`, `ui/home`).
-- `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`HomeStore`, `ShortenHistoryStore`).
+- **States only where they mean different screens.** Loading, empty, failure and success each render a different component; there `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`HomeStore`, `ShortenHistoryStore`).
+  - When every "state" would render the same widget, the store has no state class.
+  - It holds its fields directly and notifies once per change (`ScoreViewStore`, `ScorePlaybackStore` in `packages/sheet_music`).
+  - Don't wrap one set of fields in a single-state class.
 - **The store holds all state** that affects what's shown (tabs, form values, toggles, expanded items, data). `StatefulWidget`s hold only framework plumbing (animation/scroll/text controllers, focus nodes) driven from store values, so any widget can be shown in any state by injecting a store.
 - **Controllers are `const`, stateless plain classes** (`HomeController`): only `final` injected dependencies (repositories positional, stores as `required` named, child controllers). No mutable fields, `late`, caches, flags, timers or subscriptions. They set `store.state` and nothing else UI-related.
 - On failure: `store.state = XStoreState.failure(result.failure); result.failure.throwError();`. Never swallow errors; the global handler reports them.

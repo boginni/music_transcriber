@@ -1,4 +1,4 @@
-import '../../../../domain/dto/entities/transcription/timing_entity.dart';
+import 'package:sheet_music/sheet_music.dart';
 
 class TimingModel extends TimingEntity {
   const TimingModel({

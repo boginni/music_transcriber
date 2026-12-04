@@ -1,3 +1,4 @@
+import 'package:sheet_music/sheet_music.dart';
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
@@ -6,8 +7,6 @@ import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import '../../player/controllers/player_store.dart';
 import '../controllers/sheet_view_store.dart';
-import 'score/score_colors.dart';
-import 'score/score_view_component.dart';
 
 class SheetDeskComponent extends StatelessWidget {
   const SheetDeskComponent({
@@ -15,16 +14,14 @@ class SheetDeskComponent extends StatelessWidget {
     required this.sheet,
     required this.view,
     required this.player,
+    required this.scoreController,
     required this.onSeek,
   });
-
-  // Pixels between staff lines at 100%: big enough for crisp heads and
-  // symbols on a 1x screen.
-  static const baseStaffSpace = 10.0;
 
   final SheetEntity sheet;
   final SheetViewStoreState view;
   final PlayerStore player;
+  final ScoreViewController scoreController;
   final ValueChanged<Duration> onSeek;
 
   @override
@@ -102,24 +99,15 @@ class SheetDeskComponent extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      ScoreViewComponent(
-                        score: sheet.score,
-                        timing: sheet.timing,
-                        player: player,
+                      ScoreView(
+                        controller: scoreController,
+                        playhead: player,
+                        colors: ScoreColors.of(
+                          context.colorScheme,
+                          [for (final p in sheet.parts) p.id],
+                          fontFamily: context.textTheme.bodyMedium?.fontFamily,
+                        ),
                         onSeek: onSeek,
-                        hiddenParts: view.hiddenOnSheet,
-                        noteNames: view.noteNames
-                            ? switch (view.naming) {
-                                NoteNaming.letters => l10n.c_d_e_f_g_a_b,
-                                NoteNaming.solfege =>
-                                  l10n.do_re_mi_fa_sol_la_si,
-                              }.split(',')
-                            : null,
-                        staffSpace: baseStaffSpace * view.zoom,
-                        horizontal: view.horizontal,
-                        follow: view.follow,
-                        background: sheetPaper,
-                        partOrder: [for (final p in sheet.parts) p.id],
                         allHiddenText: l10n.every_part_is_muted_in_the_mixer,
                       ),
                     ],

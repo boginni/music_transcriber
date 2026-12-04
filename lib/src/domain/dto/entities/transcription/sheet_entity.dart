@@ -1,11 +1,10 @@
+import 'package:sheet_music/sheet_music.dart';
 import 'dart:typed_data';
 
 import 'detected_instrument_entity.dart';
 import 'history_entity.dart';
 import 'recording_entity.dart';
-import 'score_entity.dart';
 import 'separation_mode.dart';
-import 'timing_entity.dart';
 import 'transcription_engine.dart';
 
 class SheetEntity {

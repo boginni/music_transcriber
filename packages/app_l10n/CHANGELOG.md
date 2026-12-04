@@ -11,3 +11,4 @@
 - `transcribe_demucs_stems` and its tooltip, for transcribing Demucs stems without detecting instruments first.
 - `back_one_bar` and `forward_one_bar`, for the sheet player jumping by bars.
 - Server process controls: `start_server`, `stop_server`, `restart_server`, `starting_server`, `stopping_server`, `the_server_was_started_outside_the_app`, `server_stopped_code_x`, `server_log`.
+- Tempo picked in BPM instead of percent: `type_the_tempo_to_play_at`, `one_bpm_slower`, `one_bpm_faster`, `back_to_the_original_tempo_x_bpm`, `playback_tempo`, `bpm`, `the_original_is_x_bpm`, `use_this_tempo`, `recordings_are_silent_at_x_bpm`; `playback_speed`, `x_percent_y_bpm` and `recordings_are_silent_at_x_percent` removed.

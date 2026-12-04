@@ -1,3 +1,4 @@
+import 'package:sheet_music/sheet_music.dart';
 import 'dart:typed_data';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
@@ -45,6 +46,10 @@ void main() {
       statusController: ServerStatusController(
         quietServer(),
         store: ServerStatusStore(),
+      ),
+      scoreController: ScoreViewController(
+        store: ScoreViewStore(),
+        playback: ScorePlaybackStore(),
       ),
       jobId: shown.id,
     );
@@ -303,6 +308,61 @@ void main() {
       player.seek(const Duration(milliseconds: 300));
       controller.skipBars(-1);
       expect(position(), Duration.zero);
+    },
+  );
+
+  test(
+    'given an opened sheet with names in the app language '
+    'when do re mi is shown, a part hidden and the zoom raised '
+    'then the score view gets them all',
+    () async {
+      await controller.init(
+        letterNames: const ['C', 'D', 'E', 'F', 'G', 'A', 'B'],
+        solfegeNames: const ['Dó', 'Ré', 'Mi', 'Fá', 'Sol', 'Lá', 'Si'],
+      );
+      final partId = shown.parts.first.id;
+
+      controller
+        ..setNoteNames(true)
+        ..setNaming(NoteNaming.solfege)
+        ..setShown(partId, shown: false)
+        ..zoomIn();
+
+      final score = controller.scoreController.store;
+      expect(score.options.noteNames?.first, 'Dó');
+      expect(score.options.hiddenParts, contains(partId));
+      expect(
+        score.options.staffSpace,
+        greaterThan(SheetViewStoreState.baseStaffSpace),
+      );
+    },
+  );
+
+  test(
+    'given an opened sheet '
+    'when the tempo is nudged, typed, typed wrong, typed too fast and reset '
+    'then it plays at exactly those BPMs, ignores the wrong one, stays within '
+    'the limits and comes back to the original speed',
+    () async {
+      await controller.init();
+      final timing = shown.timing;
+      int bpm() => timing.bpmAt(controller.playerController.store.state.speed);
+      final original = bpm();
+
+      await controller.nudgeTempo(-1);
+      expect(bpm(), original - 1);
+
+      await controller.setTypedTempo(' 72 ');
+      expect(bpm(), 72);
+
+      await controller.setTypedTempo('fast');
+      expect(bpm(), 72);
+
+      await controller.setTypedTempo('1000');
+      expect(bpm(), SheetController.maxBpm);
+
+      await controller.resetTempo();
+      expect(controller.playerController.store.state.speed, 1);
     },
   );
 }

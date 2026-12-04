@@ -443,20 +443,30 @@
   "one_line_scrolling_sideways": "One line, scrolling sideways",
   "zoom_in": "Zoom in (Ctrl +)",
   "zoom_out": "Zoom out (Ctrl −)",
-  "playback_speed": "Playback speed: the parts are synthesized at that tempo, so they sound as clean and at the same pitch",
-  "x_percent_y_bpm": "{x}% · {y} BPM",
-  "@x_percent_y_bpm": {
+  "type_the_tempo_to_play_at": "Type the tempo to play at: the parts are synthesized at it, so they sound as clean and at the same pitch",
+  "one_bpm_slower": "One BPM slower",
+  "one_bpm_faster": "One BPM faster",
+  "back_to_the_original_tempo_x_bpm": "Back to the original tempo, {x} BPM",
+  "@back_to_the_original_tempo_x_bpm": {
     "placeholders": {
       "x": {
-        "type": "int"
-      },
-      "y": {
         "type": "int"
       }
     }
   },
-  "recordings_are_silent_at_x_percent": "Recordings are silent at {x}%: only the synthesized parts change speed.",
-  "@recordings_are_silent_at_x_percent": {
+  "playback_tempo": "Playback tempo",
+  "bpm": "BPM",
+  "the_original_is_x_bpm": "The original is {x} BPM",
+  "@the_original_is_x_bpm": {
+    "placeholders": {
+      "x": {
+        "type": "int"
+      }
+    }
+  },
+  "use_this_tempo": "Use this tempo",
+  "recordings_are_silent_at_x_bpm": "Recordings are silent at {x} BPM: only the synthesized parts change tempo.",
+  "@recordings_are_silent_at_x_bpm": {
     "placeholders": {
       "x": {
         "type": "int"

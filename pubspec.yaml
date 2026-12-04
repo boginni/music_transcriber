@@ -31,6 +31,9 @@ dependencies:
   app_design_system:
     path: packages/app_design_system
 
+  sheet_music:
+    path: packages/sheet_music
+
   cupertino_icons: ^1.0.8
   dio: ^5.4.1
   google_fonts: ^8.0.2
@@ -47,7 +50,3 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-  fonts:
-    - family: NotoMusic
-      fonts:
-        - asset: assets/fonts/NotoMusic-Regular.ttf

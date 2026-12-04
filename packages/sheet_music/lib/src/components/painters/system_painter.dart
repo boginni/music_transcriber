@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../domain/dto/entities/transcription/score_entity.dart';
-import 'score_colors.dart';
-import 'score_layout.dart';
+import '../../entities/score_entity.dart';
+import '../../entities/score_colors.dart';
+import '../../layout/score_layout.dart';
 
 const musicFont = 'NotoMusic';
 
@@ -52,6 +52,7 @@ void _glyph(
       text: text,
       style: TextStyle(
         fontFamily: musicFont,
+        package: 'sheet_music',
         fontSize: size,
         color: color,
         height: 1,

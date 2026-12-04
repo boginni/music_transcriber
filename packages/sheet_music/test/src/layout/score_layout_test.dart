@@ -1,12 +1,9 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
-import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:music_transcriber/src/ui/sheet/components/score/score_layout.dart';
+import 'package:sheet_music/sheet_music.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../fixtures/sheet_fixture.dart';
+import '../../fixtures/score_fixture.dart';
 
-ScoreEntity _score({int bars = 8}) =>
-    SheetModel.fromJson(sheetJson(bars: bars), baseUrl: '').score;
+ScoreEntity _score({int bars = 8}) => scoreFixture(bars: bars);
 
 void main() {
   test('breaks lines on whole bars and fills the width', () {

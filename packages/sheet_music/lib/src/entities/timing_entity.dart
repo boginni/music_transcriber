@@ -35,4 +35,11 @@ class TimingEntity {
       barStart(barAt(seconds + _onTheLine) + by);
 
   static const _onTheLine = 0.05;
+
+  // The tempo heard at `speed`, in whole BPM.
+  int bpmAt(double speed) => (bpm * speed).round();
+
+  // The speed that plays at `target` BPM. The written tempo, rounded as it
+  // is shown, is exactly 1 (a detected 119.6 shows as 120).
+  double speedFor(int target) => target == bpm.round() ? 1 : target / bpm;
 }

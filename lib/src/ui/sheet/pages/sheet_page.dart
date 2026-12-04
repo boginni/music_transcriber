@@ -1,3 +1,5 @@
+import 'package:sheet_music/sheet_music.dart';
+import 'package:app_design_system/app_design_system.dart';
 import 'package:app_l10n/app_l10n.dart';
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
@@ -13,7 +15,6 @@ import '../../server_status/components/server_busy_widget.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/mixer_component.dart';
 import '../components/player_bar_component.dart';
-import '../components/score/score_colors.dart';
 import '../components/sheet_desk_component.dart';
 import '../components/sheet_failure_component.dart';
 import '../components/sheet_info_component.dart';
@@ -51,7 +52,28 @@ class _SheetPageState extends State<SheetPage> {
   }
 
   Future<void> init() async {
-    await controller.init();
+    final l10n = context.l10n;
+    await controller.init(
+      letterNames: l10n.c_d_e_f_g_a_b.split(','),
+      solfegeNames: l10n.do_re_mi_fa_sol_la_si.split(','),
+    );
+  }
+
+  Future<void> onTypeTempo(TimingEntity timing, double speed) async {
+    final l10n = context.l10n;
+    final typed = await NameDialog.show(
+      context,
+      title: l10n.playback_tempo,
+      initial: '${timing.bpmAt(speed)}',
+      label: l10n.bpm,
+      hint: l10n.the_original_is_x_bpm(timing.bpmAt(1)),
+      saveLabel: l10n.use_this_tempo,
+      cancelLabel: l10n.cancel,
+      isRequired: true,
+    );
+    if (typed != null) {
+      await controller.setTypedTempo(typed);
+    }
   }
 
   @override
@@ -210,6 +232,7 @@ class _SheetPageState extends State<SheetPage> {
                   sheet: sheet,
                   view: view,
                   player: player.store,
+                  scoreController: controller.scoreController,
                   onSeek: player.seek,
                 ),
               ),
@@ -227,7 +250,10 @@ class _SheetPageState extends State<SheetPage> {
             onBarBack: () => controller.skipBars(-1),
             onBarForward: () => controller.skipBars(1),
             onSeek: player.seek,
-            onSpeed: player.setSpeed,
+            onSlower: () => controller.nudgeTempo(-1),
+            onFaster: () => controller.nudgeTempo(1),
+            onTypeTempo: () => onTypeTempo(sheet.timing, playback.speed),
+            onResetTempo: controller.resetTempo,
           ),
         ),
       ],

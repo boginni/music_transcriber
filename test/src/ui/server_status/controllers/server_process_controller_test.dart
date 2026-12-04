@@ -69,7 +69,9 @@ void main() {
     'when restarting and stopping it '
     'then the repository is asked to',
     () async {
-      when(repository.restart).thenAnswer((_) async => const Result.success(null));
+      when(
+        repository.restart,
+      ).thenAnswer((_) async => const Result.success(null));
       when(repository.stop).thenAnswer((_) async => const Result.success(null));
 
       await controller.restart();

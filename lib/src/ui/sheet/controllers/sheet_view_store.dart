@@ -42,7 +42,13 @@ final class SheetViewStoreState {
     this.hideDisabled = false,
     this.hiddenParts = const {},
     this.mutedParts = const {},
+    this.letterNames = const ['C', 'D', 'E', 'F', 'G', 'A', 'B'],
+    this.solfegeNames = const ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'],
   });
+
+  // Pixels between staff lines at 100%: big enough for crisp heads and
+  // symbols on a 1x screen.
+  static const baseStaffSpace = 10.0;
 
   static const zooms = [0.6, 0.75, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
   static const defaultZoomIndex = 3;
@@ -59,7 +65,20 @@ final class SheetViewStoreState {
   final Set<String> hiddenParts;
   final Set<String> mutedParts;
 
+  // The seven note names, C to B, in the app's language.
+  final List<String> letterNames;
+  final List<String> solfegeNames;
+
   double get zoom => zooms[zoomIndex];
+
+  double get staffSpace => baseStaffSpace * zoom;
+
+  List<String>? get shownNoteNames => noteNames
+      ? switch (naming) {
+          NoteNaming.letters => letterNames,
+          NoteNaming.solfege => solfegeNames,
+        }
+      : null;
 
   bool get canZoomIn => zoomIndex < zooms.length - 1;
 
@@ -82,6 +101,8 @@ final class SheetViewStoreState {
     bool? hideDisabled,
     Set<String>? hiddenParts,
     Set<String>? mutedParts,
+    List<String>? letterNames,
+    List<String>? solfegeNames,
   }) {
     return SheetViewStoreState(
       panel: panel == null ? this.panel : panel(),
@@ -95,6 +116,8 @@ final class SheetViewStoreState {
       hideDisabled: hideDisabled ?? this.hideDisabled,
       hiddenParts: hiddenParts ?? this.hiddenParts,
       mutedParts: mutedParts ?? this.mutedParts,
+      letterNames: letterNames ?? this.letterNames,
+      solfegeNames: solfegeNames ?? this.solfegeNames,
     );
   }
 }

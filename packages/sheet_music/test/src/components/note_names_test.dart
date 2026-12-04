@@ -1,10 +1,7 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
-import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:music_transcriber/src/ui/sheet/components/score/score_layout.dart';
-import 'package:music_transcriber/src/ui/sheet/components/score/system_painter.dart';
+import 'package:sheet_music/sheet_music.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../../fixtures/sheet_fixture.dart';
+import '../../fixtures/score_fixture.dart';
 
 ScoreNoteEntity _note(int step, int alter) => ScoreNoteEntity(
   step: step,
@@ -28,7 +25,7 @@ void main() {
     'given note names on '
     'then each staff gets a band for them, below the lower staff of a grand staff',
     () {
-      final score = SheetModel.fromJson(sheetJson(), baseUrl: '').score;
+      final score = scoreFixture();
 
       final plain = ScoreLayout.compute(score, 1000);
       final named = ScoreLayout.compute(score, 1000, noteNames: true);
@@ -47,7 +44,7 @@ void main() {
   );
 
   test('given the one-line view then every bar is on a single line', () {
-    final score = SheetModel.fromJson(sheetJson(bars: 12), baseUrl: '').score;
+    final score = scoreFixture(bars: 12);
 
     final pages = ScoreLayout.compute(score, 600);
     final line = ScoreLayout.compute(score, 600, singleLine: true);

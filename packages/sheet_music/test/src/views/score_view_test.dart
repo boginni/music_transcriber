@@ -1,43 +1,46 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:music_transcriber/src/ui/sheet/components/score/score_view_component.dart';
-import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
+import 'package:sheet_music/sheet_music.dart';
 
-import '../../../../fixtures/sheet_fixture.dart';
+import '../../fakes/fake_playhead.dart';
+import '../../fixtures/score_fixture.dart';
 
 void main() {
-  final sheet = SheetModel.fromJson(sheetJson(bars: 4), baseUrl: 'http://s');
-  final piano = sheet.parts.first.id;
+  final score = scoreFixture(bars: 4);
+  const piano = 'piano';
 
-  Future<ValueNotifier<Set<String>>> pumpScore(WidgetTester tester) async {
-    final hidden = ValueNotifier<Set<String>>({});
-    addTearDown(hidden.dispose);
+  Future<ScoreViewController> pumpScore(WidgetTester tester) async {
+    final controller = ScoreViewController(
+      store: ScoreViewStore(),
+      playback: ScorePlaybackStore(),
+    )..load(score, timingFixture);
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: ValueListenableBuilder(
-              valueListenable: hidden,
-              builder: (context, h, _) => ScoreViewComponent(
-                score: sheet.score,
-                timing: sheet.timing,
-                player: PlayerStore(),
-                onSeek: (_) {},
-                hiddenParts: h,
-                partOrder: [for (final p in sheet.parts) p.id],
-                allHiddenText: 'All hidden',
-              ),
+            child: ScoreView(
+              controller: controller,
+              playhead: FakePlayhead(),
+              colors: colorsFixture,
+              onSeek: (_) {},
+              allHiddenText: 'All hidden',
             ),
           ),
         ),
       ),
     );
-    return hidden;
+    // The first frame measures the width; the sheet follows.
+    await tester.pump();
+    return controller;
   }
 
+  void hide(ScoreViewController controller, Set<String> parts) =>
+      controller.setOptions(
+        const ScoreViewOptionsEntity().copyWith(hiddenParts: parts),
+      );
+
   double height(WidgetTester tester) =>
-      tester.getSize(find.byType(ScoreViewComponent)).height;
+      tester.getSize(find.byType(ScoreView)).height;
 
   testWidgets(
     'given a sheet '
@@ -45,10 +48,10 @@ void main() {
     'then it fades and closes up over a moment (not at once), and opens '
     'back the same way',
     (tester) async {
-      final hidden = await pumpScore(tester);
+      final controller = await pumpScore(tester);
       final full = height(tester);
 
-      hidden.value = {piano};
+      hide(controller, {piano});
       await tester.pump();
       // Fading: still taking its room.
       await tester.pump(const Duration(milliseconds: 100));
@@ -61,7 +64,7 @@ void main() {
       final without = height(tester);
       expect(without, lessThan(closing));
 
-      hidden.value = {};
+      hide(controller, {});
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       final opening = height(tester);
@@ -77,8 +80,8 @@ void main() {
     'when every part is hidden '
     'then it says so at once',
     (tester) async {
-      final hidden = await pumpScore(tester);
-      hidden.value = {for (final p in sheet.parts) p.id};
+      final controller = await pumpScore(tester);
+      hide(controller, partsFixture.toSet());
       await tester.pump();
       expect(find.text('All hidden'), findsOneWidget);
     },

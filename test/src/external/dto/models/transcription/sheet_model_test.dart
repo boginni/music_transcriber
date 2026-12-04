@@ -1,4 +1,4 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/score_entity.dart';
+import 'package:sheet_music/sheet_music.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';

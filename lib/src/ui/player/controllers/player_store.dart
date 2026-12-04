@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
+import 'package:sheet_music/sheet_music.dart';
 
 import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/synth_sound.dart';
@@ -9,7 +10,7 @@ import '../../../domain/repositories/audio_repository.dart';
 import 'mix_track.dart';
 
 class PlayerStore extends ChangeNotifier
-    implements ValueListenable<PlayerStoreState> {
+    implements ValueListenable<PlayerStoreState>, ScorePlayhead {
   PlayerStoreState _state = PlayerStoreState.empty();
 
   PlayerStoreState get state => _state;
@@ -21,6 +22,15 @@ class PlayerStore extends ChangeNotifier
 
   @override
   PlayerStoreState get value => _state;
+
+  @override
+  double get seconds => _state.audibleSeconds;
+
+  @override
+  bool get playing => _state.playing;
+
+  @override
+  double get speed => _state.speed;
 }
 
 sealed class PlayerStoreState {

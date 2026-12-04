@@ -1,4 +1,4 @@
-import '../../../../domain/dto/entities/transcription/score_entity.dart';
+import 'package:sheet_music/sheet_music.dart';
 
 class ScoreModel extends ScoreEntity {
   const ScoreModel({
