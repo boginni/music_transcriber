@@ -1,6 +1,7 @@
 import '../../../domain/dto/entities/transcription/model_size.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../server_status/controllers/server_status_controller.dart';
@@ -68,8 +69,12 @@ class AnalysisController {
   }
 
   Future<String?> analyze() async {
-    final setup = store.state;
-    if (setup is! AnalysisStoreSetupState) {
+    final setup = switch (store.state) {
+      final AnalysisStoreSetupState setup => setup,
+      AnalysisStoreBusyState(:final setup) => setup,
+      _ => null,
+    };
+    if (setup == null) {
       return null;
     }
     store.state = AnalysisStoreState.detecting(setup);
@@ -101,6 +106,10 @@ class AnalysisController {
     }
 
     if (result.isFailure) {
+      if (result.failure case final ServerBusyFailure busy) {
+        store.state = AnalysisStoreState.busy(setup, task: busy.task);
+        return null;
+      }
       store.state = AnalysisStoreState.failure(result.failure);
       result.failure.throwError();
     }
@@ -121,6 +130,31 @@ class AnalysisController {
     final current = store.state;
     if (result.isFailure && current is AnalysisStoreDetectingState) {
       store.state = AnalysisStoreState.detecting(current.setup);
+    }
+  }
+
+  Future<void> cancelRunning() async {
+    final state = store.state;
+    if (state is! AnalysisStoreBusyState || state.cancelling) {
+      return;
+    }
+    store.state = AnalysisStoreState.busy(
+      state.setup,
+      task: state.task,
+      cancelling: true,
+    );
+
+    final result = await serverRepository.cancelTask();
+
+    if (result.isFailure) {
+      store.state = AnalysisStoreState.busy(state.setup, task: state.task);
+      result.failure.throwError();
+    }
+  }
+
+  void backToSetup() {
+    if (store.state case AnalysisStoreBusyState(:final setup)) {
+      store.state = setup;
     }
   }
 }

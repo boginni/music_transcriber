@@ -1,18 +1,26 @@
 import 'package:flutter/material.dart';
 
+import '../../../domain/repositories/server_process_repository.dart';
 import '../app_routes.dart';
 import 'app_store.dart';
 
 class AppController {
   final AppStore store;
+  final ServerProcessRepository serverProcessRepository;
   final AppRoutes appRoutes;
 
   const AppController(
-    this.store, {
+    this.store,
+    this.serverProcessRepository, {
     required this.appRoutes,
   });
 
   Future<void> init() async {}
+
+  // The app is closing: nothing is left to show a failure.
+  Future<void> close() async {
+    await serverProcessRepository.stop();
+  }
 
   Future<void> setThemeMode(ThemeMode? themeMode) async {
     if (themeMode == null) {

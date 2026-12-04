@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:music_transcriber/src/external/audio/wavetable_drums.dart';
 import 'package:music_transcriber/src/external/audio/wavetable_synth.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,4 +44,31 @@ void main() {
     synthesize(Float64List.fromList(notes), 48);
     expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
   });
+
+  test(
+    'given drum hits '
+    'when the simple kit plays them '
+    'then each hit sounds and the kit is quiet between them',
+    () {
+      final pcm = synthesizeDrums(
+        Float64List.fromList([0.0, 0.2, 36, 1.0, 1.2, 38, 2.0, 2.2, 42]),
+      );
+      int peak(double from, double to) {
+        var m = 0;
+        for (
+          var i = (from * sampleRate).round();
+          i < (to * sampleRate).round();
+          i++
+        ) {
+          m = m < pcm[i * 2].abs() ? pcm[i * 2].abs() : m;
+        }
+        return m;
+      }
+
+      expect(peak(0, 0.1), greaterThan(3000));
+      expect(peak(1.0, 1.1), greaterThan(3000));
+      expect(peak(2.0, 2.05), greaterThan(1000));
+      expect(peak(0.6, 0.95), lessThan(200));
+    },
+  );
 }

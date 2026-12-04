@@ -204,6 +204,12 @@ class TranscriptionDatasource {
     );
   }
 
+  Future<SheetEntity> transcribeDrums(String jobId) async {
+    return _sheet(
+      await dio.post('/jobs/$jobId/drums', options: _transcribing),
+    );
+  }
+
   Future<SheetEntity> restoreVersion(String jobId, int versionId) async {
     return _sheet(await dio.post('/jobs/$jobId/versions/$versionId/restore'));
   }

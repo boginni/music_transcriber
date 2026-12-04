@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 // A small wavetable synthesizer: turns a part's notes into audio on the
 // device, so trying another instrument is instant and needs no server.
-// Pure Dart: run it off the UI isolate (see SynthDatasource).
+// Pure Dart: run it off the UI isolate (see WavetableSynthDatasource).
 //
 // Each instrument is a harmonic recipe (one cycle of its waveform) plus an
 // envelope: plucked/struck sounds fade and get duller, bowed/blown ones hold

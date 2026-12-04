@@ -313,8 +313,21 @@ class SystemPainter extends CustomPainter {
   void _header(Canvas canvas, int s) {
     final staff = score.staves[s];
     final treble = staff.clef == ClefEntity.treble;
+    final percussion = staff.clef == ClefEntity.percussion;
     var x = system.headerX + sp * 0.5;
-    if (treble) {
+    if (percussion) {
+      // Two thick bars over the middle of the staff.
+      final bar = Paint()
+        ..color = ink
+        ..strokeWidth = sp * 0.45;
+      for (final dx in [sp * 0.6, sp * 1.5]) {
+        canvas.drawLine(
+          Offset(x + dx, staffY(s, 6)),
+          Offset(x + dx, staffY(s, 2)),
+          bar,
+        );
+      }
+    } else if (treble) {
       // The G clef's curl sits on the G line (position 2).
       _glyph(
         canvas,
@@ -347,7 +360,7 @@ class SystemPainter extends CustomPainter {
     const sharpPos = [8, 5, 9, 6, 3, 7, 4];
     const flatPos = [4, 7, 3, 6, 2, 5, 1];
     final shift = treble ? 0 : -2;
-    final n = score.sharps.abs();
+    final n = percussion ? 0 : score.sharps.abs();
     for (var i = 0; i < n; i++) {
       final p = (score.sharps > 0 ? sharpPos : flatPos)[i] + shift;
       _accidental(canvas, score.sharps > 0 ? '#' : 'b', x, staffY(s, p), ink);
@@ -525,12 +538,23 @@ class SystemPainter extends CustomPainter {
         width: hw * 0.92,
         height: sp * 0.82,
       );
-      if (hollow) {
-        canvas.drawOval(oval, stroke..strokeWidth = math.max(1, sp * 0.18));
+      if (h.note.cross) {
+        canvas.restore();
+        final r = sp * 0.42;
+        final cross = Paint()
+          ..color = color
+          ..strokeWidth = math.max(1, sp * 0.16);
+        canvas
+          ..drawLine(c.translate(-r, -r), c.translate(r, r), cross)
+          ..drawLine(c.translate(-r, r), c.translate(r, -r), cross);
       } else {
-        canvas.drawOval(oval, fill);
+        if (hollow) {
+          canvas.drawOval(oval, stroke..strokeWidth = math.max(1, sp * 0.18));
+        } else {
+          canvas.drawOval(oval, fill);
+        }
+        canvas.restore();
       }
-      canvas.restore();
       if (h.note.accidental.isNotEmpty) {
         final left = el.heads.any((o) => o.dx < 0) ? -hw : 0;
         _accidental(

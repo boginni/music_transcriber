@@ -44,10 +44,13 @@ enum ClefEntity {
   bass,
 
   // Bass clef sounding an octave lower (bass guitar, contrabass).
-  bass8vb;
+  bass8vb,
+
+  // Unpitched: positions follow the treble staff (kick F4, snare C5).
+  percussion;
 
   // Diatonic index of the bottom staff line (E4 treble, G2 bass).
-  int get bottomLine => this == treble ? 30 : 18;
+  int get bottomLine => this == treble || this == percussion ? 30 : 18;
 }
 
 class ScoreStaffEntity {
@@ -108,12 +111,16 @@ class ScoreNoteEntity {
   final String accidental;
   final TieEntity tie;
 
+  // An x notehead: a cymbal on a percussion staff.
+  final bool cross;
+
   const ScoreNoteEntity({
     required this.step,
     required this.octave,
     required this.alter,
     required this.accidental,
     required this.tie,
+    this.cross = false,
   });
 
   // White-key index (C4 = 28): the vertical position on a staff.

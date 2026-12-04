@@ -220,6 +220,7 @@ class _LabPageState extends State<LabPage> {
       onRate: controller.rate,
       onNote: controller.note,
       onDeleteCut: controller.deleteCut,
+      onCancelRunning: controller.cancelRunning,
     );
   }
 }

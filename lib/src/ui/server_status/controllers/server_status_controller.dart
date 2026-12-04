@@ -22,4 +22,11 @@ class ServerStatusController {
   Future<void> freeGpu() async {
     await repository.unloadModels();
   }
+
+  Future<void> cancelTask() async {
+    final result = await repository.cancelTask();
+    if (result.isFailure) {
+      result.failure.throwError();
+    }
+  }
 }

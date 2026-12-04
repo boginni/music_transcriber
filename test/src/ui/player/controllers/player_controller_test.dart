@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_sound.dart';
 import 'package:music_transcriber/src/domain/dto/params/playback_params_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
@@ -144,6 +146,75 @@ void main() {
       };
       expect(sources, {'clip': TrackSource.off, 'cut': TrackSource.original});
       expect(player.store.state.position, const Duration(seconds: 2));
+    },
+  );
+
+  test(
+    'given a sheet played with the SoundFont '
+    'when the simple synth is chosen '
+    'then every part is rendered again with it and its instruments offered',
+    () async {
+      const simple = [SynthInstrumentEntity(program: 0, name: 'Piano')];
+      when(
+        () => audio.getInstruments(SynthSound.simple),
+      ).thenAnswer((_) async => const Result.success(simple));
+      final sheet = SheetModel.fromJson(sheetJson(), baseUrl: 'http://s');
+      await player.loadSheet(sheet);
+      final parts = player.store.state.tracks.where((t) => t.hasSynth).length;
+      clearInteractions(audio);
+
+      await player.setSound(SynthSound.simple);
+
+      final sounds = verify(
+        () => audio.synthesize(captureAny()),
+      ).captured.map((p) => (p as SynthesizeParamsEntity).sound);
+      expect(sounds, List.filled(parts, SynthSound.simple));
+      expect(player.store.state.sound, SynthSound.simple);
+      expect(player.store.state.instruments, simple);
+      expect(
+        player.store.state.tracks
+            .where((t) => t.hasSynth)
+            .every((t) => t.pcm.containsKey(TrackSource.synth)),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'given a sheet with a drum part '
+    'when it is loaded '
+    'then the drums play from their part, on a kit, with no separate drums track',
+    () async {
+      final json = sheetJson();
+      json['parts'] = [
+        ...(json['parts'] as List),
+        {
+          'id': 'drums',
+          'name': 'Drums',
+          'notes': 1,
+          'included': true,
+          'original': '/files/drums.wav',
+          'program': 25,
+          'percussion': true,
+          'play': [
+            [0.0, 0.2, 36],
+          ],
+        },
+      ];
+      final sheet = SheetModel.fromJson(json, baseUrl: 'http://s');
+
+      await player.loadSheet(sheet);
+
+      final tracks = player.store.state.tracks;
+      expect(tracks.map((t) => t.id), ['piano', 'bass', 'drums', 'mix']);
+      final drums = tracks.firstWhere((t) => t.id == 'drums');
+      expect((drums.percussion, drums.hasSynth), (true, true));
+      expect(drums.originalUrl, 'http://s/files/drums.wav');
+      final kit = verify(() => audio.synthesize(captureAny())).captured
+          .cast<SynthesizeParamsEntity>()
+          .singleWhere((p) => p.percussion);
+      expect(kit.program, 25);
+      expect(kit.notes, [0.0, 0.2, 36.0]);
     },
   );
 }

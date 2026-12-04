@@ -2,6 +2,7 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/lab/lab_entity.dart';
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import '../../app/extensions/model_size_extensions.dart';
@@ -25,6 +26,7 @@ class LabExperimentComponent extends StatelessWidget {
     required this.onRate,
     required this.onNote,
     required this.onDeleteCut,
+    required this.onCancelRunning,
   });
 
   final LabStoreReadyState state;
@@ -39,6 +41,7 @@ class LabExperimentComponent extends StatelessWidget {
   final void Function(LabCutEntity cut, int stars) onRate;
   final void Function(LabCutEntity cut, String notes) onNote;
   final ValueChanged<LabCutEntity> onDeleteCut;
+  final VoidCallback onCancelRunning;
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +115,28 @@ class LabExperimentComponent extends StatelessWidget {
                   ],
                 ),
         ),
-        if (failure != null)
+        if (failure case final ServerBusyFailure busy)
+          Padding(
+            padding: const .fromLTRB(24, 8, 24, 0),
+            child: Row(
+              spacing: 8,
+              children: [
+                Flexible(
+                  child: Text(
+                    l10n.x_is_already_running_on_the_gpu(busy.task),
+                    style: TextStyle(color: context.colorScheme.error),
+                  ),
+                ),
+                TextButton.icon(
+                  key: const ValueKey('lab-cancel-running'),
+                  onPressed: onCancelRunning,
+                  icon: const Icon(Icons.close),
+                  label: Text(l10n.cancel_it),
+                ),
+              ],
+            ),
+          )
+        else if (failure != null)
           Padding(
             padding: const .fromLTRB(24, 8, 24, 0),
             child: Text(

@@ -34,6 +34,12 @@ sealed class SheetStoreState {
     Set<String>? selection,
     bool? simplify,
   }) = SheetStoreReadyState;
+
+  factory SheetStoreState.busy(
+    SheetStoreReadyState ready, {
+    required String task,
+    bool cancelling,
+  }) = SheetStoreBusyState;
 }
 
 class SheetStoreLoadingState extends SheetStoreState {
@@ -84,4 +90,17 @@ class SheetStoreReadyState extends SheetStoreState {
       simplify: simplify ?? this.simplify,
     );
   }
+}
+
+// Another GPU task was running, so the server refused this one.
+class SheetStoreBusyState extends SheetStoreState {
+  const SheetStoreBusyState(
+    this.ready, {
+    required this.task,
+    this.cancelling = false,
+  });
+
+  final SheetStoreReadyState ready;
+  final String task;
+  final bool cancelling;
 }

@@ -14,6 +14,7 @@ void main() {
     AppWidget(
       controller: AppController(
         AppDependencies.get(),
+        AppDependencies.get(),
         appRoutes: AppRoutes(),
       ),
     ),

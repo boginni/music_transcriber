@@ -8,6 +8,7 @@ class SheetViewBarComponent extends StatelessWidget {
     super.key,
     required this.state,
     required this.onNoteNames,
+    required this.onNaming,
     required this.onFollow,
     required this.onHorizontal,
     required this.onWidth,
@@ -18,6 +19,7 @@ class SheetViewBarComponent extends StatelessWidget {
 
   final SheetViewStoreState state;
   final ValueChanged<bool> onNoteNames;
+  final ValueChanged<NoteNaming> onNaming;
   final ValueChanged<bool> onFollow;
   final ValueChanged<bool> onHorizontal;
   final ValueChanged<SheetWidth> onWidth;
@@ -43,6 +45,24 @@ class SheetViewBarComponent extends StatelessWidget {
             selected: state.noteNames,
             onSelected: onNoteNames,
           ),
+          if (state.noteNames)
+            SegmentedButton<NoteNaming>(
+              key: const ValueKey('note-naming'),
+              showSelectedIcon: false,
+              style: const ButtonStyle(visualDensity: VisualDensity.compact),
+              segments: [
+                ButtonSegment(
+                  value: NoteNaming.letters,
+                  label: Text(l10n.c_d_e),
+                ),
+                ButtonSegment(
+                  value: NoteNaming.solfege,
+                  label: Text(l10n.do_re_mi),
+                ),
+              ],
+              selected: {state.naming},
+              onSelectionChanged: (s) => onNaming(s.first),
+            ),
           Tooltip(
             message: l10n.while_playing_scroll_to_keep_the_cursor_in_view,
             child: Row(

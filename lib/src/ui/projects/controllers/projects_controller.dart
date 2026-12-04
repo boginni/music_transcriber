@@ -1,6 +1,7 @@
 import '../../../domain/repositories/device_runtime_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../server_status/controllers/server_process_controller.dart';
 import '../../server_status/controllers/server_status_controller.dart';
 import 'projects_store.dart';
 
@@ -9,24 +10,30 @@ class ProjectsController {
   final DeviceRuntimeRepository runtimeRepository;
   final ProjectsStore store;
   final ServerStatusController statusController;
+  final ServerProcessController processController;
 
   const ProjectsController(
     this.repository,
     this.runtimeRepository, {
     required this.store,
     required this.statusController,
+    required this.processController,
   });
 
   static const audioExtensions = ['mp3', 'wav', 'flac', 'ogg', 'm4a'];
 
   Future<void> init() async {
     statusController.connect();
+    processController.connect();
     if (store.state is ProjectsStoreInitialState) {
       await load();
     }
   }
 
-  void dispose() => statusController.disconnect();
+  void dispose() {
+    statusController.disconnect();
+    processController.disconnect();
+  }
 
   Future<void> load() async {
     if (store.state is! ProjectsStoreSuccessState) {

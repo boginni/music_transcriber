@@ -1,0 +1,42 @@
+{
+ "[songscription]": {
+  "acoustic_piano": 46,
+  "electric_bass": 74,
+  "synth_strings": 23,
+  "voice": 7,
+  "synth_lead": 300,
+  "synth_pad": 47,
+  "drums": 105
+ },
+ "[pianolyze]": {
+  "piano": 69,
+  "vocals": 2,
+  "strings": 392
+ },
+ "raw_mix": {
+  "electric_bass": 329,
+  "drums": 21
+ },
+ "demucs_stems": {
+  "bass": 139,
+  "other": 310,
+  "vocals": 64,
+  "piano": 54,
+  "drums": 82
+ },
+ "sam_6_with_voice_drums": {
+  "synth_pad": 134,
+  "contrabass": 58,
+  "flutes": 151,
+  "acoustic_piano": 181,
+  "voice": 47,
+  "drums": 128
+ },
+ "sam_5_with_timpani": {
+  "synth_pad": 153,
+  "contrabass": 57,
+  "flutes": 235,
+  "acoustic_piano": 149,
+  "timpani": 62
+ }
+}

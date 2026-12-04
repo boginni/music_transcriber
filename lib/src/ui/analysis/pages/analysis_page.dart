@@ -7,6 +7,7 @@ import '../../app/extensions/failure_extensions.dart';
 import '../../instruments/instruments_route.dart';
 import '../../project/project_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
+import '../../server_status/components/server_busy_widget.dart';
 import '../../server_status/components/server_task_progress_widget.dart';
 import '../components/analysis_failure_component.dart';
 import '../components/analysis_loading_component.dart';
@@ -95,7 +96,8 @@ class _AnalysisPageState extends State<AnalysisPage> {
           ),
           title: Text(switch (state) {
             AnalysisStoreSetupState(:final project) => project.title,
-            AnalysisStoreDetectingState(:final setup) => setup.project.title,
+            AnalysisStoreDetectingState(:final setup) ||
+            AnalysisStoreBusyState(:final setup) => setup.project.title,
             _ => l10n.detect_instruments,
           }),
           actions: [
@@ -135,6 +137,18 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 status: value.status,
                 cancelling: cancelling,
                 onCancel: controller.cancel,
+              ),
+            ),
+          AnalysisStoreBusyState(:final task, :final cancelling) =>
+            ValueListenableBuilder(
+              valueListenable: status,
+              builder: (context, value, child) => ServerBusyWidget(
+                task: task,
+                status: value.status,
+                cancelling: cancelling,
+                onCancel: controller.cancelRunning,
+                onRetry: onStart,
+                onBack: controller.backToSetup,
               ),
             ),
         },

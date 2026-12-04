@@ -22,6 +22,7 @@ POST   /jobs/{id}/score       rebuild the sheet with other parts / simplify
 POST   /jobs/{id}/instrument  remember the instrument a part is played with
 GET    /steps                 post-processing steps (merge re-strikes, ...)
 POST   /jobs/{id}/steps/{step}  run one on the current notes: a new version
+POST   /jobs/{id}/drums       write the drums of an older job: a new version
 POST   /jobs/{id}/versions/{n}/restore  make an earlier version current
 GET    /jobs/{id}             reopen a transcription (its last sheet, instantly)
 DELETE /jobs/{id}             delete one and its files
@@ -44,6 +45,7 @@ Run:  uv run uvicorn transcriber.api:app --port 8765
 """
 
 import asyncio
+import json
 from functools import cache
 
 from fastapi import (
@@ -75,6 +77,7 @@ from .audio.pipeline import (
     MuscriptorSize,
     NoNotesFound,
     Options,
+    PartRequest,
     Separation,
 )
 from .config import DETECTOR, ISOLATOR, MUSCRIPTOR_MODEL, OUTPUT
@@ -82,12 +85,14 @@ from .jobs import JobNotFound, JobStore
 from .lab import InvalidLabRequest, LabNotFound, LabService, LabStore
 from .migrate import migrate_jobs
 from .notation.parts import spec_for
+from .parent import follow_parent
 from .progress import Cancelled, progress
 from .projects import ProjectNotFound
 from .service import Busy, InvalidRequest, TranscriberService
 from .sheet import NothingSelected
 
 app = FastAPI(title="Transcriber")
+follow_parent()
 
 
 @cache
@@ -121,8 +126,13 @@ app.add_exception_handler(NoNotesFound, _error(422))
 app.add_exception_handler(NotEnoughGpuMemory, _error(503))
 app.add_exception_handler(GpuUnavailable, _error(503))
 app.add_exception_handler(ModelUnavailable, _error(503))
-app.add_exception_handler(Busy, _error(409))
 app.add_exception_handler(Cancelled, _error(409))
+
+
+# `task`: what is running, so the app can offer to cancel it.
+@app.exception_handler(Busy)
+async def _busy(_: Request, exc: Busy):
+    return JSONResponse({"detail": str(exc), "task": exc.task}, status_code=409)
 
 
 def _options(
@@ -146,6 +156,10 @@ def _options(
     labels: str = Form(""),
     # engine="muscriptor": which size (large is the most accurate).
     muscriptor: MuscriptorSize = Form(MUSCRIPTOR_MODEL),
+    # separation="instruments": the user's own parts among `instruments`, as
+    # JSON [{"id", "name", "prompt", "label"}]: SAM Audio is told `prompt`,
+    # MuScriptor transcribes it as `label` (null: any instrument).
+    parts: str = Form(""),
 ) -> Options:
     return Options(
         engine=engine,
@@ -155,7 +169,20 @@ def _options(
         isolator=isolator,
         labels=_labels(labels),
         muscriptor=muscriptor,
+        parts=_parts(parts),
     )
+
+
+def _parts(text: str) -> tuple[PartRequest, ...]:
+    if not text.strip():
+        return ()
+    try:
+        return tuple(
+            PartRequest(str(p["id"]), str(p["name"]), str(p["prompt"]), p.get("label") or None)
+            for p in json.loads(text)
+        )
+    except (ValueError, TypeError, KeyError) as e:
+        raise HTTPException(400, f"parts: expected [{{id, name, prompt, label}}]: {e}") from e
 
 
 def _labels(text: str) -> tuple:
@@ -342,6 +369,11 @@ def run_step(
 ):
     """A post-processing step on the current notes: a new version."""
     return s.run_step(job_id, step_id, value)
+
+
+@app.post("/jobs/{job_id}/drums")
+def transcribe_drums(job_id: str, s: TranscriberService = Depends(service)):
+    return s.transcribe_drums(job_id)
 
 
 @app.post("/jobs/{job_id}/versions/{version_id}/restore")

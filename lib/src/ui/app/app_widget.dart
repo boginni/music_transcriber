@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/material.dart';
 import 'package:app_design_system/app_design_system.dart';
 import 'package:app_l10n/app_l10n.dart';
@@ -21,9 +23,12 @@ class AppWidget extends StatefulWidget {
 class _AppWidgetState extends State<AppWidget> {
   final theme = const MaterialTheme();
 
+  late final AppLifecycleListener lifecycle;
+
   @override
   void initState() {
     super.initState();
+    lifecycle = AppLifecycleListener(onExitRequested: onExitRequested);
     AppDependencies.registerSingleton(widget.controller);
     WidgetsBinding.instance.addPostFrameCallback(
       (timeStamp) {
@@ -33,6 +38,17 @@ class _AppWidgetState extends State<AppWidget> {
   }
 
   void init() {}
+
+  Future<AppExitResponse> onExitRequested() async {
+    await widget.controller.close();
+    return AppExitResponse.exit;
+  }
+
+  @override
+  void dispose() {
+    lifecycle.dispose();
+    super.dispose();
+  }
 
   ThemeData get lightTheme => theme.getTheme(
     ThemeData.light(useMaterial3: true),

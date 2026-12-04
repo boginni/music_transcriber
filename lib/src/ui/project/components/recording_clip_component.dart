@@ -24,6 +24,7 @@ class RecordingClipComponent extends StatefulWidget {
     required this.onPlayClip,
     required this.onAnalyze,
     required this.onTranscribeRaw,
+    required this.onTranscribeStems,
     required this.onChooseInstruments,
   });
 
@@ -39,6 +40,7 @@ class RecordingClipComponent extends StatefulWidget {
   final VoidCallback onPlayClip;
   final VoidCallback onAnalyze;
   final VoidCallback onTranscribeRaw;
+  final VoidCallback onTranscribeStems;
   final VoidCallback onChooseInstruments;
 
   @override
@@ -59,6 +61,11 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
 
   @override
   Widget build(BuildContext context) {
+    final jumps = TransportWidget.bySeconds(
+      context,
+      widget.skipBy,
+      widget.onSkip,
+    );
     final l10n = context.l10n;
     final colors = context.colorScheme;
     final selection = widget.selection;
@@ -156,10 +163,10 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
             TransportWidget(
               playing: widget.player.playing,
               enabled: !widget.player.isEmpty,
-              skipBy: widget.skipBy,
+              back: jumps.$1,
+              forward: jumps.$2,
               onTogglePlay: widget.onTogglePlay,
               onStop: widget.onStop,
-              onSkip: widget.onSkip,
             ),
             Text(position.clipTime),
             FilledButton.tonalIcon(
@@ -175,9 +182,10 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
           ],
         ),
         const SizedBox(height: 24),
-        Row(
-          mainAxisAlignment: .end,
+        Wrap(
+          alignment: WrapAlignment.end,
           spacing: 8,
+          runSpacing: 8,
           children: [
             Tooltip(
               message: l10n.skip_detection_the_engine_hears_the_whole_mix,
@@ -186,6 +194,16 @@ class _RecordingClipComponentState extends State<RecordingClipComponent> {
                 onPressed: widget.onTranscribeRaw,
                 icon: const Icon(Icons.graphic_eq),
                 label: Text(l10n.transcribe_raw),
+              ),
+            ),
+            Tooltip(
+              message:
+                  l10n.skip_detection_demucs_splits_the_mix_into_fixed_stems,
+              child: OutlinedButton.icon(
+                key: const ValueKey('transcribe-stems'),
+                onPressed: widget.onTranscribeStems,
+                icon: const Icon(Icons.call_split),
+                label: Text(l10n.transcribe_demucs_stems),
               ),
             ),
             Tooltip(

@@ -23,6 +23,7 @@ void main() {
   var played = 0;
   var analyzed = 0;
   var raw = 0;
+  var stems = 0;
   var manual = 0;
 
   Future<void> pump(WidgetTester tester) async {
@@ -50,6 +51,7 @@ void main() {
                 onPlayClip: () => played++,
                 onAnalyze: () => analyzed++,
                 onTranscribeRaw: () => raw++,
+                onTranscribeStems: () => stems++,
                 onChooseInstruments: () => manual++,
               ),
             ),
@@ -150,6 +152,17 @@ void main() {
       await pump(tester);
       await tester.tap(find.byKey(const ValueKey('choose-instruments')));
       expect(manual, 1);
+    },
+  );
+
+  testWidgets(
+    'given the whole recording selected '
+    'when "Transcribe Demucs stems" is tapped '
+    'then the stems transcription is asked for, without detection',
+    (tester) async {
+      await pump(tester);
+      await tester.tap(find.byKey(const ValueKey('transcribe-stems')));
+      expect((stems, analyzed), (1, 0));
     },
   );
 }

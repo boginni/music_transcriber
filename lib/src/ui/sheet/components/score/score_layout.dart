@@ -274,6 +274,7 @@ class _Metrics {
   (double, double, double) _extent(ScoreStaffEntity staff, List<_Bar> bars) {
     var hi = 8;
     var lo = 0;
+    final named = noteNames && staff.clef != ClefEntity.percussion;
     var rows = 0; // the most names stacked over one chord
     for (final bar in bars) {
       if (bar.index >= staff.measures.length) continue;
@@ -287,11 +288,11 @@ class _Metrics {
       }
     }
     // Stems reach ~3.5 spaces past the heads: names clear them.
-    final clear = noteNames && rows > 0 ? 3.6 : 1.5;
+    final clear = named && rows > 0 ? 3.6 : 1.5;
     return (
       sp * math.max(Spacing.minAbove, (hi - 8) / 2 + clear),
       sp * math.max(Spacing.minBelow, -lo / 2 + clear),
-      noteNames ? sp * (rows * nameRow + 0.3) : 0.0,
+      named ? sp * (rows * nameRow + 0.3) : 0.0,
     );
   }
 

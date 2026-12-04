@@ -14,6 +14,7 @@ separation="instruments" only the instruments the user chooses are
 isolated.
 """
 
+import re
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -24,8 +25,8 @@ from typing import BinaryIO
 import numpy as np
 import torch
 
+from .audio import engines, pipeline
 from .audio import instruments as instrument_detection
-from .audio import pipeline
 from .audio.instruments import PROMPTS, Analysis
 from .audio.io import load_mix, read_wav, write_wav
 from .audio.models import NotEnoughGpuMemory, gpu_lock, models
@@ -48,8 +49,8 @@ from .jobs import (
     SkippedPart,
     new_job,
 )
-from .notation.parts import INSTRUMENT_SPECS, score_order, spec_for
-from .progress import Step, progress
+from .notation.parts import INSTRUMENT_SPECS, spec_for
+from .progress import Busy, Step, progress
 from .projects import (
     RECORDING,
     AnalysisRecord,
@@ -66,11 +67,9 @@ class InvalidRequest(Exception):
     pass
 
 
-class Busy(Exception):
-    pass
-
-
 MIN_CLIP_S = 2.0
+MAX_PROMPT = 200  # characters of an own part's description
+_OWN_ID = re.compile(r"[a-z0-9_]{1,40}")
 PEAKS = 1000  # waveform resolution sent to the app
 
 DetectTiming = Callable[[np.ndarray], Timing]
@@ -98,6 +97,7 @@ class TranscriberService:
         analyze: Analyze = instrument_detection.analyze,
         unload_when_idle: Callable[[], None] = models.unload_when_idle,
         projects: ProjectStore | None = None,
+        drum_hits: Callable[..., list] = engines.drum_hits,
     ):
         self.store = store
         self.projects = projects or ProjectStore(store.root / "projects")
@@ -106,19 +106,34 @@ class TranscriberService:
         self._detect_timing = detect_timing
         self._analyze = analyze
         self._unload_when_idle = unload_when_idle
+        self._drum_hits = drum_hits
 
     # ------------------------------------------------------- transcribing
 
     @staticmethod
     def instruments() -> list[dict]:
-        """Instruments that can be named as hints."""
-        return [{"id": k, "name": spec.name} for k, spec in INSTRUMENT_SPECS.items()]
+        """Instruments that can be named as hints (drums: separated and
+        transcribed on their own)."""
+        pitched = [{"id": k, "name": spec.name} for k, spec in INSTRUMENT_SPECS.items()]
+        return [*pitched, {"id": engines.DRUMS, "name": spec_for(engines.DRUMS).name}]
 
     @staticmethod
     def validate_hints(options: Options) -> None:
-        # Drums can be isolated (for playback) but not written on a staff.
+        if options.parts and options.separation != "instruments":
+            raise InvalidRequest("Own parts are only isolated with separation=instruments")
+        own = [r.id for r in options.parts]
+        for r in options.parts:
+            if not _OWN_ID.fullmatch(r.id) or r.id in PROMPTS:
+                raise InvalidRequest(f"Not a valid id for an own part: {r.id!r}")
+            if not r.name.strip() or not r.prompt.strip() or len(r.prompt) > MAX_PROMPT:
+                raise InvalidRequest(f"{r.id}: give it a name and a description")
+            if r.label is not None and r.label not in INSTRUMENT_SPECS:
+                raise InvalidRequest(f"{r.id}: unknown instrument to transcribe as: {r.label}")
+        if len(set(own)) != len(own) or not set(own) <= set(options.hints):
+            raise InvalidRequest("Own parts must have distinct ids, each among the instruments")
+        # Drums need a cut of their own: they're dropped below without one.
         known = PROMPTS if options.separation == "instruments" else INSTRUMENT_SPECS
-        unknown = [h for h in options.hints if h not in known]
+        unknown = [h for h in options.hints if h not in known and h not in own]
         if unknown:
             raise InvalidRequest(f"Unknown instruments: {', '.join(unknown)}")
 
@@ -342,6 +357,8 @@ class TranscriberService:
                 if h in found else DetectedInstrument(h, 0.0, 0.0, 0.0)
                 for h in options.hints
             ]
+        if running := progress.running():
+            raise Busy(running)
         job_id = self.store.create()
         try:
             mix = self._cut(project, clip)
@@ -421,18 +438,22 @@ class TranscriberService:
             muscriptor=options.muscriptor if options.engine == "muscriptor" else None,
             labels={p: m for p, m in options.labels if m != "all"}
             if options.separation == "instruments" else {},
+            own_parts={
+                r.id: {"name": r.name, "prompt": r.prompt, "label": r.label} for r in options.parts
+            },
             timing=result.timing,
             parts=result.parts,
             stems=stems,
             drums=drums,
             skipped=[SkippedPart(s.id, s.reason) for s in result.skipped],
             detected=detected or [DetectedInstrument(**asdict(d)) for d in result.detected],
-            programs={p: spec_for(p).program for p in result.parts},
+            programs={},
             selection=list(result.parts),
             simplify=simplify,
             clip=clip,
             **links,
         )
+        job.programs = {p: job.catalogue.spec(p).program for p in result.parts}
         self.history.start(job_id, job.parts)
         return self._sheet(job)
 
@@ -467,15 +488,53 @@ class TranscriberService:
             raise InvalidRequest(f"Unknown step: {step_id}")
         job = self.store.load(job_id)
         history = self.history.ensure(job_id, job.parts)
-        progress.begin(job.title, [Step("cleanup", None, 1.0)])
+        # Seconds on the CPU: it runs beside a GPU task, without its progress.
+        reporting = progress.running() is None
+        if reporting:
+            try:
+                progress.begin(job.title, [Step("cleanup", None, 1.0)])
+                progress.step("cleanup")
+            except Busy:
+                reporting = False
         try:
-            progress.step("cleanup")
             setting = step.setting.clamp(value) if step.setting else None
-            parts = step.run(job, self.store, job.parts, setting)
+            # The steps judge pitches and sustains; drum hits are left as heard.
+            pitched = {p: n for p, n in job.parts.items() if not job.catalogue.spec(p).percussion}
+            done = step.run(job, self.store, pitched, setting)
+            parts = {p: done.get(p, n) if p in pitched else n for p, n in job.parts.items()}
         finally:
-            progress.end()
+            if reporting:
+                progress.end()
         self.history.add(job_id, history, step_id, parts)
         self._set_parts(job, parts)
+        return self._sheet(job)
+
+    def transcribe_drums(self, job_id: str) -> dict:
+        """Writes the drums of a job transcribed before they were: a new
+        version with a drum part, from its separated drums."""
+        job = self.store.load(job_id)
+        audio = self.store.read_audio(job.id, job.drums) if job.drums else None
+        if audio is None:
+            raise InvalidRequest("This transcription has no separated drums")
+        history = self.history.ensure(job_id, job.parts)
+        progress.begin(job.title, [Step("transcribe", engines.DRUMS, 1.0)])
+        try:
+            progress.step("transcribe", engines.DRUMS)
+            with gpu_lock:
+                try:
+                    hits = self._drum_hits(audio, job.fast, size=job.muscriptor or "large")
+                except torch.OutOfMemoryError as e:
+                    raise NotEnoughGpuMemory(
+                        "Ran out of GPU memory. Close other apps using the GPU and retry."
+                    ) from e
+        finally:
+            progress.end()
+            self._unload_when_idle()
+        parts = {**job.parts, engines.DRUMS: hits}
+        self.history.add(job_id, history, "transcribe_drums", parts)
+        self._set_parts(job, parts)
+        if engines.DRUMS not in job.selection:
+            job.selection.append(engines.DRUMS)
         return self._sheet(job)
 
     def restore_version(self, job_id: str, version_id: int) -> dict:
@@ -496,7 +555,7 @@ class TranscriberService:
         job.parts = parts
         job.selection = [p for p in parts if p in shown] or list(parts)
         for p in parts:
-            job.programs.setdefault(p, spec_for(p).program)
+            job.programs.setdefault(p, job.catalogue.spec(p).program)
 
     # ------------------------------------------------------- saved jobs
 
@@ -538,7 +597,7 @@ class TranscriberService:
     def free_gpu() -> list[str]:
         """Unloads every model now (they also go after a minute idle)."""
         if not gpu_lock.acquire(blocking=False):
-            raise Busy("The GPU is busy with a transcription")
+            raise Busy(progress.running() or "a task")
         try:
             return models.unload_all()
         finally:
@@ -554,8 +613,14 @@ class TranscriberService:
         mix = self.store.read_audio(job.id, "mix.wav")
         if mix is None:
             return False
-        with gpu_lock:
+        # Not behind a running transcription: it opens as saved, and is
+        # refreshed the next time the GPU is free.
+        if not gpu_lock.acquire(blocking=False):
+            return False
+        try:
             timing = self._detect_timing(mix)
+        finally:
+            gpu_lock.release()
         print(f"Re-detected beat grid for {job.id}: {job.timing} -> {timing}")
         job.timing = timing
         job.timing_version = TIMING_VERSION
@@ -611,9 +676,9 @@ def _job_summary(j: Job) -> dict:
         "fast": j.fast,
         "isolator": j.isolator,
         "muscriptor": j.muscriptor,
-        "labels": {spec_for(p).name: m for p, m in j.labels.items()},
-        "hints": [spec_for(h).name for h in j.hints],
-        "parts": [spec_for(p).name for p in score_order(j.parts)],
+        "labels": {j.catalogue.spec(p).name: m for p, m in j.labels.items()},
+        "hints": [j.catalogue.spec(h).name for h in j.hints],
+        "parts": [j.catalogue.spec(p).name for p in j.catalogue.order(j.parts)],
         "clip": j.clip,
         "clip_id": j.clip_id,
         "analysis": j.analysis,

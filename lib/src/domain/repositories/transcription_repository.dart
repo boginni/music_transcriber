@@ -68,6 +68,8 @@ abstract interface class TranscriptionRepository {
 
   Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId);
 
+  Future<Result<SheetEntity>> transcribeDrums(String jobId);
+
   Future<Result<SheetEntity>> rescore(RescoreParamsEntity params);
 
   Future<Result<void>> setInstrument(SetInstrumentParamsEntity params);

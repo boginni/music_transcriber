@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
+import '../../../domain/dto/entities/transcription/synth_sound.dart';
 import '../../../domain/repositories/audio_repository.dart';
 import 'mix_track.dart';
 
@@ -28,6 +30,8 @@ sealed class PlayerStoreState {
 
   factory PlayerStoreState.loaded({
     required List<MixTrack> tracks,
+    List<SynthInstrumentEntity> instruments,
+    SynthSound sound,
     bool playing,
     int positionFrame,
     double speed,
@@ -39,6 +43,10 @@ sealed class PlayerStoreState {
   static const rate = AudioRepository.sampleRate;
 
   List<MixTrack> get tracks;
+
+  List<SynthInstrumentEntity> get instruments;
+
+  SynthSound get sound;
 
   bool get playing;
 
@@ -84,6 +92,12 @@ class PlayerStoreEmptyState extends PlayerStoreState {
   List<MixTrack> get tracks => const [];
 
   @override
+  List<SynthInstrumentEntity> get instruments => const [];
+
+  @override
+  SynthSound get sound => SynthSound.soundFont;
+
+  @override
   bool get playing => false;
 
   @override
@@ -105,6 +119,8 @@ class PlayerStoreEmptyState extends PlayerStoreState {
 class PlayerStoreLoadedState extends PlayerStoreState {
   const PlayerStoreLoadedState({
     required this.tracks,
+    this.instruments = const [],
+    this.sound = SynthSound.soundFont,
     this.playing = false,
     this.positionFrame = 0,
     this.speed = 1,
@@ -115,6 +131,12 @@ class PlayerStoreLoadedState extends PlayerStoreState {
 
   @override
   final List<MixTrack> tracks;
+
+  @override
+  final List<SynthInstrumentEntity> instruments;
+
+  @override
+  final SynthSound sound;
 
   @override
   final bool playing;
@@ -144,6 +166,8 @@ class PlayerStoreLoadedState extends PlayerStoreState {
 
   PlayerStoreLoadedState copyWith({
     List<MixTrack>? tracks,
+    List<SynthInstrumentEntity>? instruments,
+    SynthSound? sound,
     bool? playing,
     int? positionFrame,
     double? speed,
@@ -152,6 +176,8 @@ class PlayerStoreLoadedState extends PlayerStoreState {
   }) {
     return PlayerStoreLoadedState(
       tracks: tracks ?? this.tracks,
+      instruments: instruments ?? this.instruments,
+      sound: sound ?? this.sound,
       playing: playing ?? this.playing,
       positionFrame: positionFrame ?? this.positionFrame,
       speed: speed ?? this.speed,

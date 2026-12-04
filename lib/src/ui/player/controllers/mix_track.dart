@@ -17,6 +17,7 @@ class MixTrack {
   final bool loading;
   final Map<TrackSource, Int16List> pcm;
   final double synthSpeed;
+  final bool percussion;
 
   const MixTrack({
     required this.id,
@@ -29,6 +30,7 @@ class MixTrack {
     this.loading = false,
     this.pcm = const {},
     this.synthSpeed = 1,
+    this.percussion = false,
   });
 
   bool get hasSynth => notes != null;
@@ -60,6 +62,7 @@ class MixTrack {
       loading: loading ?? this.loading,
       pcm: pcm ?? this.pcm,
       synthSpeed: synthSpeed ?? this.synthSpeed,
+      percussion: percussion,
     );
   }
 

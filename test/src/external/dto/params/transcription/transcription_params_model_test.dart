@@ -1,5 +1,8 @@
 import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
+import 'dart:convert';
+
 import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/part_request_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/external/dto/params/transcription/transcription_params_model.dart';
@@ -86,4 +89,39 @@ void main() {
 
     expect(params.toJson(), {'parts': 'violin,flutes', 'simplify': 'false'});
   });
+
+  test(
+    'given own parts '
+    'when sent '
+    "then the server gets each one's words and label as JSON",
+    () {
+      const options = TranscriptionOptionsModel(
+        hints: ['violin', 'strings'],
+        parts: [
+          PartRequestEntity(
+            id: 'strings',
+            name: 'Strings',
+            prompt: 'string chords',
+            label: null,
+          ),
+        ],
+      );
+
+      final json = options.toJson();
+
+      expect(json['instruments'], 'violin,strings');
+      expect(jsonDecode(json['parts'] as String), [
+        {
+          'id': 'strings',
+          'name': 'Strings',
+          'prompt': 'string chords',
+          'label': null,
+        },
+      ]);
+      expect(
+        const TranscriptionOptionsModel().toJson(),
+        isNot(contains('parts')),
+      );
+    },
+  );
 }

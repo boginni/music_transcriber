@@ -7,6 +7,7 @@ import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../lab/lab_route.dart';
 import '../../project/project_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
+import '../../server_status/components/server_process_widget.dart';
 import '../components/projects_creating_component.dart';
 import '../components/projects_empty_component.dart';
 import '../components/projects_failure_component.dart';
@@ -87,6 +88,21 @@ class _ProjectsPageState extends State<ProjectsPage> {
           appBar: AppBar(
             title: Text(l10n.music_transcriber),
             actions: [
+              ListenableBuilder(
+                listenable: Listenable.merge([
+                  controller.processController.store,
+                  controller.statusController.store,
+                ]),
+                builder: (context, child) => ServerProcessWidget(
+                  process: controller.processController.store.state,
+                  online:
+                      controller.statusController.store.state.status != null,
+                  onStart: controller.processController.start,
+                  onStop: controller.processController.stop,
+                  onRestart: controller.processController.restart,
+                ),
+              ),
+              const SizedBox(width: 8),
               ValueListenableBuilder(
                 valueListenable: controller.statusController.store,
                 builder: (context, status, child) => GpuStatusWidget(

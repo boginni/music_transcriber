@@ -6,6 +6,9 @@ is a plan of steps, each weighted by roughly how long it takes; the pipeline
 moves through them with `step(...)` and reports progress inside the current
 one with `update(fraction)`. Readers take a `snapshot()` from another thread.
 
+`begin` refuses a second task with `Busy` while one runs: the app offers
+to cancel the running one instead of waiting behind it unseen.
+
 `cancel()` (from another thread) stops the task at its next `step` or
 `update`, which raise `Cancelled`: the work unwinds, the GPU is freed, and
 nothing is saved.
@@ -18,6 +21,12 @@ from dataclasses import dataclass, field
 
 class Cancelled(Exception):
     pass
+
+
+class Busy(Exception):
+    def __init__(self, task: str):
+        super().__init__(f"The GPU is busy with: {task}")
+        self.task = task
 
 
 @dataclass
@@ -52,7 +61,13 @@ class Progress:
 
     def begin(self, title: str, steps: list[Step]) -> None:
         with self._lock:
+            if self._task is not None:
+                raise Busy(self._task.title)
             self._task = _Task(title, time.monotonic(), list(steps))
+
+    def running(self) -> str | None:
+        with self._lock:
+            return self._task.title if self._task else None
 
     def plan(self, steps: list[Step]) -> None:
         """Replaces the steps not started yet (e.g. once it's known which

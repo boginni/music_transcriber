@@ -77,6 +77,14 @@ license yourself before redistributing anything.
    The app looks for the server at `http://127.0.0.1:8765`. For a server elsewhere,
    use `flutter run -d linux --dart-define=TRANSCRIBER_URL=http://host:8765`.
 
+   Instead of step 1, you can start the server from the app: use **Start server** at
+   the top of the projects screen. A server started there can be restarted and stopped
+   from the same place. It stops when the app closes, even if the app crashes.
+   - The app runs `uv run uvicorn` in the `server` folder of the directory it was
+     started from. For another folder, set `TRANSCRIBER_SERVER_DIR`.
+   - A server started in a terminal shows as running, but it can only be stopped from
+     that terminal.
+
 3. In the app, click **New transcription** and pick a recording. Then:
    1. Select the part you want.
    2. Either **Analyze** it, so the app suggests a mode and instruments, or press

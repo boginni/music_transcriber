@@ -17,6 +17,7 @@ class TrackStripWidget extends StatelessWidget {
     this.notes,
     this.shown,
     this.onShow,
+    this.onTranscribe,
   });
 
   final MixTrack track;
@@ -28,6 +29,7 @@ class TrackStripWidget extends StatelessWidget {
   final int? notes;
   final bool? shown;
   final ValueChanged<bool>? onShow;
+  final VoidCallback? onTranscribe;
 
   static bool isEnabled(MixTrack track, bool? shown) =>
       track.source != TrackSource.off && shown != false;
@@ -42,7 +44,11 @@ class TrackStripWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final hasSynth = track.hasSynth;
-    final known = instruments.any((i) => i.program == track.program);
+    final offered = [
+      for (final i in instruments)
+        if (i.percussion == track.percussion) i,
+    ];
+    final known = offered.any((i) => i.program == track.program);
     final on = isEnabled(track, shown);
     final scheme = context.colorScheme;
     final tint = color ?? scheme.primary;
@@ -143,6 +149,16 @@ class TrackStripWidget extends StatelessWidget {
                 selected: {track.source},
                 onSelectionChanged: (s) => onSource(s.first),
               ),
+              if (onTranscribe case final transcribe? when !hasSynth)
+                Tooltip(
+                  message: l10n.transcribe_the_separated_drums_into_notes,
+                  child: TextButton.icon(
+                    key: ValueKey('transcribe-${track.id}'),
+                    onPressed: transcribe,
+                    icon: const Icon(Icons.music_note_outlined),
+                    label: Text(l10n.write_the_drums),
+                  ),
+                ),
               if (hasSynth)
                 DropdownButton<int>(
                   isExpanded: true,
@@ -157,7 +173,7 @@ class TrackStripWidget extends StatelessWidget {
                           }
                         },
                   items: [
-                    for (final i in instruments)
+                    for (final i in offered)
                       DropdownMenuItem(value: i.program, child: Text(i.name)),
                   ],
                 ),

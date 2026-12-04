@@ -2,9 +2,11 @@ import 'dart:typed_data';
 
 import '../../entities/picked_file_entity.dart';
 import '../../entities/transcription/label_mode.dart';
+import '../../entities/transcription/part_request_entity.dart';
 import '../../entities/transcription/model_size.dart';
 import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode.dart';
+import '../../entities/transcription/synth_sound.dart';
 import '../../entities/transcription/transcription_engine.dart';
 
 // Whether instrument hints mean anything for these options: MuScriptor
@@ -40,6 +42,9 @@ class TranscriptionOptionsEntity {
 
   final MuscriptorSize muscriptor;
 
+  // SeparationMode.instruments: the user's own parts among `hints`.
+  final List<PartRequestEntity> parts;
+
   const TranscriptionOptionsEntity({
     this.engine = TranscriptionEngine.muscriptor,
     this.separation = SeparationMode.instruments,
@@ -49,11 +54,13 @@ class TranscriptionOptionsEntity {
     this.isolator = ModelSize.large,
     this.labels = const {},
     this.muscriptor = MuscriptorSize.large,
+    this.parts = const [],
   });
 
   TranscriptionOptionsEntity withHints(
     List<String> hints, {
     Map<String, LabelMode>? labels,
+    List<PartRequestEntity>? parts,
   }) => TranscriptionOptionsEntity(
     engine: engine,
     separation: separation,
@@ -63,6 +70,7 @@ class TranscriptionOptionsEntity {
     isolator: isolator,
     labels: labels ?? this.labels,
     muscriptor: muscriptor,
+    parts: parts ?? this.parts,
   );
 }
 
@@ -138,5 +146,15 @@ class SynthesizeParamsEntity {
 
   final int program;
 
-  const SynthesizeParamsEntity({required this.notes, required this.program});
+  final SynthSound sound;
+
+  // Notes are General MIDI drum keys; program is a kit.
+  final bool percussion;
+
+  const SynthesizeParamsEntity({
+    required this.notes,
+    required this.program,
+    this.sound = SynthSound.soundFont,
+    this.percussion = false,
+  });
 }

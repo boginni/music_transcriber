@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/part_request_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
@@ -45,6 +46,7 @@ void main() {
     SeparationMode? separation = SeparationMode.instruments,
     List<String> instruments = const ['acoustic_piano', 'drums'],
     String? analysisId = 'a1234567',
+    List<PartRequestEntity> ownParts = const [],
   }) => TranscriptionSetupController(
     repository,
     server,
@@ -57,6 +59,7 @@ void main() {
     range: clip,
     separation: separation,
     instrumentIds: instruments,
+    ownParts: ownParts,
     analysisId: analysisId,
   );
 
@@ -201,6 +204,88 @@ void main() {
         controller.store.state,
         isA<TranscriptionSetupStoreInvalidParamsState>(),
       );
+    },
+  );
+
+  test(
+    'given another GPU task running '
+    'when a transcription starts '
+    'then it is refused, the running one can be cancelled and it starts after',
+    () async {
+      when(() => repository.transcribeClip(any())).thenAnswer(
+        (_) async => const Result.failure(TestBusyFailure('Reanimate')),
+      );
+      final controller = controllerFor();
+      await controller.init();
+
+      expect(await controller.start(), isNull);
+      final busy = controller.store.state as TranscriptionSetupStoreBusyState;
+      expect(busy.task, 'Reanimate');
+
+      await controller.cancelRunning();
+      verify(server.cancelTask).called(1);
+      expect(controller.store.state, isA<TranscriptionSetupStoreBusyState>());
+
+      when(
+        () => repository.transcribeClip(any()),
+      ).thenAnswer((_) async => Result.success(sheet()));
+      expect(await controller.start(), 'abcdef012345');
+    },
+  );
+
+  test(
+    'given a transcription refused as busy '
+    'when going back '
+    'then the setup is shown as it was',
+    () async {
+      when(() => repository.transcribeClip(any())).thenAnswer(
+        (_) async => const Result.failure(TestBusyFailure('Reanimate')),
+      );
+      final controller = controllerFor();
+      await controller.init();
+      final setup = controller.store.state;
+      await controller.start();
+
+      controller.backToSetup();
+
+      expect(controller.store.state, same(setup));
+    },
+  );
+
+  test(
+    'given own parts among the instruments '
+    'when the transcription starts '
+    'then they are sent with their words and labels, any-instrument ones unlabelled',
+    () async {
+      const guitar = PartRequestEntity(
+        id: 'rhythm_guitar',
+        name: 'Rhythm guitar',
+        prompt: 'the guitar on the left',
+        label: 'distorted_electric_guitar',
+      );
+      const strings = PartRequestEntity(
+        id: 'strings',
+        name: 'Strings',
+        prompt: 'string chords',
+        label: null,
+      );
+      final controller = controllerFor(
+        instruments: ['acoustic_piano', 'rhythm_guitar', 'strings'],
+        ownParts: [guitar, strings],
+      );
+      await controller.init();
+
+      final names =
+          (controller.store.state as TranscriptionSetupStoreSetupState)
+              .instruments
+              .map((i) => i.name);
+      expect(names.skip(1), ['Rhythm guitar', 'Strings']);
+      await controller.start();
+
+      final options = sent().options;
+      expect(options.hints, ['acoustic_piano', 'rhythm_guitar', 'strings']);
+      expect(options.parts, [guitar, strings]);
+      expect(options.labels.keys, ['acoustic_piano', 'rhythm_guitar']);
     },
   );
 }

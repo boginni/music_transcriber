@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/shortened_url_entity.dart';
-import 'package:music_transcriber/src/domain/dto/params/shorten_url_params_entity.dart';
 import 'package:music_transcriber/src/domain/repositories/device_runtime_repository.dart';
 import 'package:music_transcriber/src/domain/repositories/shorten_url_repository.dart';
 import 'package:music_transcriber/src/ui/home/controllers/home_controller.dart';
@@ -89,7 +88,7 @@ void main() async {
 
     testWidgets(
       'given the home page '
-      'when has valid states'
+      'when has valid states '
       'then called get history once',
       (WidgetTester tester) async {
         shortenUrlRepositoryMock = MockShortenUrlRepository();

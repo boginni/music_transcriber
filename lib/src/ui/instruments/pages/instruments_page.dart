@@ -6,6 +6,7 @@ import '../../app/extensions/failure_extensions.dart';
 import '../../project/project_route.dart';
 import '../../transcription_setup/transcription_setup_route.dart';
 import '../components/clip_preview_widget.dart';
+import '../components/own_parts_component.dart';
 import '../components/instruments_choice_component.dart';
 import '../components/instruments_failure_component.dart';
 import '../components/instruments_loading_component.dart';
@@ -64,6 +65,7 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
         range: state.range,
         separation: state.separation,
         instrumentIds: state.sentInDetectionOrder,
+        ownParts: state.sentOwn,
         analysisId: state.detection.manual ? null : state.detection.id,
       ),
     );
@@ -116,6 +118,19 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
               onSeparation: controller.setSeparation,
               onChoose: (id, chosen) => controller.choose(id, chosen: chosen),
               onFilter: controller.setFilter,
+              ownParts: OwnPartsComponent(
+                parts: success.own,
+                labels: success.labels,
+                draftName: success.draftName,
+                draftPrompt: success.draftPrompt,
+                draftLabel: success.draftLabel,
+                canAdd: success.canAddOwn,
+                onName: controller.setDraftName,
+                onPrompt: controller.setDraftPrompt,
+                onLabel: controller.setDraftLabel,
+                onAdd: controller.addOwnPart,
+                onRemove: controller.removeOwnPart,
+              ),
               onContinue: () => onContinue(success),
               onBack: onBack,
             ),

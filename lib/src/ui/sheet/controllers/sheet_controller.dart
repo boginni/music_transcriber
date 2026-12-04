@@ -5,6 +5,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import '../../../domain/dto/entities/transcription/history_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/device_runtime_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../player/controllers/mix_track.dart';
@@ -31,8 +32,6 @@ class SheetController {
     required this.statusController,
     required this.jobId,
   });
-
-  static const _notParts = {MixTrack.mixId, MixTrack.drumsId};
 
   Future<void> init() async {
     statusController.connect();
@@ -120,6 +119,57 @@ class SheetController {
     }
   }
 
+  Future<void> transcribeDrums() async {
+    final state = switch (store.state) {
+      final SheetStoreReadyState ready => ready,
+      SheetStoreBusyState(:final ready) => ready,
+      _ => null,
+    };
+    if (state != null) {
+      await _edit(state, () => repository.transcribeDrums(state.sheet.id));
+    }
+  }
+
+  Future<void> cancelRunning() async {
+    final state = store.state;
+    if (state is! SheetStoreBusyState || state.cancelling) {
+      return;
+    }
+    store.state = SheetStoreState.busy(
+      state.ready,
+      task: state.task,
+      cancelling: true,
+    );
+    try {
+      await statusController.cancelTask();
+    } finally {
+      if (store.state case SheetStoreBusyState(:final ready, :final task)) {
+        store.state = SheetStoreState.busy(ready, task: task);
+      }
+    }
+  }
+
+  void backToSheet() {
+    if (store.state case SheetStoreBusyState(:final ready)) {
+      store.state = ready;
+    }
+  }
+
+  void skipBars(int by) {
+    final state = switch (store.state) {
+      final SheetStoreReadyState ready => ready,
+      _ => null,
+    };
+    if (state == null) {
+      return;
+    }
+    final at = playerController.store.state.position.inMicroseconds / 1e6;
+    final to = state.sheet.timing.barStartFrom(at, by);
+    playerController.seek(
+      Duration(microseconds: (to.clamp(0, double.infinity) * 1e6).round()),
+    );
+  }
+
   Future<void> undo() async {
     final state = store.state;
     if (state is! SheetStoreReadyState) {
@@ -168,6 +218,9 @@ class SheetController {
 
   void setNoteNames(bool on) => _updateView((s) => s.copyWith(noteNames: on));
 
+  void setNaming(NoteNaming naming) =>
+      _updateView((s) => s.copyWith(naming: naming));
+
   void setFollow(bool on) => _updateView((s) => s.copyWith(follow: on));
 
   void setHorizontal(bool on) => _updateView((s) => s.copyWith(horizontal: on));
@@ -207,6 +260,10 @@ class SheetController {
     final result = await run();
 
     if (result.isFailure) {
+      if (result.failure case final ServerBusyFailure busy) {
+        store.state = SheetStoreState.busy(state, task: busy.task);
+        return;
+      }
       store.state = SheetStoreState.failure(result.failure);
       result.failure.throwError();
     }
@@ -228,7 +285,7 @@ class SheetController {
   void _syncMuted() {
     final muted = {
       for (final t in playerController.store.state.tracks)
-        if (t.source == TrackSource.off && !_notParts.contains(t.id)) t.id,
+        if (t.source == TrackSource.off && t.hasSynth) t.id,
     };
     _updateView((s) => s.copyWith(mutedParts: muted));
   }

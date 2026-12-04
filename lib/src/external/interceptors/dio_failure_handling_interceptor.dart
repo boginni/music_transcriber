@@ -54,6 +54,20 @@ class DioFailureHandlingInterceptor extends Interceptor {
       return handler.next(timeoutFailure);
     }
 
+    if (err.response case Response(
+      statusCode: 409,
+      data: {'task': final String task},
+    )) {
+      return handler.next(
+        DioServerBusyFailure(
+          requestOptions: err.requestOptions,
+          response: err.response,
+          stackTrace: err.stackTrace,
+          task: task,
+        ),
+      );
+    }
+
     final failure = DioClientServerFailure(
       requestOptions: err.requestOptions,
       response: err.response,

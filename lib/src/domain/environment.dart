@@ -11,6 +11,11 @@ final class Environment {
     defaultValue: 'http://127.0.0.1:8765',
   );
 
+  static const String transcriberServerDir = String.fromEnvironment(
+    'TRANSCRIBER_SERVER_DIR',
+    defaultValue: 'server',
+  );
+
   static const bool isProduction = bool.fromEnvironment('IS_PRODUCTION');
 
   static const String faviconProxy = String.fromEnvironment(

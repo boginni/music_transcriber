@@ -9,6 +9,7 @@ import '../../player/controllers/player_controller.dart';
 import '../../project/project_route.dart';
 import '../../projects/projects_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
+import '../../server_status/components/server_busy_widget.dart';
 import '../components/edit_history_bar_component.dart';
 import '../components/mixer_component.dart';
 import '../components/player_bar_component.dart';
@@ -84,9 +85,9 @@ class _SheetPageState extends State<SheetPage> {
       const SingleActivator(LogicalKeyboardKey.space): () =>
           whenLoaded(player.togglePlay),
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-          whenLoaded(() => player.skip(-PlayerController.skipBy)),
+          whenLoaded(() => controller.skipBars(-1)),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-          whenLoaded(() => player.skip(PlayerController.skipBy)),
+          whenLoaded(() => controller.skipBars(1)),
       const SingleActivator(LogicalKeyboardKey.equal, control: true):
           controller.zoomIn,
       const SingleActivator(LogicalKeyboardKey.numpadAdd, control: true):
@@ -146,6 +147,18 @@ class _SheetPageState extends State<SheetPage> {
                 message: failure.message(context),
                 onRetry: controller.load,
               ),
+              SheetStoreBusyState(:final task, :final cancelling) =>
+                ValueListenableBuilder(
+                  valueListenable: controller.statusController.store,
+                  builder: (context, status, child) => ServerBusyWidget(
+                    task: task,
+                    status: status.status,
+                    cancelling: cancelling,
+                    onCancel: controller.cancelRunning,
+                    onRetry: controller.transcribeDrums,
+                    onBack: controller.backToSheet,
+                  ),
+                ),
               final SheetStoreReadyState ready => ValueListenableBuilder(
                 valueListenable: viewStore,
                 builder: (context, view, child) => workspace(ready, view),
@@ -166,6 +179,7 @@ class _SheetPageState extends State<SheetPage> {
         SheetViewBarComponent(
           state: view,
           onNoteNames: controller.setNoteNames,
+          onNaming: controller.setNaming,
           onFollow: controller.setFollow,
           onHorizontal: controller.setHorizontal,
           onWidth: controller.setWidth,
@@ -208,10 +222,10 @@ class _SheetPageState extends State<SheetPage> {
           builder: (context, playback, child) => PlayerBarComponent(
             player: playback,
             timing: sheet.timing,
-            skipBy: PlayerController.skipBy,
             onTogglePlay: player.togglePlay,
             onStop: player.stop,
-            onSkip: player.skip,
+            onBarBack: () => controller.skipBars(-1),
+            onBarForward: () => controller.skipBars(1),
             onSeek: player.seek,
             onSpeed: player.setSpeed,
           ),
@@ -262,8 +276,10 @@ class _SheetPageState extends State<SheetPage> {
         valueListenable: player.store,
         builder: (context, playback, child) => MixerComponent(
           tracks: playback.tracks,
+          sound: playback.sound,
+          onSound: player.setSound,
           view: view,
-          instruments: player.instruments,
+          instruments: playback.instruments,
           notes: {for (final p in sheet.parts) p.id: p.noteCount},
           partColors: ScoreColors.of(
             context.colorScheme,
@@ -275,6 +291,7 @@ class _SheetPageState extends State<SheetPage> {
           onSource: controller.setSource,
           onVolume: player.setVolume,
           onInstrument: controller.setInstrument,
+          onTranscribeDrums: controller.transcribeDrums,
         ),
       ),
       SheetPanel.cleanup => Column(

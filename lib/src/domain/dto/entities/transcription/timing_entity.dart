@@ -25,4 +25,14 @@ class TimingEntity {
 
   // 1-based bar playing at seconds.
   int barAt(double seconds) => ((seconds + lead) / barSeconds).floor() + 1;
+
+  // Where bar `bar` (1-based) starts.
+  double barStart(int bar) => secondsAt((bar - 1) * beatsPerBar.toDouble());
+
+  // The start of the bar `by` bars from the one playing at `seconds`. Just
+  // past a bar line counts as on it, so pressing back twice goes two bars.
+  double barStartFrom(double seconds, int by) =>
+      barStart(barAt(seconds + _onTheLine) + by);
+
+  static const _onTheLine = 0.05;
 }

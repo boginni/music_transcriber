@@ -18,6 +18,8 @@ from ..config import SR
 from ..progress import progress
 from .models import models
 
+DRUMS = "drums"
+
 
 class NoteEvent(TypedDict):
     onset_time: float  # seconds into the recording
@@ -43,11 +45,16 @@ def piano_notes(audio: np.ndarray) -> list[NoteEvent]:
 
 
 def muscriptor_notes(
-    audio: np.ndarray, fast: bool = False, instruments: list[str] | None = None, size: str = "large",
+    audio: np.ndarray,
+    fast: bool = False,
+    instruments: list[str] | None = None,
+    size: str = "large",
+    drums: bool = False,
 ) -> dict[str, list[NoteEvent]]:
     """MuScriptor on stereo SR audio, grouped by its instrument labels
-    (e.g. "acoustic_piano", "voice", "electric_bass"). Drums are left out:
-    they have no pitches to write on a staff.
+    (e.g. "acoustic_piano", "voice", "electric_bass"). Drum hits (MT3: a
+    General MIDI percussion key, starting and ending at once) are kept as
+    "drums" only when `drums` is set.
 
     By default chunks are generated one after another so each can be told
     which notes are still held from the previous one ("prelude forcing").
@@ -72,7 +79,7 @@ def muscriptor_notes(
         heard = max(heard, ev.start_event.start_time)  # batched chunks come out of order
         progress.update(heard / duration)
         start = ev.start_event
-        if start.instrument == "drums":
+        if start.instrument == DRUMS and not drums:
             continue
         by_instrument[start.instrument].append(
             NoteEvent(
@@ -82,3 +89,8 @@ def muscriptor_notes(
             )
         )
     return dict(by_instrument)
+
+
+def drum_hits(audio: np.ndarray, fast: bool = False, size: str = "large") -> list[NoteEvent]:
+    """MuScriptor told it hears only drums: its hits, keyed by GM percussion note."""
+    return muscriptor_notes(audio, fast, [DRUMS], size=size, drums=True).get(DRUMS, [])

@@ -83,4 +83,69 @@ void main() {
       expect(job.hints, isEmpty);
     },
   );
+
+  test(
+    'given a sheet with drums '
+    'when parsed '
+    'then the part is percussion and its staff has a percussion clef and x heads',
+    () {
+      final json = sheetJson();
+      final score = json['score'] as Map<String, dynamic>;
+      json['parts'] = [
+        ...(json['parts'] as List),
+        {
+          'id': 'drums',
+          'name': 'Drums',
+          'notes': 2,
+          'included': true,
+          'original': '/files/drums.wav',
+          'program': 0,
+          'percussion': true,
+          'play': [
+            [0.0, 0.2, 36],
+            [0.0, 0.2, 42],
+          ],
+        },
+      ];
+      json['score'] = {
+        ...score,
+        'staves': [
+          ...(score['staves'] as List),
+          {
+            'part': 'drums',
+            'name': 'Drums',
+            'abbrev': 'Dr.',
+            'clef': 'percussion',
+            'measures': [
+              [
+                {
+                  'o': 0,
+                  'd': 4,
+                  'type': 'whole',
+                  'dots': 0,
+                  'rest': false,
+                  'notes': [
+                    [3, 4, 0, '', '', ''],
+                    [4, 5, 0, '', '', 'x'],
+                  ],
+                },
+              ],
+            ],
+          },
+        ],
+      };
+
+      final sheet = SheetModel.fromJson(json, baseUrl: base);
+
+      final drums = sheet.parts.last;
+      expect(drums.percussion, isTrue);
+      expect(drums.originalUrl, '$base/files/drums.wav');
+      final staff = sheet.score.staves.last;
+      expect(staff.clef, ClefEntity.percussion);
+      final [kick, hat] = staff.measures.first.single.notes;
+      expect((staff.position(kick), kick.cross), (1, false));
+      expect((staff.position(hat), hat.cross), (9, true));
+      expect(sheet.parts.first.percussion, isFalse);
+    },
+  );
 }

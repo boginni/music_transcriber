@@ -82,6 +82,9 @@ class SheetPartEntity {
 
   final int program;
 
+  // Drums: playNotes are General MIDI drum keys and program is a kit.
+  final bool percussion;
+
   // What it sounds like, flat: start_s, end_s, midi, start_s, ...
   // Empty when it is not on the sheet.
   final Float64List playNotes;
@@ -94,6 +97,7 @@ class SheetPartEntity {
     required this.originalUrl,
     required this.program,
     required this.playNotes,
+    this.percussion = false,
   });
 }
 

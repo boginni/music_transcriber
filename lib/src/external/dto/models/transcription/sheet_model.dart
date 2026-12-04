@@ -98,6 +98,7 @@ class SheetPartModel extends SheetPartEntity {
     required super.originalUrl,
     required super.program,
     required super.playNotes,
+    super.percussion,
   });
 
   factory SheetPartModel.fromJson(
@@ -112,6 +113,7 @@ class SheetPartModel extends SheetPartEntity {
       included: json['included'] as bool,
       originalUrl: originalUrl,
       program: json['program'] as int,
+      percussion: json['percussion'] as bool? ?? false,
       playNotes: Float64List.fromList([
         for (final n in play)
           for (final v in n) (v as num).toDouble(),

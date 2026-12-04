@@ -2,6 +2,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
+import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/label_mode.dart';
 import '../../../domain/dto/entities/transcription/model_size.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
@@ -43,12 +44,19 @@ sealed class TranscriptionSetupStoreState {
     required SeparationMode separation,
     required List<DetectedInstrumentEntity> instruments,
     required String? analysisId,
+    List<PartRequestEntity> ownParts,
   }) = TranscriptionSetupStoreSetupState;
 
   factory TranscriptionSetupStoreState.transcribing(
     TranscriptionSetupStoreSetupState setup, {
     bool cancelling,
   }) = TranscriptionSetupStoreTranscribingState;
+
+  factory TranscriptionSetupStoreState.busy(
+    TranscriptionSetupStoreSetupState setup, {
+    required String task,
+    bool cancelling,
+  }) = TranscriptionSetupStoreBusyState;
 }
 
 class TranscriptionSetupStoreLoadingState extends TranscriptionSetupStoreState {
@@ -73,6 +81,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
     required this.separation,
     required this.instruments,
     required this.analysisId,
+    this.ownParts = const [],
     this.engine = TranscriptionEngine.muscriptor,
     this.muscriptor = MuscriptorSize.large,
     this.isolator = ModelSize.large,
@@ -86,6 +95,9 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
   final SeparationMode separation;
   final List<DetectedInstrumentEntity> instruments;
   final String? analysisId;
+
+  // The user's own parts among `instruments`.
+  final List<PartRequestEntity> ownParts;
   final TranscriptionEngine engine;
   final MuscriptorSize muscriptor;
   final ModelSize isolator;
@@ -100,9 +112,14 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
   // Only MuScriptor is told instruments; the piano model hears notes.
   bool get labelling => isolating && usesMuscriptor;
 
+  // Transcribed as any instrument: MuScriptor is told nothing about it.
+  bool transcribedAsAny(String id) =>
+      ownParts.any((p) => p.id == id && p.label == null);
+
   Map<String, LabelMode> get sentLabels => {
     for (final i in instruments)
-      if (!i.isDrums) i.id: labels[i.id] ?? defaultLabels,
+      if (!i.isDrums && !transcribedAsAny(i.id))
+        i.id: labels[i.id] ?? defaultLabels,
   };
 
   TranscriptionOptionsEntity get options {
@@ -119,6 +136,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
     return options.withHints(
       [for (final i in instruments) i.id],
       labels: isolating ? sentLabels : const {},
+      parts: isolating ? ownParts : const [],
     );
   }
 
@@ -136,6 +154,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
       separation: separation,
       instruments: instruments,
       analysisId: analysisId,
+      ownParts: ownParts,
       engine: engine ?? this.engine,
       muscriptor: muscriptor ?? this.muscriptor,
       isolator: isolator ?? this.isolator,
@@ -154,5 +173,18 @@ class TranscriptionSetupStoreTranscribingState
   });
 
   final TranscriptionSetupStoreSetupState setup;
+  final bool cancelling;
+}
+
+// Another GPU task was running, so the server refused this one.
+class TranscriptionSetupStoreBusyState extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreBusyState(
+    this.setup, {
+    required this.task,
+    this.cancelling = false,
+  });
+
+  final TranscriptionSetupStoreSetupState setup;
+  final String task;
   final bool cancelling;
 }

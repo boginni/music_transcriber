@@ -17,6 +17,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
     required this.onSeparation,
     required this.onChoose,
     required this.onFilter,
+    required this.ownParts,
     required this.onContinue,
     required this.onBack,
   });
@@ -26,6 +27,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
   final ValueChanged<SeparationMode> onSeparation;
   final void Function(String id, bool chosen) onChoose;
   final ValueChanged<String> onFilter;
+  final Widget ownParts;
   final VoidCallback onContinue;
   final VoidCallback onBack;
 
@@ -101,7 +103,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
                     !canContinue
                         ? l10n.choose_at_least_one_instrument_besides_drums
                         : manual
-                        ? l10n.x_chosen(state.chosen.length)
+                        ? l10n.x_chosen(state.chosen.length + state.own.length)
                         : l10n.estimated_time_x(state.estimate.clockTime),
                     style: canContinue
                         ? null
@@ -150,6 +152,8 @@ class InstrumentsChoiceComponent extends StatelessWidget {
     final detection = state.detection;
     final manual = detection.manual;
     return [
+      ownParts,
+      const SizedBox(height: 24),
       Text(
         manual
             ? l10n.instruments_to_isolate
@@ -186,7 +190,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
             [
               if (i.share > 0)
                 l10n.heard_in_x_percent_of_the_song((i.share * 100).round()),
-              if (i.isDrums) l10n.drums_for_playback_only,
+              if (i.isDrums) l10n.written_on_a_percussion_staff,
             ].join(' · '),
           ),
           secondary: manual

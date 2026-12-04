@@ -109,7 +109,11 @@ class SheetDeskComponent extends StatelessWidget {
                         onSeek: onSeek,
                         hiddenParts: view.hiddenOnSheet,
                         noteNames: view.noteNames
-                            ? l10n.c_d_e_f_g_a_b.split(',')
+                            ? switch (view.naming) {
+                                NoteNaming.letters => l10n.c_d_e_f_g_a_b,
+                                NoteNaming.solfege =>
+                                  l10n.do_re_mi_fa_sol_la_si,
+                              }.split(',')
                             : null,
                         staffSpace: baseStaffSpace * view.zoom,
                         horizontal: view.horizontal,

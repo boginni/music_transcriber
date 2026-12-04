@@ -6,6 +6,8 @@ import 'package:music_transcriber/src/domain/dto/entities/transcription/project_
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/ui/projects/controllers/projects_controller.dart';
 import 'package:music_transcriber/src/ui/projects/controllers/projects_store.dart';
+import 'package:music_transcriber/src/ui/server_status/controllers/server_process_controller.dart';
+import 'package:music_transcriber/src/ui/server_status/controllers/server_process_store.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_store.dart';
 
@@ -31,6 +33,10 @@ void main() {
       statusController: ServerStatusController(
         quietServer(),
         store: ServerStatusStore(),
+      ),
+      processController: ServerProcessController(
+        quietServerProcess(),
+        store: ServerProcessStore(),
       ),
     );
   });

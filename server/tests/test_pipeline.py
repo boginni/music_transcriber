@@ -114,10 +114,10 @@ def test_given_isolated_instruments_then_each_cut_is_told_every_chosen_one(monke
         sizes.add(size)
         return {
             "violin": np.full((2, 44100), 0.5, np.float32),
-            "electric_bass": np.full((2, 44100), 0.25, np.float32),
+            "electric bass guitar": np.full((2, 44100), 0.25, np.float32),
         }.get(label, np.zeros((2, 44100), np.float32))
 
-    monkeypatch.setattr(pipeline.instruments, "isolate", isolate)
+    monkeypatch.setattr(pipeline.instruments, "isolate_text", isolate)
     monkeypatch.setattr(pipeline.engines, "muscriptor_notes", muscriptor)
 
     result = pipeline.transcribe(
@@ -145,9 +145,9 @@ def test_given_labels_per_instrument_then_each_cut_is_told_only_itself_or_nothin
         return {"guitar": notes[::2], (labels or ["synth_lead"])[0]: notes[1::2]}
 
     monkeypatch.setattr(pipeline, "detect_timing", lambda mix: TIMING)
-    monkeypatch.setattr(pipeline.instruments, "isolate", lambda mix, label, size: {
+    monkeypatch.setattr(pipeline.instruments, "isolate_text", lambda mix, label, size: {
         "violin": np.full((2, 44100), 0.5, np.float32),
-        "electric_bass": np.full((2, 44100), 0.25, np.float32),
+        "electric bass guitar": np.full((2, 44100), 0.25, np.float32),
     }[label])
     monkeypatch.setattr(pipeline.engines, "muscriptor_notes", muscriptor)
 

@@ -1,11 +1,13 @@
 """What each part is called and how it is notated.
 
-A part is a Demucs stem ("vocals", "piano", ...) or a MuScriptor instrument
-label ("acoustic_piano", "flutes", ...). Each gets a PartSpec that says how to
-notate it: one line or chords, which clef, which octave.
+A part is a Demucs stem ("vocals", "piano", ...), a MuScriptor instrument
+label ("acoustic_piano", "flutes", ...) or one of the user's own parts (a
+Catalogue entry). Each gets a PartSpec that says how to notate it: one line
+or chords, which clef, which octave.
 """
 
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 
 
 @dataclass(frozen=True)
@@ -24,6 +26,8 @@ class PartSpec:
     grand_staff: bool = False
     # Basses are conventionally written an octave above how they sound.
     written_octave_up: bool = False
+    # Unpitched: a percussion staff, and notes are General MIDI drum keys.
+    percussion: bool = False
 
 
 # Demucs stems, in score order.
@@ -89,7 +93,10 @@ INSTRUMENT_SPECS: dict[str, PartSpec] = {
     "electric_bass": _bass("Bass", "Bass", 33),
 }
 
-_ORDER = list(STEM_SPECS) + list(INSTRUMENT_SPECS)
+# Program 0 on the percussion channel: the Standard kit.
+DRUMS_SPEC = PartSpec("Drums", "Dr.", 0, percussion=True)
+
+_ORDER = [*STEM_SPECS, *INSTRUMENT_SPECS, "drums"]
 
 
 def spec_for(part: str) -> PartSpec:
@@ -97,8 +104,40 @@ def spec_for(part: str) -> PartSpec:
         return STEM_SPECS[part]
     if part in INSTRUMENT_SPECS:
         return INSTRUMENT_SPECS[part]
+    if part == "drums":
+        return DRUMS_SPEC
     return PartSpec(part.replace("_", " ").title(), part[:4] + ".", 0)
 
 
+def _rank(label: str | None) -> int:
+    return _ORDER.index(label) if label in _ORDER else len(_ORDER)
+
+
 def score_order(parts) -> list[str]:
-    return sorted(parts, key=lambda p: _ORDER.index(p) if p in _ORDER else len(_ORDER))
+    return sorted(parts, key=_rank)
+
+
+@dataclass(frozen=True)
+class Catalogue:
+    """How a job's parts are written: presets by their id, and the user's
+    own parts by their name and the MuScriptor label they were transcribed
+    as (None: any instrument, notated as chords in whatever clef fits).
+    Own parts sit in the score where their label would."""
+
+    own: Mapping[str, tuple[str, str | None]] = field(default_factory=dict)
+
+    def label(self, part: str) -> str | None:
+        return self.own[part][1] if part in self.own else part
+
+    def spec(self, part: str) -> PartSpec:
+        if part not in self.own:
+            return spec_for(part)
+        name, label = self.own[part]
+        base = spec_for(label) if label else PartSpec(name, "", 0)
+        return replace(base, name=name, abbrev=name if len(name) <= 6 else f"{name[:5]}.")
+
+    def order(self, parts: Iterable[str]) -> list[str]:
+        return sorted(parts, key=lambda p: _rank(self.label(p)))
+
+
+PRESETS = Catalogue()

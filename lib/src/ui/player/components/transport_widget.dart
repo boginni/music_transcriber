@@ -1,23 +1,51 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+// What a back or forward button does: seconds on a recording, bars on a sheet.
+typedef TransportJump = ({
+  String tooltip,
+  IconData icon,
+  VoidCallback onPressed,
+});
+
 class TransportWidget extends StatelessWidget {
   const TransportWidget({
     super.key,
     required this.playing,
     required this.enabled,
-    required this.skipBy,
+    required this.back,
+    required this.forward,
     required this.onTogglePlay,
     required this.onStop,
-    required this.onSkip,
   });
+
+  // Seconds back and forward, for recordings without a beat grid.
+  static (TransportJump, TransportJump) bySeconds(
+    BuildContext context,
+    Duration by,
+    ValueChanged<Duration> onSkip,
+  ) {
+    final l10n = context.l10n;
+    return (
+      (
+        tooltip: l10n.back_x_s(by.inSeconds),
+        icon: Icons.replay_5,
+        onPressed: () => onSkip(-by),
+      ),
+      (
+        tooltip: l10n.forward_x_s(by.inSeconds),
+        icon: Icons.forward_5,
+        onPressed: () => onSkip(by),
+      ),
+    );
+  }
 
   final bool playing;
   final bool enabled;
-  final Duration skipBy;
+  final TransportJump back;
+  final TransportJump forward;
   final VoidCallback onTogglePlay;
   final VoidCallback onStop;
-  final ValueChanged<Duration> onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -26,9 +54,10 @@ class TransportWidget extends StatelessWidget {
       mainAxisSize: .min,
       children: [
         IconButton(
-          tooltip: l10n.back_x_s(skipBy.inSeconds),
-          onPressed: enabled ? () => onSkip(-skipBy) : null,
-          icon: const Icon(Icons.replay_5),
+          key: const ValueKey('transport-back'),
+          tooltip: back.tooltip,
+          onPressed: enabled ? back.onPressed : null,
+          icon: Icon(back.icon),
         ),
         IconButton.filled(
           iconSize: 32,
@@ -42,9 +71,10 @@ class TransportWidget extends StatelessWidget {
           icon: const Icon(Icons.stop),
         ),
         IconButton(
-          tooltip: l10n.forward_x_s(skipBy.inSeconds),
-          onPressed: enabled ? () => onSkip(skipBy) : null,
-          icon: const Icon(Icons.forward_5),
+          key: const ValueKey('transport-forward'),
+          tooltip: forward.tooltip,
+          onPressed: enabled ? forward.onPressed : null,
+          icon: Icon(forward.icon),
         ),
       ],
     );

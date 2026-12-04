@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../project/project_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
+import '../../server_status/components/server_busy_widget.dart';
 import '../../sheet/sheet_route.dart';
 import '../components/transcription_progress_component.dart';
 import '../components/transcription_setup_component.dart';
@@ -81,8 +82,10 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
           ),
           title: Text(switch (state) {
             TranscriptionSetupStoreSetupState(:final project) => project.title,
-            TranscriptionSetupStoreTranscribingState(:final setup) =>
-              setup.project.title,
+            TranscriptionSetupStoreTranscribingState(:final setup) ||
+            TranscriptionSetupStoreBusyState(
+              :final setup,
+            ) => setup.project.title,
             _ => l10n.transcribe,
           }),
           actions: [
@@ -133,6 +136,18 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
                     cancelling: cancelling,
                     onCancel: controller.cancel,
                   ),
+            ),
+          TranscriptionSetupStoreBusyState(:final task, :final cancelling) =>
+            ValueListenableBuilder(
+              valueListenable: status,
+              builder: (context, value, child) => ServerBusyWidget(
+                task: task,
+                status: value.status,
+                cancelling: cancelling,
+                onCancel: controller.cancelRunning,
+                onRetry: onStart,
+                onBack: controller.backToSetup,
+              ),
             ),
         },
       ),

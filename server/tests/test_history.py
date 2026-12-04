@@ -84,3 +84,17 @@ def test_given_a_stray_note_when_removed_with_a_setting_then_its_value_is_used(c
 
     strict = client.post(f"/jobs/{job_id}/steps/remove_strays").json()  # default: 2
     assert strict["history"]["versions"][-1]["changed"] == {"violin": -1}
+
+
+def test_given_a_gpu_task_running_when_a_step_runs_then_it_is_done_beside_it(client, store):
+    from transcriber.progress import Step, progress
+
+    job_id = _job(client, store, violin=scale(count=14))
+    progress.begin("Another song", [Step("transcribe")])
+    try:
+        after = client.post(f"/jobs/{job_id}/steps/remove_strays")
+
+        assert after.status_code == 200
+        assert progress.running() == "Another song"
+    finally:
+        progress.end()

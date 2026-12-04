@@ -168,7 +168,15 @@ class TranscriptionSetupComponent extends StatelessWidget {
                   title: Row(
                     children: [
                       Expanded(flex: 2, child: Text(i.name)),
-                      if (state.isolating && !i.isDrums)
+                      if (state.isolating && state.transcribedAsAny(i.id))
+                        Flexible(
+                          flex: 3,
+                          child: Text(
+                            l10n.any_instrument,
+                            style: context.textTheme.bodySmall,
+                          ),
+                        )
+                      else if (state.isolating && !i.isDrums)
                         Flexible(
                           flex: 3,
                           child: LabelsDropdownWidget(
@@ -184,7 +192,7 @@ class TranscriptionSetupComponent extends StatelessWidget {
                         Flexible(
                           flex: 3,
                           child: Text(
-                            l10n.drums_for_playback_only,
+                            l10n.written_on_a_percussion_staff,
                             style: context.textTheme.bodySmall,
                           ),
                         ),

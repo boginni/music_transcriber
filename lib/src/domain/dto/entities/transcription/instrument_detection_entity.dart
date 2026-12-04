@@ -96,12 +96,9 @@ class TranscriptionEstimateEntity {
     SeparationMode.instruments => forChoice(chosen, fast: fast),
   };
 
-  // For chosen instrument ids. A single pitched instrument is
-  // transcribed once; drums are isolated, not transcribed.
   Duration forChoice(Set<String> chosen, {required bool fast}) {
-    final pitched = chosen.where((id) => id != 'drums').length;
     return fixed +
         isolate * chosen.length +
-        (fast ? transcribeFast : transcribe) * pitched;
+        (fast ? transcribeFast : transcribe) * chosen.length;
   }
 }

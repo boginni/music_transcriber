@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../../../domain/repositories/lab_repository.dart';
@@ -159,8 +160,22 @@ class LabController {
     await load();
     if (result.isFailure && !cancelled) {
       _update((s) => s.copyWith(failure: () => result.failure));
+      if (result.failure is! ServerBusyFailure) {
+        result.failure.throwError();
+      }
+    }
+  }
+
+  // Cancels the GPU task that kept this run from starting.
+  Future<void> cancelRunning() async {
+    if (_ready?.failure is! ServerBusyFailure) {
+      return;
+    }
+    final result = await serverRepository.cancelTask();
+    if (result.isFailure) {
       result.failure.throwError();
     }
+    _update((s) => s.copyWith(failure: () => null));
   }
 
   Future<void> cancel() async {

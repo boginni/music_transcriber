@@ -237,7 +237,7 @@
       }
     }
   },
-  "drums_for_playback_only": "For playback only: drums aren't written on the sheet",
+  "written_on_a_percussion_staff": "Written on a percussion staff",
   "estimated_time_x": "Estimated time: {x}",
   "@estimated_time_x": {
     "placeholders": {
@@ -854,5 +854,72 @@
       }
     }
   },
-  "this_link_is_not_valid": "This link is not valid."
+  "this_link_is_not_valid": "This link is not valid.",
+  "instrument_sounds": "Instrument sounds",
+  "soundfont": "SoundFont",
+  "simple_synth": "Simple synth",
+  "recorded_instrument_samples": "Recorded instrument samples (FluidR3 GM)",
+  "light_synthesized_tones": "Light synthesized tones: plainer, but quick to switch",
+  "write_the_drums": "Write the drums",
+  "transcribe_the_separated_drums_into_notes": "Transcribe the separated drums into notes",
+  "do_re_mi_fa_sol_la_si": "Do,Re,Mi,Fa,Sol,La,Si",
+  "c_d_e": "C D E",
+  "do_re_mi": "Do Re Mi",
+  "x_is_already_running_on_the_gpu": "“{x}” is already running on the GPU",
+  "@x_is_already_running_on_the_gpu": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "the_gpu_is_free_now": "The GPU is free now",
+  "x_ended_or_was_cancelled": "“{x}” ended or was cancelled.",
+  "@x_ended_or_was_cancelled": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "cancel_it": "Cancel it",
+  "try_again": "Try again",
+  "your_instruments": "Your instruments",
+  "describe_any_sound_in_your_own_words": "Describe any sound in your own words: SAM Audio cuts out whatever matches, and MuScriptor transcribes it as the instrument you pick.",
+  "description_for_sam": "Description for SAM",
+  "eg_the_guitar_on_the_left_string_chords": "e.g. the guitar on the left, string chords, distorted synth",
+  "transcribe_as": "Transcribe as",
+  "any_instrument": "Any instrument",
+  "add_instrument": "Add instrument",
+  "remove": "Remove",
+  "x_transcribed_as_y": "“{x}”, transcribed as {y}",
+  "@x_transcribed_as_y": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      },
+      "y": {
+        "type": "String"
+      }
+    }
+  },
+  "transcribe_demucs_stems": "Transcribe Demucs stems",
+  "skip_detection_demucs_splits_the_mix_into_fixed_stems": "Skip detection: Demucs splits the mix into fixed stems (vocals, drums, bass, guitar, piano, other) and each is transcribed",
+  "back_one_bar": "Back one bar (←)",
+  "forward_one_bar": "Forward one bar (→)",
+  "start_server": "Start server",
+  "stop_server": "Stop server",
+  "restart_server": "Restart server",
+  "starting_server": "Starting server…",
+  "stopping_server": "Stopping server…",
+  "the_server_was_started_outside_the_app": "The server was started outside the app, so it can only be stopped where it was started",
+  "server_stopped_code_x": "Server stopped (code {x})",
+  "server_log": "Server log",
+  "@server_stopped_code_x": {
+    "placeholders": {
+      "x": {
+        "type": "int"
+      }
+    }
+  }
 }

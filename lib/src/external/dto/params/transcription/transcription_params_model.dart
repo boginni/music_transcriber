@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../../../../domain/dto/entities/transcription/label_mode.dart';
 import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../../domain/dto/entities/transcription/separation_mode.dart';
@@ -13,6 +15,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
     super.isolator,
     super.labels,
     super.muscriptor,
+    super.parts,
   });
 
   factory TranscriptionOptionsModel.fromEntity(
@@ -27,6 +30,7 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       isolator: entity.isolator,
       labels: entity.labels,
       muscriptor: entity.muscriptor,
+      parts: entity.parts,
     );
   }
 
@@ -45,6 +49,16 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
           for (final MapEntry(:key, :value) in labels.entries)
             if (value != LabelMode.all) '$key:${value.name}',
         ].join(','),
+        if (parts.isNotEmpty)
+          'parts': jsonEncode([
+            for (final p in parts)
+              {
+                'id': p.id,
+                'name': p.name,
+                'prompt': p.prompt,
+                'label': p.label,
+              },
+          ]),
       },
     };
   }

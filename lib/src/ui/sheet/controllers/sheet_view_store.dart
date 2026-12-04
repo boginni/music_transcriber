@@ -17,6 +17,8 @@ class SheetViewStore extends ChangeNotifier
 
 enum SheetPanel { instruments, cleanup, info }
 
+enum NoteNaming { letters, solfege }
+
 enum SheetWidth {
   normal(1100),
   wide(1700),
@@ -31,6 +33,7 @@ final class SheetViewStoreState {
   const SheetViewStoreState({
     this.panel = SheetPanel.instruments,
     this.noteNames = false,
+    this.naming = NoteNaming.letters,
     this.zoomIndex = defaultZoomIndex,
     this.follow = true,
     this.horizontal = false,
@@ -46,6 +49,7 @@ final class SheetViewStoreState {
 
   final SheetPanel? panel;
   final bool noteNames;
+  final NoteNaming naming;
   final int zoomIndex;
   final bool follow;
   final bool horizontal;
@@ -69,6 +73,7 @@ final class SheetViewStoreState {
   SheetViewStoreState copyWith({
     SheetPanel? Function()? panel,
     bool? noteNames,
+    NoteNaming? naming,
     int? zoomIndex,
     bool? follow,
     bool? horizontal,
@@ -81,6 +86,7 @@ final class SheetViewStoreState {
     return SheetViewStoreState(
       panel: panel == null ? this.panel : panel(),
       noteNames: noteNames ?? this.noteNames,
+      naming: naming ?? this.naming,
       zoomIndex: (zoomIndex ?? this.zoomIndex).clamp(0, zooms.length - 1),
       follow: follow ?? this.follow,
       horizontal: horizontal ?? this.horizontal,

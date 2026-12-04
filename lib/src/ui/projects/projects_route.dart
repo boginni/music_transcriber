@@ -2,6 +2,8 @@ import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../app/app_dependencies.dart';
+import '../server_status/controllers/server_process_controller.dart';
+import '../server_status/controllers/server_process_store.dart';
 import '../server_status/controllers/server_status_controller.dart';
 import '../server_status/controllers/server_status_store.dart';
 import 'controllers/projects_controller.dart';
@@ -30,6 +32,7 @@ class ProjectsRoute extends AppRoute {
 
   late final store = ProjectsStore();
   late final statusStore = ServerStatusStore();
+  late final processStore = ServerProcessStore();
 
   @override
   String toPath() => Uri(
@@ -46,6 +49,10 @@ class ProjectsRoute extends AppRoute {
         statusController: ServerStatusController(
           AppDependencies.get(),
           store: statusStore,
+        ),
+        processController: ServerProcessController(
+          AppDependencies.get(),
+          store: processStore,
         ),
       ),
     );

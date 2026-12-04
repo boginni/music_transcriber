@@ -12,10 +12,10 @@ class PlayerBarComponent extends StatelessWidget {
     super.key,
     required this.player,
     required this.timing,
-    required this.skipBy,
     required this.onTogglePlay,
     required this.onStop,
-    required this.onSkip,
+    required this.onBarBack,
+    required this.onBarForward,
     required this.onSeek,
     required this.onSpeed,
   });
@@ -36,10 +36,10 @@ class PlayerBarComponent extends StatelessWidget {
 
   final PlayerStoreState player;
   final TimingEntity timing;
-  final Duration skipBy;
   final VoidCallback onTogglePlay;
   final VoidCallback onStop;
-  final ValueChanged<Duration> onSkip;
+  final VoidCallback onBarBack;
+  final VoidCallback onBarForward;
   final ValueChanged<Duration> onSeek;
   final ValueChanged<double> onSpeed;
 
@@ -59,10 +59,18 @@ class PlayerBarComponent extends StatelessWidget {
               TransportWidget(
                 playing: player.playing,
                 enabled: !player.isEmpty,
-                skipBy: skipBy,
+                back: (
+                  tooltip: l10n.back_one_bar,
+                  icon: Icons.skip_previous,
+                  onPressed: onBarBack,
+                ),
+                forward: (
+                  tooltip: l10n.forward_one_bar,
+                  icon: Icons.skip_next,
+                  onPressed: onBarForward,
+                ),
                 onTogglePlay: onTogglePlay,
                 onStop: onStop,
-                onSkip: onSkip,
               ),
               const SizedBox(width: 12),
               Text('${position.clockTime} / ${length.clockTime}'),

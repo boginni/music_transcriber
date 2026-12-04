@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
 import 'package:music_transcriber/src/ui/server_status/components/gpu_status_widget.dart';
+import 'package:music_transcriber/src/ui/server_status/components/server_busy_widget.dart';
 import 'package:music_transcriber/src/ui/server_status/components/server_task_progress_widget.dart';
 
 import '../../../../material_app_testing.dart';
@@ -149,4 +150,45 @@ void main() {
 
     expect(find.text('Server offline'), findsOneWidget);
   });
+
+  testWidgets(
+    'given a refused task '
+    'when the one running ends '
+    'then cancel goes away and trying again is possible',
+    (tester) async {
+      var retried = 0;
+      var cancelled = 0;
+      Widget busy(ServerStatusEntity status) => ServerBusyWidget(
+        task: 'Reanimate',
+        status: status,
+        cancelling: false,
+        onCancel: () => cancelled++,
+        onRetry: () => retried++,
+        onBack: () {},
+      );
+      const running = ServerStatusEntity(
+        gpu: _gpu,
+        task: TaskProgressEntity(
+          title: 'Reanimate',
+          stage: TaskStage.transcribe,
+          step: 2,
+          steps: 4,
+          fraction: 0.5,
+          elapsed: Duration(minutes: 1),
+          phases: [],
+        ),
+      );
+      await _pump(tester, busy(running));
+
+      expect(find.textContaining('already running'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('cancel-running')));
+      await tester.tap(find.byKey(const ValueKey('retry-when-free')));
+      expect((cancelled, retried), (1, 0));
+
+      await _pump(tester, busy(const ServerStatusEntity(gpu: _gpu)));
+      expect(find.byKey(const ValueKey('cancel-running')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('retry-when-free')));
+      expect(retried, 1);
+    },
+  );
 }

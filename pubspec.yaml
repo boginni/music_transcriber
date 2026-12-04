@@ -36,6 +36,7 @@ dependencies:
   google_fonts: ^8.0.2
   get_it: ^9.2.1
   file_selector: ^1.1.0
+  dart_melty_soundfont: ^2.0.0
 
 dev_dependencies:
   flutter_test:

@@ -95,9 +95,10 @@ class ScoreNoteModel extends ScoreNoteEntity {
     required super.alter,
     required super.accidental,
     required super.tie,
+    super.cross,
   });
 
-  // `[step, octave, alter, accidental, tie]`.
+  // `[step, octave, alter, accidental, tie, head]`; head is newer.
   factory ScoreNoteModel.fromJson(List<dynamic> json) {
     return ScoreNoteModel(
       step: json[0] as int,
@@ -110,6 +111,7 @@ class ScoreNoteModel extends ScoreNoteEntity {
         'continue' => TieEntity.continued,
         _ => TieEntity.none,
       },
+      cross: json.length > 5 && json[5] == 'x',
     );
   }
 }

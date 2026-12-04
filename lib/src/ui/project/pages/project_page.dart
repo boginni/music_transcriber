@@ -118,6 +118,16 @@ class _ProjectPageState extends State<ProjectPage> {
     );
   }
 
+  void onTranscribeStems(ProjectEntity project, ClipEntity range) {
+    push(
+      TranscriptionSetupRoute(
+        projectId: project.id,
+        range: range,
+        separation: SeparationMode.stems,
+      ),
+    );
+  }
+
   Map<ShortcutActivator, VoidCallback> get shortcuts {
     void whenLoaded(VoidCallback action) {
       if (!player.store.state.isEmpty) {
@@ -200,6 +210,8 @@ class _ProjectPageState extends State<ProjectPage> {
                           onAnalyze: () => onAnalyze(project, selection),
                           onTranscribeRaw: () =>
                               onTranscribeRaw(project, selection),
+                          onTranscribeStems: () =>
+                              onTranscribeStems(project, selection),
                           onChooseInstruments: () =>
                               onChooseInstruments(project, selection),
                         ),

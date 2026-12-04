@@ -26,6 +26,16 @@ void main() {
     when(
       () => repository.getAnalysis(project.id, 'a1234567'),
     ).thenAnswer((_) async => const Result.success(detection));
+    when(repository.getInstrumentHints).thenAnswer(
+      (_) async => const Result.success([
+        InstrumentHintEntity(id: 'violin', name: 'Violin'),
+        InstrumentHintEntity(
+          id: 'distorted_electric_guitar',
+          name: 'Distorted Guitar',
+        ),
+        InstrumentHintEntity(id: 'drums', name: 'Drums'),
+      ]),
+    );
   });
 
   InstrumentsController controllerFor({
@@ -156,6 +166,71 @@ void main() {
       await controller.init();
 
       expect(controller.store.state, isA<InstrumentsStoreInvalidParamsState>());
+    },
+  );
+
+  test(
+    'given an analysis '
+    'when own parts are described '
+    'then they are added under ids of their own and sent after the chosen ones',
+    () async {
+      final controller = controllerFor(analysisId: 'a1234567');
+      await controller.init();
+      expect(success(controller).labels.map((l) => l.id), [
+        'violin',
+        'distorted_electric_guitar',
+      ]);
+
+      controller
+        ..setDraftPrompt('the guitar on the left')
+        ..setDraftName('Violin')
+        ..setDraftLabel('distorted_electric_guitar')
+        ..addOwnPart()
+        ..setDraftPrompt('string chords')
+        ..addOwnPart();
+
+      final state = success(controller);
+      expect(state.own.map((p) => (p.id, p.name, p.label)), [
+        ('violin_2', 'Violin', 'distorted_electric_guitar'),
+        ('string_chords', 'string chords', null),
+      ]);
+      expect(
+        (state.draftPrompt, state.draftName, state.draftLabel),
+        (
+          '',
+          '',
+          null,
+        ),
+      );
+      expect(state.sentInDetectionOrder.skip(state.sent.length), [
+        'violin_2',
+        'string_chords',
+      ]);
+
+      controller.removeOwnPart('violin_2');
+      expect(success(controller).own.single.id, 'string_chords');
+    },
+  );
+
+  test(
+    'given only an own part chosen '
+    'when isolating '
+    'then it is enough to continue, and nothing is added without a description',
+    () async {
+      final controller = controllerFor(analysisId: 'a1234567');
+      await controller.init();
+      controller
+        ..choose('acoustic_piano', chosen: false)
+        ..choose('drums', chosen: false)
+        ..addOwnPart();
+      expect(success(controller).own, isEmpty);
+      expect(success(controller).canContinue, isFalse);
+
+      controller
+        ..setDraftPrompt('distorted synth')
+        ..addOwnPart();
+
+      expect(success(controller).canContinue, isTrue);
     },
   );
 }

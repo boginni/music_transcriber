@@ -40,7 +40,7 @@ void main() {
     expect(detection.instruments.last.isDrums, isTrue);
     expect(
       detection.estimate.forChoice({'acoustic_piano', 'drums'}, fast: false),
-      const Duration(milliseconds: 62000 + 2 * 77200 + 52600),
+      const Duration(milliseconds: 62000 + 2 * 77200 + 2 * 52600),
     );
   });
 

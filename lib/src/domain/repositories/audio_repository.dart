@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../dto/entities/transcription/synth_instrument_entity.dart';
+import '../dto/entities/transcription/synth_sound.dart';
 import '../dto/params/playback_params_entity.dart';
 import '../dto/params/transcription/transcription_params_entity.dart';
 
@@ -10,7 +11,7 @@ import '../dto/params/transcription/transcription_params_entity.dart';
 abstract interface class AudioRepository {
   static const sampleRate = 44100;
 
-  List<SynthInstrumentEntity> get instruments;
+  Future<Result<List<SynthInstrumentEntity>>> getInstruments(SynthSound sound);
 
   Future<Result<Int16List>> loadRecording(String url);
 

@@ -78,6 +78,25 @@ def test_given_a_cancel_then_the_task_stops_at_its_next_step_or_update():
     with pytest.raises(Cancelled):
         p.step("transcribe", "piano")
 
+    p.end()
     p.begin("next song", [Step("decode")])  # the next task starts clean
     p.step("decode")
     p.update(0.5)
+
+
+def test_given_a_task_running_when_another_begins_then_it_is_refused_with_the_running_ones_name():
+    import pytest
+
+    from transcriber.progress import Busy
+
+    p = Progress()
+    p.begin("Reanimate", [Step("decode")])
+
+    with pytest.raises(Busy) as refused:
+        p.begin("VACANT INTERFERENCE", [Step("decode")])
+
+    assert refused.value.task == "Reanimate"
+    assert p.snapshot()["title"] == "Reanimate"
+    p.end()
+    p.begin("VACANT INTERFERENCE", [Step("decode")])
+    assert p.running() == "VACANT INTERFERENCE"

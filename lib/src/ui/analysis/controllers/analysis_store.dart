@@ -40,6 +40,12 @@ sealed class AnalysisStoreState {
     AnalysisStoreSetupState setup, {
     bool cancelling,
   }) = AnalysisStoreDetectingState;
+
+  factory AnalysisStoreState.busy(
+    AnalysisStoreSetupState setup, {
+    required String task,
+    bool cancelling,
+  }) = AnalysisStoreBusyState;
 }
 
 class AnalysisStoreLoadingState extends AnalysisStoreState {
@@ -74,5 +80,18 @@ class AnalysisStoreDetectingState extends AnalysisStoreState {
   const AnalysisStoreDetectingState(this.setup, {this.cancelling = false});
 
   final AnalysisStoreSetupState setup;
+  final bool cancelling;
+}
+
+// Another GPU task was running, so the server refused this one.
+class AnalysisStoreBusyState extends AnalysisStoreState {
+  const AnalysisStoreBusyState(
+    this.setup, {
+    required this.task,
+    this.cancelling = false,
+  });
+
+  final AnalysisStoreSetupState setup;
+  final String task;
   final bool cancelling;
 }

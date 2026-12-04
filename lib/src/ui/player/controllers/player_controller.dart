@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
-import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
 import '../../../domain/dto/params/playback_params_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/dto/entities/transcription/synth_sound.dart';
 import '../../../domain/repositories/audio_repository.dart';
 import 'mix_frames.dart';
 import 'mix_track.dart';
@@ -19,11 +19,11 @@ class PlayerController {
 
   static const skipBy = Duration(seconds: 5);
 
-  List<SynthInstrumentEntity> get instruments => repository.instruments;
-
   Future<void> loadSheet(SheetEntity sheet, {Duration? position}) async {
     pause();
     store.state = PlayerStoreState.loaded(
+      instruments: store.state.instruments,
+      sound: store.state.sound,
       tracks: [
         for (final p in sheet.includedParts)
           MixTrack(
@@ -32,6 +32,7 @@ class PlayerController {
             originalUrl: p.originalUrl,
             notes: p.playNotes,
             program: p.program,
+            percussion: p.percussion,
           ),
         MixTrack(
           id: MixTrack.mixId,
@@ -39,7 +40,8 @@ class PlayerController {
           originalUrl: sheet.mixUrl,
           source: TrackSource.off,
         ),
-        if (sheet.drumsUrl case final drums?)
+        if (sheet.drumsUrl case final drums?
+            when !sheet.includedParts.any((p) => p.percussion))
           MixTrack(
             id: MixTrack.drumsId,
             name: '',
@@ -48,9 +50,53 @@ class PlayerController {
           ),
       ],
     );
-    await Future.wait([for (final t in store.state.tracks) _ensure(t.id)]);
+    await Future.wait([
+      _loadInstruments(),
+      for (final t in store.state.tracks) _ensure(t.id),
+    ]);
     if (position != null) {
       seek(position);
+    }
+  }
+
+  Future<void> _loadInstruments() async {
+    if (store.state.instruments.isNotEmpty) {
+      return;
+    }
+    final sound = store.state.sound;
+    final result = await repository.getInstruments(sound);
+
+    if (result.isFailure) {
+      _update((s) => s.copyWith(failure: () => result.failure));
+      result.failure.throwError();
+    }
+
+    _update(
+      (s) => s.sound == sound ? s.copyWith(instruments: result.success) : s,
+    );
+  }
+
+  // The parts are rendered again with the other engine, from the same spot.
+  Future<void> setSound(SynthSound sound) async {
+    final state = store.state;
+    if (state is! PlayerStoreLoadedState || sound == state.sound) {
+      return;
+    }
+    final wasPlaying = state.playing;
+    pause();
+    _update(
+      (s) => s.copyWith(
+        sound: sound,
+        instruments: const [],
+        tracks: [for (final t in s.tracks) t.withoutPcm(TrackSource.synth)],
+      ),
+    );
+    await Future.wait([
+      _loadInstruments(),
+      for (final t in store.state.tracks) _ensure(t.id),
+    ]);
+    if (wasPlaying && store.state.sound == sound) {
+      await play();
     }
   }
 
@@ -294,6 +340,7 @@ class PlayerController {
       return;
     }
     final speed = store.state.speed;
+    final sound = store.state.sound;
     final program = track.program ?? 0;
     _updateTrack(id, (t) => t.copyWith(loading: true));
     final result = wanted == TrackSource.synth
@@ -301,6 +348,8 @@ class PlayerController {
             SynthesizeParamsEntity(
               notes: _stretched(notes!, speed),
               program: program,
+              sound: sound,
+              percussion: track.percussion,
             ),
           )
         : await repository.loadRecording(url!);
@@ -318,7 +367,10 @@ class PlayerController {
       if (wanted != TrackSource.synth) {
         return done.withPcm(wanted, result.success);
       }
-      final latest = (t.program ?? 0) == program && store.state.speed == speed;
+      final latest =
+          (t.program ?? 0) == program &&
+          store.state.speed == speed &&
+          store.state.sound == sound;
       return latest
           ? done.withPcm(wanted, result.success).copyWith(synthSpeed: speed)
           : done;

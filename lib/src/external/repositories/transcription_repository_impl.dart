@@ -117,6 +117,10 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
       _call(() => datasource.restoreVersion(jobId, versionId));
 
   @override
+  Future<Result<SheetEntity>> transcribeDrums(String jobId) =>
+      _call(() => datasource.transcribeDrums(jobId));
+
+  @override
   Future<Result<SheetEntity>> rescore(RescoreParamsEntity params) =>
       _call(() => datasource.rescore(params));
 

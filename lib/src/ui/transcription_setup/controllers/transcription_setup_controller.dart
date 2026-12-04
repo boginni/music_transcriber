@@ -3,11 +3,13 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/label_mode.dart';
 import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../server_status/controllers/server_status_controller.dart';
@@ -22,6 +24,7 @@ class TranscriptionSetupController {
   final ClipEntity? range;
   final SeparationMode? separation;
   final List<String> instrumentIds;
+  final List<PartRequestEntity> ownParts;
   final String? analysisId;
 
   const TranscriptionSetupController(
@@ -33,6 +36,7 @@ class TranscriptionSetupController {
     required this.range,
     required this.separation,
     required this.instrumentIds,
+    required this.ownParts,
     required this.analysisId,
   });
 
@@ -71,11 +75,20 @@ class TranscriptionSetupController {
       range: range,
       separation: separation,
       analysisId: analysisId,
+      ownParts: [
+        for (final p in ownParts)
+          if (instrumentIds.contains(p.id)) p,
+      ],
       instruments: [
         for (final id in instrumentIds)
           DetectedInstrumentEntity(
             id: id,
-            name: names.success[id] ?? id,
+            name:
+                {
+                  ...names.success,
+                  for (final p in ownParts) p.id: p.name,
+                }[id] ??
+                id,
             share: 0,
           ),
       ],
@@ -132,8 +145,12 @@ class TranscriptionSetupController {
   }
 
   Future<String?> start() async {
-    final setup = store.state;
-    if (setup is! TranscriptionSetupStoreSetupState) {
+    final setup = switch (store.state) {
+      final TranscriptionSetupStoreSetupState setup => setup,
+      TranscriptionSetupStoreBusyState(:final setup) => setup,
+      _ => null,
+    };
+    if (setup == null) {
       return null;
     }
     store.state = TranscriptionSetupStoreState.transcribing(setup);
@@ -166,6 +183,10 @@ class TranscriptionSetupController {
     }
 
     if (result.isFailure) {
+      if (result.failure case final ServerBusyFailure busy) {
+        store.state = TranscriptionSetupStoreState.busy(setup, task: busy.task);
+        return null;
+      }
       store.state = TranscriptionSetupStoreState.failure(result.failure);
       result.failure.throwError();
     }
@@ -190,6 +211,34 @@ class TranscriptionSetupController {
     if (result.isFailure &&
         current is TranscriptionSetupStoreTranscribingState) {
       store.state = TranscriptionSetupStoreState.transcribing(current.setup);
+    }
+  }
+
+  Future<void> cancelRunning() async {
+    final state = store.state;
+    if (state is! TranscriptionSetupStoreBusyState || state.cancelling) {
+      return;
+    }
+    store.state = TranscriptionSetupStoreState.busy(
+      state.setup,
+      task: state.task,
+      cancelling: true,
+    );
+
+    final result = await serverRepository.cancelTask();
+
+    if (result.isFailure) {
+      store.state = TranscriptionSetupStoreState.busy(
+        state.setup,
+        task: state.task,
+      );
+      result.failure.throwError();
+    }
+  }
+
+  void backToSetup() {
+    if (store.state case TranscriptionSetupStoreBusyState(:final setup)) {
+      store.state = setup;
     }
   }
 

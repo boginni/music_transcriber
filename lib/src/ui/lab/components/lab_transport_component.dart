@@ -26,6 +26,7 @@ class LabTransportComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final jumps = TransportWidget.bySeconds(context, skipBy, onSkip);
     final length = player.length;
     return Padding(
       padding: const .symmetric(horizontal: 16, vertical: 4),
@@ -37,10 +38,10 @@ class LabTransportComponent extends StatelessWidget {
               TransportWidget(
                 playing: player.playing,
                 enabled: !player.isEmpty,
-                skipBy: skipBy,
+                back: jumps.$1,
+                forward: jumps.$2,
                 onTogglePlay: onTogglePlay,
                 onStop: onStop,
-                onSkip: onSkip,
               ),
               const SizedBox(width: 12),
               Text('${player.position.clipTime} / ${length.clipTime}'),

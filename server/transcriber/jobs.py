@@ -27,6 +27,7 @@ import numpy as np
 from .audio.engines import NoteEvent
 from .audio.io import read_wav, write_wav
 from .audio.timing import Timing
+from .notation.parts import Catalogue
 
 _ID = re.compile(r"[0-9a-f]{12}")
 
@@ -86,6 +87,13 @@ class Job:
     muscriptor: str | None = None  # MuScriptor's size, when it transcribed
     # How each isolated cut was labelled to MuScriptor, when not "all".
     labels: dict[str, str] = field(default_factory=dict)
+    # The user's own parts: part -> {"name", "prompt", "label"} (label None:
+    # transcribed as any instrument). Other parts are presets.
+    own_parts: dict[str, dict] = field(default_factory=dict)
+
+    @property
+    def catalogue(self) -> Catalogue:
+        return Catalogue({p: (d["name"], d["label"]) for p, d in self.own_parts.items()})
 
     def to_json(self) -> dict:
         d = asdict(self)
@@ -132,6 +140,7 @@ class Job:
             name=d.get("name", ""),
             # Before the choice, isolating always used SAM Audio large.
             labels=d.get("labels", {}),
+            own_parts=d.get("own_parts", {}),
             # Before the choice, MuScriptor was always large.
             muscriptor=d["muscriptor"] if "muscriptor" in d
             else ("large" if d["engine"] == "muscriptor" else None),

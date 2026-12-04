@@ -5,14 +5,16 @@ accidentals, clefs); the app draws it with widgets and synthesizes the sound,
 so changing an instrument or the zoom costs no server round trip.
 
 Staff JSON:
-  {"name", "abbrev", "clef": "treble" | "bass" | "bass8vb",
+  {"name", "abbrev", "clef": "treble" | "bass" | "bass8vb" | "percussion",
    "measures": [[element, ...], ...]}          one list per bar, in order
 
 Element (offsets/durations in quarter notes, offset from the start of its bar):
   {"o": 1.5, "d": 0.5, "type": "eighth", "dots": 0, "rest": false,
-   "notes": [[step, octave, alter, accidental, tie], ...]}
+   "notes": [[step, octave, alter, accidental, tie, head], ...]}
   step 0..6 = C..B, alter -2..2, accidental = sign to draw ("" | "#" | "b" |
-  "n" | "##" | "bb"), tie = "" | "start" | "stop" | "continue".
+  "n" | "##" | "bb"), tie = "" | "start" | "stop" | "continue", head = "" |
+  "x" (percussion: a cymbal). On a percussion staff the step and octave are
+  only a position; the play events carry the drum keys.
 
 Play events per part, at sounding pitch and in recording time:
   [[start_s, end_s, midi], ...]
@@ -38,6 +40,8 @@ _ACCIDENTALS = {
 
 def _clef_name(staff: stream.Part) -> str:
     c = staff.recurse().getElementsByClass(clef.Clef).first()
+    if isinstance(c, clef.PercussionClef):
+        return "percussion"
     if isinstance(c, clef.Bass8vbClef):
         return "bass8vb"
     return "bass" if isinstance(c, clef.FClef) else "treble"
@@ -77,6 +81,7 @@ def _note_json(n: note.Note, chord_tie) -> list:
         int(p.alter),
         shown,
         tie.type if tie is not None else "",
+        "x" if n.notehead == "x" else "",
     ]
 
 
@@ -132,8 +137,10 @@ def score_json(
     timing: Timing,
     sharps: int,
     transposes: dict[str, int],
+    hits: dict[str, list[list[float]]] | None = None,
 ) -> tuple[dict, dict[str, list[list[float]]]]:
-    """(score for the app to draw, play events per part)."""
+    """(score for the app to draw, play events per part). `hits`: play
+    events of percussion parts, whose written pitches are only positions."""
     out_staves, groups, play = [], [], {}
     notated = {
         part: [(staff, list(_notated(staff).getElementsByClass(stream.Measure))) for staff in parts]
@@ -157,7 +164,7 @@ def score_json(
             )
             events += _play_events(measures, timing.beats_per_bar, transposes.get(part, 0), timing)
         groups.append({"part": part, "staves": indexes})
-        play[part] = sorted(events)
+        play[part] = (hits or {}).get(part) or sorted(events)
     score = {
         "sharps": sharps,  # key signature: > 0 sharps, < 0 flats
         "beatsPerBar": timing.beats_per_bar,
@@ -168,14 +175,21 @@ def score_json(
     return score, play
 
 
-def write_midi(play: dict[str, list[list[float]]], programs: dict[str, int], path: Path) -> None:
-    """The play events as a MIDI file (one track per part), for exporting."""
+def write_midi(
+    play: dict[str, list[list[float]]],
+    programs: dict[str, int],
+    path: Path,
+    percussion: frozenset[str] = frozenset(),
+) -> None:
+    """The play events as a MIDI file (one track per part, drums on the GM
+    percussion channel), for exporting."""
     ticks_per_s = 960  # at mido's default 120 BPM, 480 ticks per beat
     mid = mido.MidiFile(ticks_per_beat=480)
-    for ch, (part, events) in enumerate(play.items()):
-        channel = ch if ch < 9 else ch + 1  # skip GM drums
-        if channel > 15:
-            break
+    pitched = (ch if ch < 9 else ch + 1 for ch in range(15))
+    for part, events in play.items():
+        channel = 9 if part in percussion else next(pitched, None)
+        if channel is None:
+            continue
         msgs = [(0, mido.Message("program_change", channel=channel, program=programs.get(part, 0)))]
         for start, end, midi in events:
             msgs.append((round(start * ticks_per_s), mido.Message("note_on", channel=channel, note=midi, velocity=80)))

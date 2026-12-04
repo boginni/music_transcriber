@@ -83,12 +83,25 @@ def estimate_seconds(duration: float, pitched: int, drums: bool, fast: bool = Fa
     """How long isolating and transcribing these instruments takes
     (separation="instruments", MuScriptor): shown before the user confirms."""
     isolations = pitched + int(drums)
-    transcriptions = pitched
+    transcriptions = pitched + int(drums)
     rate = 0.06 if fast else RATE["transcribe"]
     return (
         sum(MODEL_LOAD_S.values())
         + duration * (RATE["beats"] + isolations * RATE["isolate"] + transcriptions * rate)
     )
+
+
+@dataclass(frozen=True)
+class PartRequest:
+    """A part the user describes (separation="instruments"). SAM Audio
+    cuts out whatever matches `prompt` (any text, not only instruments);
+    MuScriptor transcribes the cut as `label`, or with None as any
+    instrument, every note it finds being the part's."""
+
+    id: str
+    name: str
+    prompt: str
+    label: str | None
 
 
 @dataclass(frozen=True)
@@ -104,9 +117,19 @@ class Options:
     # separation="instruments": per instrument, how its cut is labelled
     # (missing: "all").
     labels: tuple[tuple[str, Labels], ...] = ()
+    # The user's own parts among `hints`; the others are presets: their id
+    # is the MuScriptor label and SAM Audio gets the preset's description.
+    parts: tuple[PartRequest, ...] = ()
 
     def labels_for(self, part: str) -> Labels:
         return dict(self.labels).get(part, "all")
+
+    def request(self, part: str) -> PartRequest:
+        for r in self.parts:
+            if r.id == part:
+                return r
+        prompt = instruments.PROMPTS.get(part, part.replace("_", " "))
+        return PartRequest(part, spec_for(part).name, prompt, part)
 
 
 @dataclass
@@ -161,7 +184,8 @@ def transcribe(mix: np.ndarray, options: Options, log: Log = print) -> Transcrip
     # are kept even when they double another part (a piano and a synth often
     # play the same chords).
     if options.separation == "instruments" and not options.hints:
-        for part, of in find_doubles(result.parts).items():
+        pitched = {p: n for p, n in result.parts.items() if p != engines.DRUMS}
+        for part, of in find_doubles(pitched).items():
             log(f"{part} repeats {of}: dropped")
             result.skipped.append(Skipped(part, f"repeats {of}"))
             del result.parts[part]
@@ -178,7 +202,11 @@ def _plan(duration: float, options: Options) -> list[Step]:
     match options.separation:
         case "instruments" if options.hints:
             steps += [Step("isolate", h, w["isolate"]) for h in options.hints]
-            steps += [Step("transcribe", h, w[engine]) for h in options.hints if h != "drums"]
+            steps += [
+                Step("transcribe", h, w[engine])
+                for h in options.hints
+                if options.request(h).label != engines.DRUMS or options.engine != "piano"
+            ]
         case "instruments":
             steps.append(Step("detect", None, w["detect"]))
         case "stems":
@@ -218,25 +246,31 @@ def _transcribe_cut(
     and every note it writes is `part`'s."""
     if options.engine == "piano":
         return engines.piano_notes(cuts[part]), 0
-    mode = options.labels_for(part)
+    own = options.request(part).label
+    mode = options.labels_for(part) if own else "none"
     if mode != "all":
         # The cut is taken as all `part`, whatever MuScriptor calls a note.
-        told = [part] if mode == "own" else None
+        told = [own] if mode == "own" else None
         heard = engines.muscriptor_notes(cuts[part], options.fast, told, size=options.muscriptor)
         notes = [n for ns in heard.values() for n in ns]
         return sorted(notes, key=lambda n: (n["onset_time"], n["midi_note"])), 0
-    heard = engines.muscriptor_notes(
-        cuts[part], options.fast, [part, *(p for p in labels if p != part)], size=options.muscriptor
-    )
+    # Each label's cut, to judge a note given to it: the first part with it
+    # (two parts transcribed as one instrument share their label).
+    cut_of = {own: part}
+    for p in labels:
+        if label := options.request(p).label:
+            cut_of.setdefault(label, p)
+    heard = engines.muscriptor_notes(cuts[part], options.fast, list(cut_of), size=options.muscriptor)
 
-    def spectrum(p: str) -> Spectrum | None:
-        if p not in cuts:
+    def spectrum(label: str) -> Spectrum | None:
+        p = cut_of.get(label)
+        if p is None or p not in cuts:
             return None
         if p not in spectra:
             spectra[p] = Spectrum(cuts[p])
         return spectra[p]
 
-    return own_notes(part, heard, spectrum)
+    return own_notes(own, heard, spectrum)
 
 
 def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
@@ -245,7 +279,7 @@ def _raw(mix, options: Options, result: Transcription, log: Log) -> None:
         result.parts["piano"] = engines.piano_notes(mix)
     else:
         result.parts = engines.muscriptor_notes(
-            mix, options.fast, list(options.hints) or None, size=options.muscriptor
+            mix, options.fast, list(options.hints) or None, size=options.muscriptor, drums=True
         )
     log(f"transcribe ({options.engine}, raw): {sorted(result.parts)}")
 
@@ -257,7 +291,9 @@ def _by_stem(mix, options: Options, result: Transcription, log: Log) -> None:
     result.drums = separated.pop("drums")
     mix_rms = rms(mix)
     duration = mix.shape[1] / SR
-    progress.plan([Step("transcribe", s, RATE["transcribe"] * duration) for s in separated])
+    progress.plan(
+        [Step("transcribe", s, RATE["transcribe"] * duration) for s in [*separated, engines.DRUMS]]
+    )
     for stem, audio in separated.items():
         result.audio[stem] = audio
         if rms(audio) / (mix_rms + 1e-8) < MIN_STEM_RMS_RATIO:
@@ -266,6 +302,21 @@ def _by_stem(mix, options: Options, result: Transcription, log: Log) -> None:
         progress.step("transcribe", stem)
         result.parts[stem] = _transcribe_part(audio, options, None)
         log(f"transcribe {stem}: {len(result.parts[stem])} notes")
+    _transcribe_drums(result, options, mix_rms, log)
+
+
+def _transcribe_drums(result: Transcription, options: Options, mix_rms: float, log: Log) -> None:
+    """The separated drums' hits, on their own pass: the pitched parts are
+    transcribed exactly as without them."""
+    audio = result.drums
+    if audio is None or options.engine == "piano":
+        return
+    if rms(audio) / (mix_rms + 1e-8) < MIN_STEM_RMS_RATIO:
+        result.skipped.append(Skipped(engines.DRUMS, "nearly silent"))
+        return
+    progress.step("transcribe", engines.DRUMS)
+    result.parts[engines.DRUMS] = engines.drum_hits(audio, options.fast, size=options.muscriptor)
+    log(f"transcribe drums: {len(result.parts[engines.DRUMS])} hits")
 
 
 def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> None:
@@ -290,9 +341,10 @@ def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> No
     mix_rms = rms(mix)
     for d in found:
         progress.step("isolate", d.id)
-        audio = instruments.isolate(mix, d.id, options.isolator)
-        log(f"isolate {d.id}")
-        if d.id == "drums":
+        prompt = options.request(d.id).prompt
+        audio = instruments.isolate_text(mix, prompt, options.isolator)
+        log(f"isolate {d.id}: {prompt!r}")
+        if d.id == engines.DRUMS:
             result.drums = audio
             continue
         result.audio[d.id] = audio
@@ -315,12 +367,14 @@ def _by_instrument(mix, options: Options, result: Transcription, log: Log) -> No
     skipped = {s.id for s in result.skipped}
     kept = [p for p in result.audio if p not in skipped]
     weight = RATE["transcribe"] * duration
-    progress.plan([Step("transcribe", p, weight) for p in kept])
+    with_drums = [engines.DRUMS] if result.drums is not None else []
+    progress.plan([Step("transcribe", p, weight) for p in [*kept, *with_drums]])
     spectra: dict = {}
     for part in kept:
         progress.step("transcribe", part)
         result.parts[part], leaked = _transcribe_cut(part, pitched, options, result.audio, spectra)
         log(f"transcribe {part}: {len(result.parts[part])} notes, {leaked} leaked dropped")
+    _transcribe_drums(result, options, mix_rms, log)
 
 
 def find_doubles(parts: dict[str, list[NoteEvent]]) -> dict[str, str]:

@@ -97,6 +97,7 @@ String stepName(BuildContext context, String id, [String? fallback]) =>
       'remove_doubled' => context.l10n.remove_doubled_notes,
       'remove_quiet' => context.l10n.remove_quiet_notes,
       'remove_strays' => context.l10n.remove_stray_octaves,
+      'transcribe_drums' => context.l10n.write_the_drums,
       _ => fallback ?? id,
     };
 

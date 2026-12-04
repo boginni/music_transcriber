@@ -17,7 +17,8 @@ from music21 import (
 
 from ..audio.engines import NoteEvent
 from ..audio.timing import Timing
-from .parts import PartSpec, score_order, spec_for
+from .drums import build_drum_staff
+from .parts import PRESETS, Catalogue, PartSpec
 
 GRID = 4  # quantize to 16th notes (4 per quarter)
 SPLIT_PITCH = 60  # grand staff: middle C and up goes to the right hand
@@ -67,6 +68,8 @@ def _monophonic(events: list[NoteEvent], keep: str) -> list[NoteEvent]:
 
 
 def clean(events: list[NoteEvent], spec: PartSpec, simplify: bool) -> list[NoteEvent]:
+    if spec.percussion:
+        return events
     events = [e for e in events if spec.min_pitch <= e["midi_note"] <= spec.max_pitch]
     if simplify:
         events = [e for e in events if e["offset_time"] - e["onset_time"] >= MIN_NOTE_SEC]
@@ -155,24 +158,32 @@ def build_score(
     timing: Timing,
     title: str,
     simplify: bool,
+    catalogue: Catalogue = PRESETS,
 ) -> tuple[stream.Score, key.Key, dict[str, list[stream.Part]]]:
     """Returns the score, its key, and which staves belong to each part."""
     cleaned = {
         p: evs
-        for p in score_order(part_events)
-        if (evs := clean(part_events[p], spec_for(p), simplify))
+        for p in catalogue.order(part_events)
+        if (evs := clean(part_events[p], catalogue.spec(p), simplify))
     }
-    k = _detect_key([e for evs in cleaned.values() for e in evs])
+    k = _detect_key(
+        [e for p, evs in cleaned.items() if not catalogue.spec(p).percussion for e in evs]
+        or [e for evs in cleaned.values() for e in evs]
+    )
 
     score = stream.Score()
     score.metadata = metadata.Metadata(title=title, composer="")
     staves: dict[str, list[stream.Part]] = {}
 
     for part, events in cleaned.items():
-        spec = spec_for(part)
+        spec = catalogue.spec(part)
         max_notes = spec.max_notes if simplify and not spec.mono else None
         common = dict(timing=timing, k=k, program=spec.program)
-        if spec.grand_staff:
+        if spec.percussion:
+            staff = build_drum_staff(events, timing, spec.name, spec.abbrev)
+            score.insert(0, staff)
+            staves[part] = [staff]
+        elif spec.grand_staff:
             rh = _build_staff(
                 [e for e in events if e["midi_note"] >= SPLIT_PITCH], **common,
                 name=f"{spec.name} RH", abbrev=f"{spec.abbrev} RH",

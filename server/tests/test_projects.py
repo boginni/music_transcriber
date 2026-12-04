@@ -324,6 +324,32 @@ def test_given_a_transcription_cancelled_then_409_and_nothing_saved(client, svc)
     assert client.post("/task/cancel").json() == {"cancelled": False}  # nothing runs
 
 
+def test_given_a_transcription_running_when_another_starts_then_409_names_it_and_nothing_is_saved(
+    client, svc
+):
+    from transcriber.progress import progress
+
+    p = new_project(client)
+    clip = clip_of(client, p)
+    answers = []
+
+    def second_request_meanwhile(mix, options, log):
+        progress.step("transcribe")
+        answers.append(transcribe(client, p, clip, separation="none"))
+        answers.append(client.post(f"/projects/{p['id']}/clips/{clip['id']}/analyze"))
+        client.post("/task/cancel")  # what the app offers instead of waiting
+        progress.update(0.5)
+
+    svc._transcribe = second_request_meanwhile
+    first = transcribe(client, p, clip, separation="none")
+
+    for refused in answers:
+        assert refused.status_code == 409
+        assert refused.json()["task"] == p["title"]
+    assert first.status_code == 409 and "task" not in first.json()  # cancelled, not busy
+    assert _get(client, p)["transcriptions"] == []
+
+
 def _old_job(store, job_id: str, clip, recording: bytes) -> None:
     """A transcription saved before projects: its own copy of the recording."""
     d = store.root / job_id

@@ -70,3 +70,4 @@ env.json
 #env
 # Golden test failure output
 **/failures/
+*.sf2

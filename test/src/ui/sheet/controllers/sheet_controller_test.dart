@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
@@ -221,6 +223,86 @@ void main() {
         ..setPanel(SheetPanel.info);
       expect(controller.viewStore.state.zoom, before);
       expect(controller.viewStore.state.panel, isNull);
+    },
+  );
+
+  test(
+    'given a job transcribed before drums were '
+    'when its drums are written '
+    'then the sheet with a drum part replaces the drums recording track',
+    () async {
+      final json = sheetJson();
+      final withDrums = SheetModel.fromJson({
+        ...json,
+        'parts': [
+          ...(json['parts'] as List),
+          {
+            'id': 'drums',
+            'name': 'Drums',
+            'notes': 1,
+            'included': true,
+            'original': '/files/drums.wav',
+            'program': 0,
+            'percussion': true,
+            'play': [
+              [0.0, 0.2, 36],
+            ],
+          },
+        ],
+      }, baseUrl: 'http://s');
+      when(
+        () => repository.transcribeDrums(shown.id),
+      ).thenAnswer((_) async => Result.success(withDrums));
+      await controller.init();
+
+      await controller.transcribeDrums();
+
+      expect(ready().sheet, withDrums);
+      final tracks = controller.playerController.store.state.tracks;
+      expect(tracks.map((t) => t.id), ['piano', 'bass', 'drums', 'mix']);
+      expect(tracks.firstWhere((t) => t.id == 'drums').percussion, isTrue);
+    },
+  );
+
+  test(
+    'given note names shown as letters '
+    'when do re mi is chosen '
+    'then the names switch to solfege and stay shown',
+    () {
+      controller.setNoteNames(true);
+      expect(controller.viewStore.state.naming, NoteNaming.letters);
+
+      controller.setNaming(NoteNaming.solfege);
+
+      expect(controller.viewStore.state.naming, NoteNaming.solfege);
+      expect(controller.viewStore.state.noteNames, isTrue);
+    },
+  );
+
+  test(
+    'given a sheet playing in its third bar '
+    'when jumping back and forward by bars '
+    'then the playhead lands on bar lines, never before the start',
+    () async {
+      when(() => audio.synthesize(any())).thenAnswer(
+        (_) async => Result.success(Int16List(44100 * 2 * 10)),
+      );
+      await controller.init();
+      final player = controller.playerController;
+      Duration position() => player.store.state.position;
+
+      player.seek(const Duration(milliseconds: 4200));
+      controller.skipBars(-1);
+      expect(position(), const Duration(milliseconds: 1500));
+
+      controller
+        ..skipBars(1)
+        ..skipBars(1);
+      expect(position(), const Duration(milliseconds: 5500));
+
+      player.seek(const Duration(milliseconds: 300));
+      controller.skipBars(-1);
+      expect(position(), Duration.zero);
     },
   );
 }

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
+import '../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../domain/dto/entities/transcription/separation_mode.dart';
 import '../app/app_dependencies.dart';
@@ -40,8 +43,37 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
         for (final id in (params['instruments'] ?? '').split(','))
           if (id.trim().isNotEmpty) id.trim(),
       ],
+      ownParts: _ownParts(params['parts']),
       analysisId: analysisId == null || analysisId.isEmpty ? null : analysisId,
     );
+  }
+
+  // `[{"id", "name", "prompt", "label"}]`; whatever doesn't parse is left out.
+  static List<PartRequestEntity> _ownParts(String? text) {
+    if (text == null || text.isEmpty) {
+      return const [];
+    }
+    final Object? parsed;
+    try {
+      parsed = jsonDecode(text);
+    } on FormatException {
+      return const [];
+    }
+    return [
+      if (parsed is List)
+        for (final p in parsed)
+          if (p case {
+            'id': final String id,
+            'name': final String name,
+            'prompt': final String prompt,
+          })
+            PartRequestEntity(
+              id: id,
+              name: name,
+              prompt: prompt,
+              label: p['label'] is String ? p['label'] as String : null,
+            ),
+    ];
   }
 }
 
@@ -51,6 +83,7 @@ class TranscriptionSetupRoute extends AppRoute {
     required this.range,
     required this.separation,
     this.instrumentIds = const [],
+    this.ownParts = const [],
     this.analysisId,
   });
 
@@ -58,6 +91,7 @@ class TranscriptionSetupRoute extends AppRoute {
   final ClipEntity? range;
   final SeparationMode? separation;
   final List<String> instrumentIds;
+  final List<PartRequestEntity> ownParts;
   final String? analysisId;
 
   late final store = TranscriptionSetupStore();
@@ -73,6 +107,11 @@ class TranscriptionSetupRoute extends AppRoute {
       },
       'separation': ?separation?.name,
       if (instrumentIds.isNotEmpty) 'instruments': instrumentIds.join(','),
+      if (ownParts.isNotEmpty)
+        'parts': jsonEncode([
+          for (final p in ownParts)
+            {'id': p.id, 'name': p.name, 'prompt': p.prompt, 'label': p.label},
+        ]),
       'analysis': ?analysisId,
     },
   ).toString();
@@ -92,6 +131,7 @@ class TranscriptionSetupRoute extends AppRoute {
         range: range,
         separation: separation,
         instrumentIds: instrumentIds,
+        ownParts: ownParts,
         analysisId: analysisId,
       ),
     );
