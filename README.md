@@ -67,7 +67,8 @@ license yourself before redistributing anything.
    downloads the first time a transcription needs it, so the first run of each mode is
    slow.
 
-2. Start the app, in another terminal:
+2. Start the app, in another terminal. It needs the shared `music_lib` repo cloned next
+   to this one (`../music_lib`), for the sheet music package:
 
    ```bash
    flutter pub get

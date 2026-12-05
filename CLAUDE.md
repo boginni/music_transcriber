@@ -57,7 +57,6 @@ Each package is built to be **exported to another project as is**.
 | `app_l10n` | Strings (`.arb`) and `context.l10n` | — |
 | `app_assets` | Images, fonts and other assets | — |
 | `app_design_system` | Design-system widgets | `app_assets` |
-| `sheet_music` | Score model and timing, engraving, and `ScoreView` (store, controller, components) following a `ScorePlayhead`; its own music font | — |
 
 - A package never imports the app (`package:music_transcriber/...`) or another package's `lib/src`. Edges only along the table; keep the graph shallow and acyclic and justify new edges.
 - Each package is complete: own `pubspec.yaml` (`resolution: workspace`), `README.md`, `CHANGELOG.md`, barrel file `lib/<package>.dart`, and code generation run from inside it. Several packages still lack a `CHANGELOG.md`; add one when touching them.
@@ -69,6 +68,12 @@ Each package is built to be **exported to another project as is**.
   - For long texts, keep the key literal but shorten it: keep the words that identify the text and drop filler. Add a suffix such as `_title` or `_message` only when the same text needs two keys.
   - **Automate it:** the agent may move any hard-coded UI string in its own diff into both `.arb` files and run `flutter gen-l10n` without asking.
 - Don't extract new packages unasked. Suggest it when it clearly fits.
+
+### Shared library (`../music_lib`)
+
+`sheet_music` (the score model, engraving and `ScoreView`) lives in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and is a path dependency here.
+- **Change it there, never by copying it into this repo.** Follow `../music_lib/CLAUDE.md`; it says how to check the other apps after an API change.
+- Music code that another app will use (note naming, the SoundFont player) moves there when a second app needs it. Suggest it; don't move it unasked.
 
 ## Required patterns
 

@@ -32,7 +32,7 @@ dependencies:
     path: packages/app_design_system
 
   sheet_music:
-    path: packages/sheet_music
+    path: ../music_lib/packages/sheet_music
 
   cupertino_icons: ^1.0.8
   dio: ^5.4.1
