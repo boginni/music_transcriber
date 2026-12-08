@@ -1,5 +1,7 @@
 import 'detected_instrument_entity.dart';
-import 'separation_mode.dart';
+import 'music_style_enum.dart';
+import 'recommendation_reason_enum.dart';
+import 'separation_mode_enum.dart';
 
 class InstrumentDetectionEntity {
   final String id;
@@ -15,7 +17,7 @@ class InstrumentDetectionEntity {
   final List<DetectedInstrumentEntity> instruments;
   final TranscriptionEstimateEntity estimate;
 
-  final MusicStyle? style;
+  final MusicStyleEnum? style;
   final RecommendationEntity? recommended;
 
   const InstrumentDetectionEntity({
@@ -39,21 +41,11 @@ class InstrumentDetectionEntity {
   };
 }
 
-enum MusicStyle { electronic, rockPop, jazz, orchestral, soloPiano }
-
-enum RecommendationReason {
-  electronic,
-
-  solo,
-
-  ensemble,
-}
-
 class RecommendationEntity {
-  final SeparationMode separation;
+  final SeparationModeEnum separation;
 
   final List<String> instruments;
-  final RecommendationReason reason;
+  final RecommendationReasonEnum reason;
 
   const RecommendationEntity({
     required this.separation,
@@ -87,13 +79,13 @@ class TranscriptionEstimateEntity {
   });
 
   Duration forMode(
-    SeparationMode separation,
+    SeparationModeEnum separation,
     Set<String> chosen, {
     required bool fast,
   }) => switch (separation) {
-    SeparationMode.none => fast ? rawFast : raw,
-    SeparationMode.stems => fast ? stemsFast : stems,
-    SeparationMode.instruments => forChoice(chosen, fast: fast),
+    SeparationModeEnum.none => fast ? rawFast : raw,
+    SeparationModeEnum.stems => fast ? stemsFast : stems,
+    SeparationModeEnum.instruments => forChoice(chosen, fast: fast),
   };
 
   Duration forChoice(Set<String> chosen, {required bool fast}) {

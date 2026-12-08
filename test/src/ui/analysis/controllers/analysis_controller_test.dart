@@ -4,7 +4,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size_enum.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/ui/analysis/controllers/analysis_controller.dart';
 import 'package:music_transcriber/src/ui/analysis/controllers/analysis_store.dart';
@@ -52,7 +52,7 @@ void main() {
     'then its clip is kept and the analysis id handed back',
     () async {
       await controller.init();
-      controller.setDetector(ModelSize.small);
+      controller.setDetector(ModelSizeEnum.small);
       final states = <AnalysisStoreState>[];
       controller.store.addListener(() => states.add(controller.store.state));
 
@@ -69,7 +69,7 @@ void main() {
           verify(() => repository.analyzeClip(captureAny())).captured.single
               as AnalyzeClipParamsEntity;
       expect(params.clipId, projectClip.id);
-      expect(params.detector, ModelSize.small);
+      expect(params.detector, ModelSizeEnum.small);
     },
   );
 

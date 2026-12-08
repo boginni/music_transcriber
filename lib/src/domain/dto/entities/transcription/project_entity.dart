@@ -1,7 +1,7 @@
-import 'model_size.dart';
-import 'instrument_detection_entity.dart';
+import 'model_size_enum.dart';
+import 'music_style_enum.dart';
 import 'recording_entity.dart';
-import 'separation_mode.dart';
+import 'separation_mode_enum.dart';
 import 'transcription_job_entity.dart';
 
 class ProjectSummaryEntity {
@@ -118,13 +118,13 @@ class AnalysisSummaryEntity {
   final String name;
   final String clipId;
   final DateTime created;
-  final MusicStyle? style;
+  final MusicStyleEnum? style;
 
-  final SeparationMode? recommended;
+  final SeparationModeEnum? recommended;
 
   final List<String> suggested;
 
-  final ModelSize detector;
+  final ModelSizeEnum detector;
 
   const AnalysisSummaryEntity({
     required this.id,
@@ -134,6 +134,6 @@ class AnalysisSummaryEntity {
     this.style,
     this.recommended,
     this.suggested = const [],
-    this.detector = ModelSize.large,
+    this.detector = ModelSizeEnum.large,
   });
 }

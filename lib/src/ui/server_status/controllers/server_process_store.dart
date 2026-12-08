@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 class ServerProcessStore extends ChangeNotifier
     implements ValueListenable<ServerProcessStoreState> {
-  ServerProcessStoreState _state = ServerProcessStoreState.stopped();
+  ServerProcessStoreState _state = ServerProcessStoreState.initial();
 
   ServerProcessStoreState get state => _state;
 
@@ -18,6 +18,8 @@ class ServerProcessStore extends ChangeNotifier
 sealed class ServerProcessStoreState {
   const ServerProcessStoreState();
 
+  factory ServerProcessStoreState.initial() = ServerProcessStoreInitialState;
+
   factory ServerProcessStoreState.stopped() = ServerProcessStoreStoppedState;
 
   factory ServerProcessStoreState.starting() = ServerProcessStoreStartingState;
@@ -28,6 +30,10 @@ sealed class ServerProcessStoreState {
 
   factory ServerProcessStoreState.exited(int code, List<String> log) =
       ServerProcessStoreExitedState;
+}
+
+class ServerProcessStoreInitialState extends ServerProcessStoreState {
+  const ServerProcessStoreInitialState();
 }
 
 class ServerProcessStoreStoppedState extends ServerProcessStoreState {

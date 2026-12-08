@@ -1,15 +1,11 @@
+import 'package:music_synth/music_synth.dart';
+import 'package:music_transcriber/src/ui/player/controllers/mix_track_ids.dart';
 import 'dart:typed_data';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_sound.dart';
-import 'package:music_transcriber/src/domain/dto/params/playback_params_entity.dart';
-import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:music_transcriber/src/ui/player/controllers/mix_frames.dart';
-import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
 
@@ -53,10 +49,10 @@ void main() {
     () async {
       final sheet = SheetModel.fromJson(sheetJson(), baseUrl: 'http://s');
       await player.loadSheet(sheet);
-      await player.setSource(MixTrack.mixId, TrackSource.original);
+      await player.setSource(MixTrackIds.mix, TrackSourceEnum.original);
       final partsFrames = player.store.state.tracks
           .where((t) => t.hasSynth)
-          .map((t) => t.pcm[TrackSource.synth]!.length ~/ 2)
+          .map((t) => t.pcm[TrackSourceEnum.synth]!.length ~/ 2)
           .reduce((a, b) => a > b ? a : b);
       player.seek(const Duration(seconds: 1));
       synthesized.clear();
@@ -72,9 +68,9 @@ void main() {
       expect(state.position.inMilliseconds, closeTo(1000, 1));
       expect(state.positionFrame, rate * 2);
       expect(state.lengthFrames, closeTo(partsFrames * 2, 2));
-      final mix = state.tracks.firstWhere((t) => t.id == MixTrack.mixId);
+      final mix = state.tracks.firstWhere((t) => t.id == MixTrackIds.mix);
       expect(mix.silencedAt(state.speed), isTrue);
-      final first = mixFrames(state.tracks, 0, 1, master: 1, speed: 0.5);
+      final first = PcmMixer.mix(state.tracks, 0, 1, master: 1, speed: 0.5);
       final synthOnly = state.tracks
           .where((t) => t.hasSynth)
           .fold(0, (sum, t) => sum + (t.activePcmAt(0.5)![0] * 0.8).round());
@@ -144,7 +140,10 @@ void main() {
       final sources = {
         for (final t in player.store.state.tracks) t.id: t.source,
       };
-      expect(sources, {'clip': TrackSource.off, 'cut': TrackSource.original});
+      expect(sources, {
+        'clip': TrackSourceEnum.off,
+        'cut': TrackSourceEnum.original,
+      });
       expect(player.store.state.position, const Duration(seconds: 2));
     },
   );
@@ -156,25 +155,25 @@ void main() {
     () async {
       const simple = [SynthInstrumentEntity(program: 0, name: 'Piano')];
       when(
-        () => audio.getInstruments(SynthSound.simple),
+        () => audio.getInstruments(SynthSoundEnum.simple),
       ).thenAnswer((_) async => const Result.success(simple));
       final sheet = SheetModel.fromJson(sheetJson(), baseUrl: 'http://s');
       await player.loadSheet(sheet);
       final parts = player.store.state.tracks.where((t) => t.hasSynth).length;
       clearInteractions(audio);
 
-      await player.setSound(SynthSound.simple);
+      await player.setSound(SynthSoundEnum.simple);
 
       final sounds = verify(
         () => audio.synthesize(captureAny()),
       ).captured.map((p) => (p as SynthesizeParamsEntity).sound);
-      expect(sounds, List.filled(parts, SynthSound.simple));
-      expect(player.store.state.sound, SynthSound.simple);
+      expect(sounds, List.filled(parts, SynthSoundEnum.simple));
+      expect(player.store.state.sound, SynthSoundEnum.simple);
       expect(player.store.state.instruments, simple);
       expect(
         player.store.state.tracks
             .where((t) => t.hasSynth)
-            .every((t) => t.pcm.containsKey(TrackSource.synth)),
+            .every((t) => t.pcm.containsKey(TrackSourceEnum.synth)),
         isTrue,
       );
     },

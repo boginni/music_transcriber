@@ -6,10 +6,11 @@ import '../../../domain/failures/server_busy_failure.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import '../../app/extensions/model_size_extensions.dart';
+import '../controllers/lab_cut_notes_store.dart';
 import '../controllers/lab_store.dart';
 import 'lab_clip_card_widget.dart';
 import 'lab_cut_card_component.dart';
-import 'lab_derive_menu_widget.dart';
+import 'lab_derive_enum.dart';
 
 class LabExperimentComponent extends StatelessWidget {
   const LabExperimentComponent({
@@ -24,6 +25,7 @@ class LabExperimentComponent extends StatelessWidget {
     required this.onDerive,
     required this.onHear,
     required this.onRate,
+    required this.notesOf,
     required this.onNote,
     required this.onDeleteCut,
     required this.onCancelRunning,
@@ -36,9 +38,10 @@ class LabExperimentComponent extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onDelete;
   final VoidCallback onRun;
-  final void Function(LabDerive how, LabCutEntity? source) onDerive;
+  final void Function(LabDeriveEnum how, LabCutEntity? source) onDerive;
   final ValueChanged<String> onHear;
   final void Function(LabCutEntity cut, int stars) onRate;
+  final LabCutNotesStore Function(String cutId) notesOf;
   final void Function(LabCutEntity cut, String notes) onNote;
   final ValueChanged<LabCutEntity> onDeleteCut;
   final VoidCallback onCancelRunning;
@@ -102,13 +105,14 @@ class LabExperimentComponent extends StatelessWidget {
                     ),
                     OutlinedButton.icon(
                       key: const ValueKey('lab-add'),
-                      onPressed: () => onDerive(LabDerive.sam, null),
+                      onPressed: () => onDerive(LabDeriveEnum.sam, null),
                       icon: const Icon(Icons.add),
                       label: Text(l10n.add_descriptions),
                     ),
                     OutlinedButton.icon(
                       key: const ValueKey('lab-remove-drums'),
-                      onPressed: () => onDerive(LabDerive.removeDrums, null),
+                      onPressed: () =>
+                          onDerive(LabDeriveEnum.removeDrums, null),
                       icon: const Icon(Icons.filter_alt_outlined),
                       label: Text(l10n.remove_drums),
                     ),
@@ -170,6 +174,7 @@ class LabExperimentComponent extends StatelessWidget {
                     enabled: !running,
                     onHear: () => onHear(cut.id),
                     onRate: (stars) => onRate(cut, stars),
+                    notes: notesOf(cut.id),
                     onNote: (notes) => onNote(cut, notes),
                     onDelete: () => onDeleteCut(cut),
                   ),

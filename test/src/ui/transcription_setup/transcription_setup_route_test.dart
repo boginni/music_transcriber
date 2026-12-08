@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/part_request_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
 import 'package:music_transcriber/src/ui/transcription_setup/transcription_setup_route.dart';
 
 void main() {
@@ -27,7 +27,7 @@ void main() {
           start: Duration.zero,
           end: Duration(seconds: 5),
         ),
-        separation: SeparationMode.instruments,
+        separation: SeparationModeEnum.instruments,
         instrumentIds: const ['violin', 'rhythm_guitar'],
         ownParts: const [guitar],
       );

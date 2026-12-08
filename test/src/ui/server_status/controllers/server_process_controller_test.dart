@@ -2,6 +2,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_process_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/server_process_phase_enum.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_process_controller.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_process_store.dart';
 
@@ -33,13 +34,13 @@ void main() {
       });
 
       controller.connect();
-      emit(const ServerProcessEntity(phase: ServerProcessPhase.starting));
+      emit(const ServerProcessEntity(phase: ServerProcessPhaseEnum.starting));
       expect(store.state, isA<ServerProcessStoreStartingState>());
-      emit(const ServerProcessEntity(phase: ServerProcessPhase.running));
+      emit(const ServerProcessEntity(phase: ServerProcessPhaseEnum.running));
       expect(store.state, isA<ServerProcessStoreRunningState>());
       emit(
         const ServerProcessEntity(
-          phase: ServerProcessPhase.exited,
+          phase: ServerProcessPhaseEnum.exited,
           exitCode: 1,
           log: ['ModuleNotFoundError: torch'],
         ),

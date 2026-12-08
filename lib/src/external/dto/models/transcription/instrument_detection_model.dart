@@ -1,13 +1,15 @@
 import '../../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
-import '../../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../../domain/dto/entities/transcription/music_style_enum.dart';
+import '../../../../domain/dto/entities/transcription/recommendation_reason_enum.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 
 const musicStyles = {
-  'electronic': MusicStyle.electronic,
-  'rock_pop': MusicStyle.rockPop,
-  'jazz': MusicStyle.jazz,
-  'orchestral': MusicStyle.orchestral,
-  'solo_piano': MusicStyle.soloPiano,
+  'electronic': MusicStyleEnum.electronic,
+  'rock_pop': MusicStyleEnum.rockPop,
+  'jazz': MusicStyleEnum.jazz,
+  'orchestral': MusicStyleEnum.orchestral,
+  'solo_piano': MusicStyleEnum.soloPiano,
 };
 
 class InstrumentDetectionModel extends InstrumentDetectionEntity {
@@ -60,11 +62,14 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
           'instruments': final List<dynamic> instruments,
           'reason': final String reason,
         }
-            when RecommendationReason.values.asNameMap()[reason] != null =>
+            when RecommendationReasonEnum.values.asNameMap()[reason] != null =>
           RecommendationEntity(
-            separation: SeparationMode.fromJson(separation, separated: false),
+            separation: SeparationModeEnum.fromJson(
+              separation,
+              separated: false,
+            ),
             instruments: instruments.cast<String>(),
-            reason: RecommendationReason.values.byName(reason),
+            reason: RecommendationReasonEnum.values.byName(reason),
           ),
         _ => null,
       },

@@ -1,25 +1,18 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/lab_lines.dart';
 import 'lab_descriptions_field_widget.dart';
 
-class AddDescriptionsDialog extends StatefulWidget {
-  const AddDescriptionsDialog({super.key, this.source});
+class AddDescriptionsDialog extends StatelessWidget {
+  const AddDescriptionsDialog({
+    super.key,
+    required this.descriptions,
+    this.source,
+  });
 
+  final TextEditingController descriptions;
   final String? source;
-
-  @override
-  State<AddDescriptionsDialog> createState() => _AddDescriptionsDialogState();
-}
-
-class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
-  final _descriptions = TextEditingController();
-
-  @override
-  void dispose() {
-    _descriptions.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,8 +26,8 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
           crossAxisAlignment: .stretch,
           spacing: 12,
           children: [
-            Text(l10n.from_x(widget.source ?? l10n.original_clip)),
-            LabDescriptionsFieldWidget(controller: _descriptions),
+            Text(l10n.from_x(source ?? l10n.original_clip)),
+            LabDescriptionsFieldWidget(controller: descriptions),
           ],
         ),
       ),
@@ -44,12 +37,12 @@ class _AddDescriptionsDialogState extends State<AddDescriptionsDialog> {
           child: Text(l10n.cancel),
         ),
         ListenableBuilder(
-          listenable: _descriptions,
+          listenable: descriptions,
           builder: (context, child) => FilledButton(
             key: const ValueKey('lab-add-confirm'),
-            onPressed: labLines(_descriptions.text).isEmpty
+            onPressed: labLines(descriptions.text).isEmpty
                 ? null
-                : () => Navigator.of(context).pop(labLines(_descriptions.text)),
+                : () => Navigator.of(context).pop(labLines(descriptions.text)),
             child: Text(l10n.add_descriptions),
           ),
         ),

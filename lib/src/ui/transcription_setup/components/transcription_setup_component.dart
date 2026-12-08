@@ -2,9 +2,10 @@ import 'package:app_design_system/app_design_system.dart';
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import '../../../domain/dto/entities/transcription/label_mode.dart';
-import '../../../domain/dto/entities/transcription/model_size.dart';
-import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/entities/transcription/label_mode_enum.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
+import '../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import '../../app/extensions/label_mode_extensions.dart';
@@ -28,20 +29,20 @@ class TranscriptionSetupComponent extends StatelessWidget {
   });
 
   final TranscriptionSetupStoreSetupState state;
-  final void Function(TranscriptionEngine engine, MuscriptorSize? size)
+  final void Function(TranscriptionEngineEnum engine, MuscriptorSizeEnum? size)
   onTranscriber;
   final ValueChanged<bool> onFast;
-  final ValueChanged<ModelSize> onIsolator;
-  final ValueChanged<LabelMode> onDefaultLabels;
-  final void Function(String instrumentId, LabelMode? mode) onLabels;
+  final ValueChanged<ModelSizeEnum> onIsolator;
+  final ValueChanged<LabelModeEnum> onDefaultLabels;
+  final void Function(String instrumentId, LabelModeEnum? mode) onLabels;
   final VoidCallback onStart;
   final VoidCallback onBack;
 
   static const _transcribers = [
-    (TranscriptionEngine.muscriptor, MuscriptorSize.large),
-    (TranscriptionEngine.muscriptor, MuscriptorSize.medium),
-    (TranscriptionEngine.muscriptor, MuscriptorSize.small),
-    (TranscriptionEngine.piano, null),
+    (TranscriptionEngineEnum.muscriptor, MuscriptorSizeEnum.large),
+    (TranscriptionEngineEnum.muscriptor, MuscriptorSizeEnum.medium),
+    (TranscriptionEngineEnum.muscriptor, MuscriptorSizeEnum.small),
+    (TranscriptionEngineEnum.piano, null),
   ];
 
   @override
@@ -75,16 +76,16 @@ class TranscriptionSetupComponent extends StatelessWidget {
               crossAxisAlignment: .center,
               children: [
                 if (state.isolating)
-                  LabeledDropdown<ModelSize>(
+                  LabeledDropdown<ModelSizeEnum>(
                     key: const ValueKey('isolator'),
                     label: l10n.isolator,
                     tooltip: l10n.which_sam_audio_cuts_each_instrument_out,
                     value: state.isolator,
-                    values: ModelSize.values,
+                    values: ModelSizeEnum.values,
                     nameOf: (size) => size.isolatorName(context),
                     onChanged: onIsolator,
                   ),
-                LabeledDropdown<(TranscriptionEngine, MuscriptorSize?)>(
+                LabeledDropdown<(TranscriptionEngineEnum, MuscriptorSizeEnum?)>(
                   key: const ValueKey('transcriber'),
                   label: l10n.transcriber,
                   tooltip: l10n.which_model_writes_the_notes,
@@ -139,14 +140,14 @@ class TranscriptionSetupComponent extends StatelessWidget {
                         l10n.labels_for_every_instrument,
                         style: context.textTheme.titleSmall,
                       ),
-                      DropdownButton<LabelMode>(
+                      DropdownButton<LabelModeEnum>(
                         key: const ValueKey('labels-default'),
                         value: state.defaultLabels,
                         onChanged: state.labelling
                             ? (mode) => onDefaultLabels(mode!)
                             : null,
                         items: [
-                          for (final mode in LabelMode.values)
+                          for (final mode in LabelModeEnum.values)
                             DropdownMenuItem(
                               value: mode,
                               child: Text(mode.label(context)),

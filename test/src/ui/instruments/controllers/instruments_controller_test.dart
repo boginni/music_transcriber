@@ -3,8 +3,10 @@ import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/music_style_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/recommendation_reason_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
 import 'package:music_transcriber/src/ui/instruments/controllers/instruments_controller.dart';
 import 'package:music_transcriber/src/ui/instruments/controllers/instruments_store.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
@@ -66,7 +68,7 @@ void main() {
       expect(state.range.start, projectClip.start);
       expect(state.range.end, projectClip.end);
       expect(state.chosen, {'acoustic_piano', 'drums'});
-      expect(state.separation, SeparationMode.instruments);
+      expect(state.separation, SeparationModeEnum.instruments);
     },
   );
 
@@ -138,11 +140,11 @@ void main() {
               transcribe: Duration.zero,
               transcribeFast: Duration.zero,
             ),
-            style: MusicStyle.electronic,
+            style: MusicStyleEnum.electronic,
             recommended: RecommendationEntity(
-              separation: SeparationMode.none,
+              separation: SeparationModeEnum.none,
               instruments: ['synth_lead', 'electric_bass'],
-              reason: RecommendationReason.electronic,
+              reason: RecommendationReasonEnum.electronic,
             ),
           ),
         ),
@@ -152,7 +154,7 @@ void main() {
       await controller.init();
 
       expect(success(controller).chosen, {'synth_lead', 'electric_bass'});
-      expect(success(controller).separation, SeparationMode.instruments);
+      expect(success(controller).separation, SeparationModeEnum.instruments);
     },
   );
 
@@ -181,13 +183,13 @@ void main() {
         'distorted_electric_guitar',
       ]);
 
+      controller.store.ownPrompt.text = 'the guitar on the left';
+      controller.store.ownName.text = 'Violin';
       controller
-        ..setDraftPrompt('the guitar on the left')
-        ..setDraftName('Violin')
         ..setDraftLabel('distorted_electric_guitar')
-        ..addOwnPart()
-        ..setDraftPrompt('string chords')
         ..addOwnPart();
+      controller.store.ownPrompt.text = 'string chords';
+      controller.addOwnPart();
 
       final state = success(controller);
       expect(state.own.map((p) => (p.id, p.name, p.label)), [
@@ -195,7 +197,11 @@ void main() {
         ('string_chords', 'string chords', null),
       ]);
       expect(
-        (state.draftPrompt, state.draftName, state.draftLabel),
+        (
+          controller.store.ownPrompt.text,
+          controller.store.ownName.text,
+          state.draftLabel,
+        ),
         (
           '',
           '',
@@ -226,9 +232,8 @@ void main() {
       expect(success(controller).own, isEmpty);
       expect(success(controller).canContinue, isFalse);
 
-      controller
-        ..setDraftPrompt('distorted synth')
-        ..addOwnPart();
+      controller.store.ownPrompt.text = 'distorted synth';
+      controller.addOwnPart();
 
       expect(success(controller).canContinue, isTrue);
     },

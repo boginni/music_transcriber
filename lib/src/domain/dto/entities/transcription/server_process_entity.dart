@@ -1,7 +1,7 @@
-enum ServerProcessPhase { stopped, starting, running, stopping, exited }
+import 'server_process_phase_enum.dart';
 
 class ServerProcessEntity {
-  final ServerProcessPhase phase;
+  final ServerProcessPhaseEnum phase;
 
   final int? exitCode;
 

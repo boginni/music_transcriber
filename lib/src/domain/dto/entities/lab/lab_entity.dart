@@ -1,4 +1,6 @@
-import '../transcription/model_size.dart';
+import '../transcription/model_size_enum.dart';
+import 'lab_cut_op_enum.dart';
+import 'lab_cut_status_enum.dart';
 
 class LabExperimentSummaryEntity {
   final String id;
@@ -6,7 +8,7 @@ class LabExperimentSummaryEntity {
   final String projectTitle;
   final Duration start;
   final Duration end;
-  final ModelSize isolator;
+  final ModelSizeEnum isolator;
   final DateTime created;
 
   final int cuts;
@@ -34,7 +36,7 @@ class LabExperimentEntity {
   final String projectTitle;
   final Duration start;
   final Duration end;
-  final ModelSize isolator;
+  final ModelSizeEnum isolator;
   final String clipUrl;
   final List<LabCutEntity> cuts;
 
@@ -53,7 +55,7 @@ class LabExperimentEntity {
   Duration get length => end - start;
 
   Iterable<LabCutEntity> get pending =>
-      cuts.where((c) => c.status != LabCutStatus.done);
+      cuts.where((c) => c.status != LabCutStatusEnum.done);
 
   List<(LabCutEntity, int)> get tree {
     final out = <(LabCutEntity, int)>[];
@@ -75,36 +77,13 @@ class LabExperimentEntity {
   LabCutEntity? cut(String? id) => cuts.where((c) => c.id == id).firstOrNull;
 }
 
-enum LabCutOp {
-  sam,
-
-  removeDrums;
-
-  static LabCutOp fromJson(Object? value) =>
-      value == 'remove_drums' ? removeDrums : sam;
-
-  String toJson() => this == removeDrums ? 'remove_drums' : 'sam';
-}
-
-enum LabCutStatus {
-  pending,
-  done,
-  failed;
-
-  static LabCutStatus fromJson(Object? value) => switch (value) {
-    'done' => done,
-    'failed' => failed,
-    _ => pending,
-  };
-}
-
 class LabCutEntity {
   final String id;
   final String description;
-  final LabCutStatus status;
+  final LabCutStatusEnum status;
 
   final String? parent;
-  final LabCutOp op;
+  final LabCutOpEnum op;
   final String error;
 
   // 1..5; 0: not rated.
@@ -121,7 +100,7 @@ class LabCutEntity {
     required this.description,
     required this.status,
     this.parent,
-    this.op = LabCutOp.sam,
+    this.op = LabCutOpEnum.sam,
     this.error = '',
     this.rating = 0,
     this.notes = '',

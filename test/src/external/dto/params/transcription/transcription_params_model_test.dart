@@ -1,12 +1,12 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode_enum.dart';
 import 'dart:convert';
 
-import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/part_request_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/external/dto/params/transcription/transcription_params_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size_enum.dart';
 
 void main() {
   test(
@@ -15,7 +15,7 @@ void main() {
     'then the server gets the mode and the instruments to cut out',
     () {
       const options = TranscriptionOptionsModel(
-        engine: TranscriptionEngine.piano,
+        engine: TranscriptionEngineEnum.piano,
         hints: ['acoustic_piano', 'voice'],
       );
 
@@ -37,7 +37,7 @@ void main() {
     'then no instruments are named (the stems are fixed)',
     () {
       const options = TranscriptionOptionsModel(
-        separation: SeparationMode.stems,
+        separation: SeparationModeEnum.stems,
         hints: ['voice'],
       );
 
@@ -54,7 +54,7 @@ void main() {
     () {
       const options = TranscriptionOptionsModel(
         hints: ['violin'],
-        isolator: ModelSize.small,
+        isolator: ModelSizeEnum.small,
       );
 
       expect(options.toJson()['isolator'], 'small');
@@ -70,9 +70,9 @@ void main() {
       const options = TranscriptionOptionsModel(
         hints: ['violin', 'electric_bass', 'acoustic_piano'],
         labels: {
-          'violin': LabelMode.own,
-          'electric_bass': LabelMode.none,
-          'acoustic_piano': LabelMode.all,
+          'violin': LabelModeEnum.own,
+          'electric_bass': LabelModeEnum.none,
+          'acoustic_piano': LabelModeEnum.all,
         },
       );
 

@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'detected_instrument_entity.dart';
 import 'history_entity.dart';
 import 'recording_entity.dart';
-import 'separation_mode.dart';
-import 'transcription_engine.dart';
+import 'separation_mode_enum.dart';
+import 'transcription_engine_enum.dart';
 
 class SheetEntity {
   final String id;
@@ -18,9 +18,9 @@ class SheetEntity {
   final String? clipId;
 
   final String? analysisId;
-  final TranscriptionEngine engine;
+  final TranscriptionEngineEnum engine;
 
-  final SeparationMode separation;
+  final SeparationModeEnum separation;
 
   final List<DetectedInstrumentEntity> detected;
   final bool simplify;

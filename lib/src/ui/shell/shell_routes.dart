@@ -6,7 +6,6 @@ import '../home/controllers/home_controller.dart';
 import '../home/controllers/home_store.dart';
 import '../home/controllers/shorten_history_store.dart';
 import 'controller/shell_controller.dart';
-import 'controller/shell_store.dart';
 import 'shell_page.dart';
 
 class ShellRouteConfig extends AppRouteConfig {
@@ -29,13 +28,11 @@ class ShellRouteConfig extends AppRouteConfig {
 class ShellRoute extends AppRoute {
   ShellRoute();
 
-  late final store = ShellStore();
   late final homeStore = HomeStore();
   late final shortenHistoryStore = ShortenHistoryStore();
 
   late final shellController = ShellController(
     appController: AppDependencies.get(),
-    store: store,
     homeController: HomeController(
       AppDependencies.get(),
       AppDependencies.get(),

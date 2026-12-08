@@ -112,6 +112,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
           ],
         ),
         body: switch (state) {
+          AnalysisStoreInitialState() => const Offstage(),
           AnalysisStoreLoadingState() => const AnalysisLoadingComponent(),
           AnalysisStoreInvalidParamsState() => AnalysisFailureComponent(
             message: l10n.this_link_is_not_valid,

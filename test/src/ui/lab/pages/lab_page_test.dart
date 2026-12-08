@@ -1,3 +1,4 @@
+import 'package:music_synth/music_synth.dart';
 import 'dart:typed_data';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
@@ -5,17 +6,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:music_transcriber/src/domain/dto/entities/lab/lab_cut_op_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/lab/lab_cut_status_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/lab/lab_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import 'package:music_transcriber/src/domain/repositories/lab_repository.dart';
 import 'package:music_transcriber/src/ui/lab/components/lab_cut_card_component.dart';
-import 'package:music_transcriber/src/ui/lab/components/lab_presets.dart';
+import 'package:music_transcriber/src/ui/lab/components/lab_preset_enum.dart';
 import 'package:music_transcriber/src/ui/lab/controllers/lab_controller.dart';
 import 'package:music_transcriber/src/ui/lab/controllers/lab_store.dart';
 import 'package:music_transcriber/src/ui/lab/pages/lab_page.dart';
-import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
@@ -50,7 +52,7 @@ class FakeLabRepository implements LabRepository {
     projectTitle: 'Vacant',
     start: Duration.zero,
     end: const Duration(seconds: 60),
-    isolator: ModelSize.large,
+    isolator: ModelSizeEnum.large,
     clipUrl: 'http://s/lab/e1/files/clip.wav',
     cuts: cuts,
   );
@@ -70,7 +72,11 @@ class FakeLabRepository implements LabRepository {
     created = params;
     experiment = _with([
       for (final (i, d) in params.descriptions.indexed)
-        LabCutEntity(id: 'c$i', description: d, status: LabCutStatus.pending),
+        LabCutEntity(
+          id: 'c$i',
+          description: d,
+          status: LabCutStatusEnum.pending,
+        ),
     ]);
     return Result.success(experiment);
   }
@@ -85,7 +91,7 @@ class FakeLabRepository implements LabRepository {
           description: c.description,
           parent: c.parent,
           op: c.op,
-          status: LabCutStatus.done,
+          status: LabCutStatusEnum.done,
           url: 'http://s/lab/e1/files/${c.id}.wav',
           took: const Duration(seconds: 12),
           metrics: LabCutMetricsEntity(
@@ -130,18 +136,18 @@ class FakeLabRepository implements LabRepository {
     String id,
     List<String> descriptions, {
     String? parent,
-    LabCutOp op = LabCutOp.sam,
+    LabCutOpEnum op = LabCutOpEnum.sam,
   }) async {
     final n = experiment!.cuts.length;
     experiment = _with([
       ...experiment!.cuts,
       for (final (i, d)
-          in (op == LabCutOp.removeDrums ? const ['drums'] : descriptions)
+          in (op == LabCutOpEnum.removeDrums ? const ['drums'] : descriptions)
               .indexed)
         LabCutEntity(
           id: 'n${n + i}',
           description: d,
-          status: LabCutStatus.pending,
+          status: LabCutStatusEnum.pending,
           parent: parent,
           op: op,
         ),
@@ -256,7 +262,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('lab-create')));
       await tester.pumpAndSettle();
 
-      expect(lab.created!.descriptions, LabPreset.guitar.descriptions);
+      expect(lab.created!.descriptions, LabPresetEnum.guitar.descriptions);
       expect(lab.created!.start, const Duration(milliseconds: 12500));
       expect(lab.created!.end, const Duration(milliseconds: 72500));
       expect(find.byType(LabCutCardComponent), findsNWidgets(6));
@@ -270,7 +276,7 @@ void main() {
 
       final player = controller.playerController.store;
       String playing() => player.state.tracks
-          .where((t) => t.source == TrackSource.original)
+          .where((t) => t.source == TrackSourceEnum.original)
           .single
           .id;
       expect(playing(), LabStoreReadyState.clipId);
@@ -314,7 +320,7 @@ void main() {
           projectId: 'p1',
           start: Duration.zero,
           end: Duration(seconds: 60),
-          isolator: ModelSize.large,
+          isolator: ModelSizeEnum.large,
           descriptions: ['violin'],
         ),
       );
@@ -332,7 +338,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Extract ${LabPreset.roles.descriptions.length} pending'),
+        find.text('Extract ${LabPresetEnum.roles.descriptions.length} pending'),
         findsOneWidget,
       );
     },
@@ -348,7 +354,7 @@ void main() {
           projectId: 'p1',
           start: Duration.zero,
           end: Duration(seconds: 60),
-          isolator: ModelSize.large,
+          isolator: ModelSizeEnum.large,
           descriptions: ['violin'],
         ),
       );
@@ -408,7 +414,7 @@ void main() {
           projectId: 'p1',
           start: Duration.zero,
           end: Duration(seconds: 60),
-          isolator: ModelSize.large,
+          isolator: ModelSizeEnum.large,
           descriptions: ['violin'],
         ),
       );

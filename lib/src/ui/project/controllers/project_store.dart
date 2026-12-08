@@ -6,7 +6,7 @@ import '../../../domain/dto/entities/transcription/recording_entity.dart';
 
 class ProjectStore extends ChangeNotifier
     implements ValueListenable<ProjectStoreState> {
-  ProjectStoreState _state = ProjectStoreState.loading();
+  ProjectStoreState _state = ProjectStoreState.initial();
 
   ProjectStoreState get state => _state;
 
@@ -22,6 +22,8 @@ class ProjectStore extends ChangeNotifier
 sealed class ProjectStoreState {
   const ProjectStoreState();
 
+  factory ProjectStoreState.initial() = ProjectStoreInitialState;
+
   factory ProjectStoreState.loading() = ProjectStoreLoadingState;
 
   factory ProjectStoreState.invalidParams() = ProjectStoreInvalidParamsState;
@@ -32,6 +34,10 @@ sealed class ProjectStoreState {
     ProjectEntity project,
     ClipEntity selection,
   ) = ProjectStoreSuccessState;
+}
+
+class ProjectStoreInitialState extends ProjectStoreState {
+  const ProjectStoreInitialState();
 }
 
 class ProjectStoreLoadingState extends ProjectStoreState {

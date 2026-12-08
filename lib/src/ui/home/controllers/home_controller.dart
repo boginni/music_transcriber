@@ -71,6 +71,6 @@ class HomeController {
     }
 
     unawaited(loadHistory());
-    store.state = HomeStoreState.success();
+    store.state = HomeStoreState.initial();
   }
 }

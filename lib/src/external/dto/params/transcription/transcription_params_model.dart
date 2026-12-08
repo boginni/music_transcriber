@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import '../../../../domain/dto/entities/transcription/label_mode.dart';
-import '../../../../domain/dto/entities/transcription/transcription_engine.dart';
-import '../../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../../domain/dto/entities/transcription/label_mode_enum.dart';
+import '../../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
 class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
@@ -40,14 +40,14 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       'separation': separation.name,
       'simplify': simplify.toString(),
       'fast': fast.toString(),
-      if (engine == TranscriptionEngine.muscriptor)
+      if (engine == TranscriptionEngineEnum.muscriptor)
         'muscriptor': muscriptor.name,
       if (optionsUseHints(engine, separation)) 'instruments': hints.join(','),
-      if (separation == SeparationMode.instruments) ...{
+      if (separation == SeparationModeEnum.instruments) ...{
         'isolator': isolator.name,
         'labels': [
           for (final MapEntry(:key, :value) in labels.entries)
-            if (value != LabelMode.all) '$key:${value.name}',
+            if (value != LabelModeEnum.all) '$key:${value.name}',
         ].join(','),
         if (parts.isNotEmpty)
           'parts': jsonEncode([

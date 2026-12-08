@@ -1,3 +1,4 @@
+import 'package:music_synth/music_synth.dart';
 import 'package:sheet_music/sheet_music.dart';
 import 'dart:typed_data';
 
@@ -7,7 +8,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/history_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
-import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
@@ -15,6 +15,8 @@ import 'package:music_transcriber/src/ui/server_status/controllers/server_status
 import 'package:music_transcriber/src/ui/sheet/controllers/sheet_controller.dart';
 import 'package:music_transcriber/src/ui/sheet/controllers/sheet_store.dart';
 import 'package:music_transcriber/src/ui/sheet/controllers/sheet_view_store.dart';
+import 'package:music_transcriber/src/ui/sheet/controllers/sheet_panel_enum.dart';
+import 'package:music_transcriber/src/ui/sheet/controllers/note_naming_enum.dart';
 
 import '../../../fixtures/mocks.dart';
 import '../../../fixtures/sheet_fixture.dart';
@@ -149,7 +151,7 @@ void main() {
     () async {
       await controller.init();
 
-      await controller.setSource('bass', TrackSource.off);
+      await controller.setSource('bass', TrackSourceEnum.off);
       controller.setShown('piano', shown: false);
 
       final view = controller.viewStore.state;
@@ -219,13 +221,13 @@ void main() {
 
       controller
         ..zoomIn()
-        ..setPanel(SheetPanel.info);
+        ..setPanel(SheetPanelEnum.info);
       expect(controller.viewStore.state.zoom, greaterThan(before));
-      expect(controller.viewStore.state.panel, SheetPanel.info);
+      expect(controller.viewStore.state.panel, SheetPanelEnum.info);
 
       controller
         ..resetZoom()
-        ..setPanel(SheetPanel.info);
+        ..setPanel(SheetPanelEnum.info);
       expect(controller.viewStore.state.zoom, before);
       expect(controller.viewStore.state.panel, isNull);
     },
@@ -275,11 +277,11 @@ void main() {
     'then the names switch to solfege and stay shown',
     () {
       controller.setNoteNames(true);
-      expect(controller.viewStore.state.naming, NoteNaming.letters);
+      expect(controller.viewStore.state.naming, NoteNamingEnum.letters);
 
-      controller.setNaming(NoteNaming.solfege);
+      controller.setNaming(NoteNamingEnum.solfege);
 
-      expect(controller.viewStore.state.naming, NoteNaming.solfege);
+      expect(controller.viewStore.state.naming, NoteNamingEnum.solfege);
       expect(controller.viewStore.state.noteNames, isTrue);
     },
   );
@@ -324,7 +326,7 @@ void main() {
 
       controller
         ..setNoteNames(true)
-        ..setNaming(NoteNaming.solfege)
+        ..setNaming(NoteNamingEnum.solfege)
         ..setShown(partId, shown: false)
         ..zoomIn();
 

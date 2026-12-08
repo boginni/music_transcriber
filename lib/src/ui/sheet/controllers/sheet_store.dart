@@ -6,7 +6,9 @@ import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 
 class SheetStore extends ChangeNotifier
     implements ValueListenable<SheetStoreState> {
-  SheetStoreState _state = SheetStoreState.loading();
+  final stepSetting = ValueNotifier<double>(0);
+
+  SheetStoreState _state = SheetStoreState.initial();
 
   SheetStoreState get state => _state;
 
@@ -17,10 +19,18 @@ class SheetStore extends ChangeNotifier
 
   @override
   SheetStoreState get value => _state;
+
+  @override
+  void dispose() {
+    stepSetting.dispose();
+    super.dispose();
+  }
 }
 
 sealed class SheetStoreState {
   const SheetStoreState();
+
+  factory SheetStoreState.initial() = SheetStoreInitialState;
 
   factory SheetStoreState.loading() = SheetStoreLoadingState;
 
@@ -31,8 +41,8 @@ sealed class SheetStoreState {
   factory SheetStoreState.ready(
     SheetEntity sheet, {
     required List<StepEntity> steps,
-    Set<String>? selection,
-    bool? simplify,
+    required Set<String> selection,
+    required bool simplify,
   }) = SheetStoreReadyState;
 
   factory SheetStoreState.busy(
@@ -40,6 +50,10 @@ sealed class SheetStoreState {
     required String task,
     bool cancelling,
   }) = SheetStoreBusyState;
+}
+
+class SheetStoreInitialState extends SheetStoreState {
+  const SheetStoreInitialState();
 }
 
 class SheetStoreLoadingState extends SheetStoreState {
@@ -57,13 +71,12 @@ class SheetStoreFailureState extends SheetStoreState {
 }
 
 class SheetStoreReadyState extends SheetStoreState {
-  SheetStoreReadyState(
+  const SheetStoreReadyState(
     this.sheet, {
     required this.steps,
-    Set<String>? selection,
-    bool? simplify,
-  }) : selection = selection ?? {for (final p in sheet.includedParts) p.id},
-       simplify = simplify ?? sheet.simplify;
+    required this.selection,
+    required this.simplify,
+  });
 
   final SheetEntity sheet;
   final List<StepEntity> steps;

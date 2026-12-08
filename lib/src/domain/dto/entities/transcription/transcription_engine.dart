@@ -1,5 +1,0 @@
-enum TranscriptionEngine {
-  muscriptor,
-
-  piano,
-}

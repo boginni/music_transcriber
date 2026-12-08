@@ -1,0 +1,1 @@
+enum LabDeriveEnum { sam, removeDrums }

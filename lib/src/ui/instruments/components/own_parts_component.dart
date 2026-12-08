@@ -5,17 +5,15 @@ import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 
-class OwnPartsComponent extends StatefulWidget {
+class OwnPartsComponent extends StatelessWidget {
   const OwnPartsComponent({
     super.key,
     required this.parts,
     required this.labels,
-    required this.draftName,
-    required this.draftPrompt,
+    required this.name,
+    required this.prompt,
     required this.draftLabel,
     required this.canAdd,
-    required this.onName,
-    required this.onPrompt,
     required this.onLabel,
     required this.onAdd,
     required this.onRemove,
@@ -23,41 +21,17 @@ class OwnPartsComponent extends StatefulWidget {
 
   final List<PartRequestEntity> parts;
   final List<InstrumentHintEntity> labels;
-  final String draftName;
-  final String draftPrompt;
+  final TextEditingController name;
+  final TextEditingController prompt;
   final String? draftLabel;
   final bool canAdd;
-  final ValueChanged<String> onName;
-  final ValueChanged<String> onPrompt;
   final ValueChanged<String?> onLabel;
   final VoidCallback onAdd;
   final ValueChanged<String> onRemove;
 
-  @override
-  State<OwnPartsComponent> createState() => _OwnPartsComponentState();
-}
-
-class _OwnPartsComponentState extends State<OwnPartsComponent> {
-  late final _name = TextEditingController(text: widget.draftName);
-  late final _prompt = TextEditingController(text: widget.draftPrompt);
-
-  @override
-  void didUpdateWidget(OwnPartsComponent old) {
-    super.didUpdateWidget(old);
-    if (_name.text != widget.draftName) _name.text = widget.draftName;
-    if (_prompt.text != widget.draftPrompt) _prompt.text = widget.draftPrompt;
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _prompt.dispose();
-    super.dispose();
-  }
-
   String _labelName(BuildContext context, String? label) => label == null
       ? context.l10n.any_instrument
-      : widget.labels
+      : labels
             .firstWhere(
               (l) => l.id == label,
               orElse: () => InstrumentHintEntity(id: label, name: label),
@@ -76,7 +50,7 @@ class _OwnPartsComponentState extends State<OwnPartsComponent> {
           l10n.describe_any_sound_in_your_own_words,
           style: context.textTheme.bodySmall,
         ),
-        for (final p in widget.parts)
+        for (final p in parts)
           ListTile(
             key: ValueKey('own-${p.id}'),
             dense: true,
@@ -86,20 +60,19 @@ class _OwnPartsComponentState extends State<OwnPartsComponent> {
             ),
             trailing: IconButton(
               tooltip: l10n.remove,
-              onPressed: () => widget.onRemove(p.id),
+              onPressed: () => onRemove(p.id),
               icon: const Icon(Icons.close),
             ),
           ),
         TextField(
           key: const ValueKey('own-prompt'),
-          controller: _prompt,
+          controller: prompt,
           decoration: InputDecoration(
             labelText: l10n.description_for_sam,
             hintText: l10n.eg_the_guitar_on_the_left_string_chords,
             isDense: true,
           ),
-          onChanged: widget.onPrompt,
-          onSubmitted: (_) => widget.canAdd ? widget.onAdd() : null,
+          onSubmitted: (_) => canAdd ? onAdd() : null,
         ),
         Row(
           spacing: 8,
@@ -107,13 +80,12 @@ class _OwnPartsComponentState extends State<OwnPartsComponent> {
             Expanded(
               child: TextField(
                 key: const ValueKey('own-name'),
-                controller: _name,
+                controller: name,
                 decoration: InputDecoration(
                   labelText: l10n.name,
-                  hintText: widget.draftPrompt,
+                  hintText: prompt.text,
                   isDense: true,
                 ),
-                onChanged: widget.onName,
               ),
             ),
             Expanded(
@@ -125,22 +97,22 @@ class _OwnPartsComponentState extends State<OwnPartsComponent> {
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String?>(
                     key: const ValueKey('own-label'),
-                    value: widget.draftLabel,
+                    value: draftLabel,
                     isExpanded: true,
                     isDense: true,
                     items: [
                       DropdownMenuItem(child: Text(l10n.any_instrument)),
-                      for (final l in widget.labels)
+                      for (final l in labels)
                         DropdownMenuItem(value: l.id, child: Text(l.name)),
                     ],
-                    onChanged: widget.onLabel,
+                    onChanged: onLabel,
                   ),
                 ),
               ),
             ),
             FilledButton.tonalIcon(
               key: const ValueKey('own-add'),
-              onPressed: widget.canAdd ? widget.onAdd : null,
+              onPressed: canAdd ? onAdd : null,
               icon: const Icon(Icons.add),
               label: Text(l10n.add_instrument),
             ),

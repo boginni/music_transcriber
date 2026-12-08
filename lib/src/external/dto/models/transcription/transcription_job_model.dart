@@ -1,10 +1,11 @@
-import '../../../../domain/dto/entities/transcription/label_mode.dart';
-import '../../../../domain/dto/entities/transcription/model_size.dart';
-import '../../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../../domain/dto/entities/transcription/label_mode_enum.dart';
+import '../../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../../../domain/dto/entities/transcription/transcription_job_entity.dart';
 
 import 'recording_model.dart';
 import 'transcription_engine_model.dart';
+import '../../../../domain/dto/entities/transcription/model_size_enum.dart';
 
 class TranscriptionJobModel extends TranscriptionJobEntity {
   const TranscriptionJobModel({
@@ -39,17 +40,17 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
           ? null
           : Duration(milliseconds: (duration * 1000).round()),
       engine: transcriptionEngineFromJson(json['engine']),
-      separation: SeparationMode.fromJson(
+      separation: SeparationModeEnum.fromJson(
         json['separation'],
         separated: json['separated'] as bool,
       ),
       fast: json['fast'] as bool? ?? false,
-      isolator: ModelSize.fromJson(json['isolator']),
-      muscriptor: MuscriptorSize.fromJson(json['muscriptor']),
+      isolator: ModelSizeEnum.fromJson(json['isolator']),
+      muscriptor: MuscriptorSizeEnum.fromJson(json['muscriptor']),
       labels: {
         for (final MapEntry(:key, :value)
             in (json['labels'] as Map? ?? const {}).entries)
-          key as String: LabelMode.fromJson(value),
+          key as String: LabelModeEnum.fromJson(value),
       },
       hints: (json['hints'] as List?)?.cast<String>() ?? const [],
       parts: (json['parts'] as List).cast<String>(),

@@ -1,4 +1,4 @@
-import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 import '../../../domain/failures/server_busy_failure.dart';
@@ -39,6 +39,9 @@ class AnalysisController {
       return;
     }
     final previous = store.state;
+    if (previous is! AnalysisStoreSetupState) {
+      store.state = AnalysisStoreState.loading();
+    }
 
     final result = await repository.getProject(projectId);
 
@@ -52,12 +55,12 @@ class AnalysisController {
       range: range,
       detector: switch (previous) {
         AnalysisStoreSetupState(:final detector) => detector,
-        _ => ModelSize.large,
+        _ => ModelSizeEnum.large,
       },
     );
   }
 
-  void setDetector(ModelSize detector) {
+  void setDetector(ModelSizeEnum detector) {
     final state = store.state;
     if (state is AnalysisStoreSetupState) {
       store.state = AnalysisStoreState.setup(

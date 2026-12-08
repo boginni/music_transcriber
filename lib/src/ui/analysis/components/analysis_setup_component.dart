@@ -2,7 +2,7 @@ import 'package:app_design_system/app_design_system.dart';
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../app/extensions/context_extensions.dart';
@@ -23,9 +23,9 @@ class AnalysisSetupComponent extends StatelessWidget {
   });
 
   final ClipEntity range;
-  final ModelSize detector;
+  final ModelSizeEnum detector;
   final List<AnalysisSummaryEntity> previous;
-  final ValueChanged<ModelSize> onDetector;
+  final ValueChanged<ModelSizeEnum> onDetector;
   final VoidCallback onStart;
   final ValueChanged<AnalysisSummaryEntity> onUse;
   final VoidCallback onBack;
@@ -50,12 +50,12 @@ class AnalysisSetupComponent extends StatelessWidget {
             const SizedBox(height: 16),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: LabeledDropdown<ModelSize>(
+              child: LabeledDropdown<ModelSizeEnum>(
                 key: const ValueKey('detector'),
                 label: l10n.detector,
                 tooltip: l10n.which_pe_a_frame_listens,
                 value: detector,
-                values: ModelSize.values,
+                values: ModelSizeEnum.values,
                 nameOf: (size) => size.detectorName(context),
                 onChanged: onDetector,
               ),

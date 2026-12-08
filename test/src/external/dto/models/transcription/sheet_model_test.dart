@@ -1,6 +1,6 @@
 import 'package:sheet_music/sheet_music.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/transcription_job_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +17,8 @@ void main() {
     () {
       final sheet = SheetModel.fromJson(sheetJson(), baseUrl: base);
 
-      expect(sheet.engine, TranscriptionEngine.muscriptor);
-      expect(sheet.separation, SeparationMode.instruments);
+      expect(sheet.engine, TranscriptionEngineEnum.muscriptor);
+      expect(sheet.separation, SeparationModeEnum.instruments);
       expect(sheet.detected.map((d) => d.name), ['Piano', 'Drums']);
       expect(sheet.timing.bpm, 120);
       expect(sheet.timing.secondsAt(0), -0.5);
@@ -44,11 +44,11 @@ void main() {
         [0, 1],
         [2],
       ]);
-      expect(score.staves[2].clef, ClefEntity.bass8vb);
+      expect(score.staves[2].clef, ClefEnum.bass8vb);
       final half = score.staves[0].measures[1][2];
       expect(half.start, 6);
       expect(half.end, 8);
-      expect(half.notes.first.tie, TieEntity.start);
+      expect(half.notes.first.tie, TieEnum.start);
       expect(half.notes.first.accidental, '#');
       expect(
         score.staves[0].measures[1][0].notes.single.tiedFromBefore,
@@ -76,9 +76,9 @@ void main() {
 
       expect(job.created.millisecondsSinceEpoch, 1700000000500);
       // Saved before separation modes: only says whether it was separated.
-      expect(job.separation, SeparationMode.none);
+      expect(job.separation, SeparationModeEnum.none);
       expect(job.duration, const Duration(milliseconds: 95500));
-      expect(job.engine, TranscriptionEngine.piano);
+      expect(job.engine, TranscriptionEngineEnum.piano);
       expect(job.fast, isFalse);
       expect(job.hints, isEmpty);
     },
@@ -141,7 +141,7 @@ void main() {
       expect(drums.percussion, isTrue);
       expect(drums.originalUrl, '$base/files/drums.wav');
       final staff = sheet.score.staves.last;
-      expect(staff.clef, ClefEntity.percussion);
+      expect(staff.clef, ClefEnum.percussion);
       final [kick, hat] = staff.measures.first.single.notes;
       expect((staff.position(kick), kick.cross), (1, false));
       expect((staff.position(hat), hat.cross), (9, true));

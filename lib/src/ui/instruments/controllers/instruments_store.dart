@@ -1,5 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
 import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
@@ -7,11 +8,17 @@ import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 
 class InstrumentsStore extends ChangeNotifier
     implements ValueListenable<InstrumentsStoreState> {
-  InstrumentsStoreState _state = InstrumentsStoreState.loading();
+  final filter = TextEditingController();
+
+  final ownName = TextEditingController();
+
+  final ownPrompt = TextEditingController();
+
+  InstrumentsStoreState _state = InstrumentsStoreState.initial();
 
   InstrumentsStoreState get state => _state;
 
@@ -22,10 +29,22 @@ class InstrumentsStore extends ChangeNotifier
 
   @override
   InstrumentsStoreState get value => _state;
+
+  bool get canAddOwn => ownPrompt.text.trim().isNotEmpty;
+
+  @override
+  void dispose() {
+    filter.dispose();
+    ownName.dispose();
+    ownPrompt.dispose();
+    super.dispose();
+  }
 }
 
 sealed class InstrumentsStoreState {
   const InstrumentsStoreState();
+
+  factory InstrumentsStoreState.initial() = InstrumentsStoreInitialState;
 
   factory InstrumentsStoreState.loading() = InstrumentsStoreLoadingState;
 
@@ -39,11 +58,14 @@ sealed class InstrumentsStoreState {
     required ProjectEntity project,
     required ClipEntity range,
     required InstrumentDetectionEntity detection,
-    required SeparationMode separation,
+    required SeparationModeEnum separation,
     required Set<String> chosen,
     required List<InstrumentHintEntity> presets,
-    String filter,
   }) = InstrumentsStoreSuccessState;
+}
+
+class InstrumentsStoreInitialState extends InstrumentsStoreState {
+  const InstrumentsStoreInitialState();
 }
 
 class InstrumentsStoreLoadingState extends InstrumentsStoreState {
@@ -68,19 +90,15 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
     required this.separation,
     required this.chosen,
     required this.presets,
-    this.filter = '',
     this.own = const [],
-    this.draftName = '',
-    this.draftPrompt = '',
     this.draftLabel,
   });
 
   final ProjectEntity project;
   final ClipEntity range;
   final InstrumentDetectionEntity detection;
-  final SeparationMode separation;
+  final SeparationModeEnum separation;
   final Set<String> chosen;
-  final String filter;
 
   // Every instrument MuScriptor knows (and drums): what an own part can be
   // transcribed as.
@@ -88,11 +106,9 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
 
   // Parts described by the user, isolated beside the chosen ones.
   final List<PartRequestEntity> own;
-  final String draftName;
-  final String draftPrompt;
   final String? draftLabel;
 
-  bool get isolating => separation == SeparationMode.instruments;
+  bool get isolating => separation == SeparationModeEnum.instruments;
 
   // Drums are isolated for playback only, so they matter only when
   // isolating.
@@ -103,8 +119,6 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
 
   bool get canContinue =>
       !isolating || chosen.any((id) => id != 'drums') || own.isNotEmpty;
-
-  bool get canAddOwn => draftPrompt.trim().isNotEmpty;
 
   List<InstrumentHintEntity> get labels => [
     for (final p in presets)
@@ -123,7 +137,7 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
     ];
   }
 
-  List<DetectedInstrumentEntity> get listed {
+  List<DetectedInstrumentEntity> listedFor(String filter) {
     final query = filter.trim().toLowerCase();
     return [
       for (final i in detection.instruments)
@@ -140,12 +154,9 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
   }, fast: false);
 
   InstrumentsStoreSuccessState copyWith({
-    SeparationMode? separation,
+    SeparationModeEnum? separation,
     Set<String>? chosen,
-    String? filter,
     List<PartRequestEntity>? own,
-    String? draftName,
-    String? draftPrompt,
     String? Function()? draftLabel,
   }) {
     return InstrumentsStoreSuccessState(
@@ -155,10 +166,7 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
       presets: presets,
       separation: separation ?? this.separation,
       chosen: chosen ?? this.chosen,
-      filter: filter ?? this.filter,
       own: own ?? this.own,
-      draftName: draftName ?? this.draftName,
-      draftPrompt: draftPrompt ?? this.draftPrompt,
       draftLabel: draftLabel == null ? this.draftLabel : draftLabel(),
     );
   }

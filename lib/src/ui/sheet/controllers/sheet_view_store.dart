@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
 
+import 'note_naming_enum.dart';
+import 'sheet_panel_enum.dart';
+import 'sheet_width_enum.dart';
+
 class SheetViewStore extends ChangeNotifier
     implements ValueListenable<SheetViewStoreState> {
   SheetViewStoreState _state = const SheetViewStoreState();
@@ -15,29 +19,15 @@ class SheetViewStore extends ChangeNotifier
   SheetViewStoreState get value => _state;
 }
 
-enum SheetPanel { instruments, cleanup, info }
-
-enum NoteNaming { letters, solfege }
-
-enum SheetWidth {
-  normal(1100),
-  wide(1700),
-  full(double.infinity);
-
-  const SheetWidth(this.maxWidth);
-
-  final double maxWidth;
-}
-
 final class SheetViewStoreState {
   const SheetViewStoreState({
-    this.panel = SheetPanel.instruments,
+    this.panel = SheetPanelEnum.instruments,
     this.noteNames = false,
-    this.naming = NoteNaming.letters,
+    this.naming = NoteNamingEnum.letters,
     this.zoomIndex = defaultZoomIndex,
     this.follow = true,
     this.horizontal = false,
-    this.width = SheetWidth.normal,
+    this.width = SheetWidthEnum.normal,
     this.hideMuted = false,
     this.hideDisabled = false,
     this.hiddenParts = const {},
@@ -53,13 +43,13 @@ final class SheetViewStoreState {
   static const zooms = [0.6, 0.75, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
   static const defaultZoomIndex = 3;
 
-  final SheetPanel? panel;
+  final SheetPanelEnum? panel;
   final bool noteNames;
-  final NoteNaming naming;
+  final NoteNamingEnum naming;
   final int zoomIndex;
   final bool follow;
   final bool horizontal;
-  final SheetWidth width;
+  final SheetWidthEnum width;
   final bool hideMuted;
   final bool hideDisabled;
   final Set<String> hiddenParts;
@@ -75,8 +65,8 @@ final class SheetViewStoreState {
 
   List<String>? get shownNoteNames => noteNames
       ? switch (naming) {
-          NoteNaming.letters => letterNames,
-          NoteNaming.solfege => solfegeNames,
+          NoteNamingEnum.letters => letterNames,
+          NoteNamingEnum.solfege => solfegeNames,
         }
       : null;
 
@@ -90,13 +80,13 @@ final class SheetViewStoreState {
   };
 
   SheetViewStoreState copyWith({
-    SheetPanel? Function()? panel,
+    SheetPanelEnum? Function()? panel,
     bool? noteNames,
-    NoteNaming? naming,
+    NoteNamingEnum? naming,
     int? zoomIndex,
     bool? follow,
     bool? horizontal,
-    SheetWidth? width,
+    SheetWidthEnum? width,
     bool? hideMuted,
     bool? hideDisabled,
     Set<String>? hiddenParts,

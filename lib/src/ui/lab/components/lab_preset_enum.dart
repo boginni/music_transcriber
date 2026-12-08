@@ -1,4 +1,4 @@
-enum LabPreset {
+enum LabPresetEnum {
   guitar([
     'distorted electric guitar',
     'heavy metal rhythm guitar',
@@ -17,7 +17,7 @@ enum LabPreset {
   violin(['violin', 'solo violin melody', 'bowed string instrument']),
   bass(['electric bass']);
 
-  const LabPreset(this.descriptions);
+  const LabPresetEnum(this.descriptions);
 
   final List<String> descriptions;
 }

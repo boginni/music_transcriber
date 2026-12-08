@@ -1,20 +1,21 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../domain/dto/entities/transcription/model_size.dart';
-import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 
-extension TranscriptionEngineL10n on TranscriptionEngine {
+extension TranscriptionEngineL10n on TranscriptionEngineEnum {
   String label(BuildContext context) => switch (this) {
-    TranscriptionEngine.muscriptor => context.l10n.muscriptor_any_instruments,
-    TranscriptionEngine.piano => context.l10n.piano_model_piano_only,
+    TranscriptionEngineEnum.muscriptor =>
+      context.l10n.muscriptor_any_instruments,
+    TranscriptionEngineEnum.piano => context.l10n.piano_model_piano_only,
   };
 
-  String transcriberName(BuildContext context, MuscriptorSize? size) =>
+  String transcriberName(BuildContext context, MuscriptorSizeEnum? size) =>
       switch (this) {
-        TranscriptionEngine.piano => context.l10n.piano_model,
-        TranscriptionEngine.muscriptor => context.l10n.muscriptor_x(
-          (size ?? MuscriptorSize.large).name,
+        TranscriptionEngineEnum.piano => context.l10n.piano_model,
+        TranscriptionEngineEnum.muscriptor => context.l10n.muscriptor_x(
+          (size ?? MuscriptorSizeEnum.large).name,
         ),
       };
 }

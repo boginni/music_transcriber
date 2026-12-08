@@ -1,13 +1,13 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 
 class AnalysisStore extends ChangeNotifier
     implements ValueListenable<AnalysisStoreState> {
-  AnalysisStoreState _state = AnalysisStoreState.loading();
+  AnalysisStoreState _state = AnalysisStoreState.initial();
 
   AnalysisStoreState get state => _state;
 
@@ -23,6 +23,8 @@ class AnalysisStore extends ChangeNotifier
 sealed class AnalysisStoreState {
   const AnalysisStoreState();
 
+  factory AnalysisStoreState.initial() = AnalysisStoreInitialState;
+
   factory AnalysisStoreState.loading() = AnalysisStoreLoadingState;
 
   factory AnalysisStoreState.invalidParams() = AnalysisStoreInvalidParamsState;
@@ -33,7 +35,7 @@ sealed class AnalysisStoreState {
   factory AnalysisStoreState.setup({
     required ProjectEntity project,
     required ClipEntity range,
-    required ModelSize detector,
+    required ModelSizeEnum detector,
   }) = AnalysisStoreSetupState;
 
   factory AnalysisStoreState.detecting(
@@ -46,6 +48,10 @@ sealed class AnalysisStoreState {
     required String task,
     bool cancelling,
   }) = AnalysisStoreBusyState;
+}
+
+class AnalysisStoreInitialState extends AnalysisStoreState {
+  const AnalysisStoreInitialState();
 }
 
 class AnalysisStoreLoadingState extends AnalysisStoreState {
@@ -71,7 +77,7 @@ class AnalysisStoreSetupState extends AnalysisStoreState {
 
   final ProjectEntity project;
   final ClipEntity range;
-  final ModelSize detector;
+  final ModelSizeEnum detector;
 
   List<AnalysisSummaryEntity> get previous => project.analysesOfRange(range);
 }

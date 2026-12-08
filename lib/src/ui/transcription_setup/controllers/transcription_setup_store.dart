@@ -2,18 +2,19 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
+import '../../../domain/dto/entities/transcription/label_mode_enum.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
+import '../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
-import '../../../domain/dto/entities/transcription/label_mode.dart';
-import '../../../domain/dto/entities/transcription/model_size.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
-import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 
 class TranscriptionSetupStore extends ChangeNotifier
     implements ValueListenable<TranscriptionSetupStoreState> {
-  TranscriptionSetupStoreState _state = TranscriptionSetupStoreState.loading();
+  TranscriptionSetupStoreState _state = TranscriptionSetupStoreState.initial();
 
   TranscriptionSetupStoreState get state => _state;
 
@@ -29,6 +30,9 @@ class TranscriptionSetupStore extends ChangeNotifier
 sealed class TranscriptionSetupStoreState {
   const TranscriptionSetupStoreState();
 
+  factory TranscriptionSetupStoreState.initial() =
+      TranscriptionSetupStoreInitialState;
+
   factory TranscriptionSetupStoreState.loading() =
       TranscriptionSetupStoreLoadingState;
 
@@ -41,7 +45,7 @@ sealed class TranscriptionSetupStoreState {
   factory TranscriptionSetupStoreState.setup({
     required ProjectEntity project,
     required ClipEntity range,
-    required SeparationMode separation,
+    required SeparationModeEnum separation,
     required List<DetectedInstrumentEntity> instruments,
     required String? analysisId,
     List<PartRequestEntity> ownParts,
@@ -57,6 +61,10 @@ sealed class TranscriptionSetupStoreState {
     required String task,
     bool cancelling,
   }) = TranscriptionSetupStoreBusyState;
+}
+
+class TranscriptionSetupStoreInitialState extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreInitialState();
 }
 
 class TranscriptionSetupStoreLoadingState extends TranscriptionSetupStoreState {
@@ -82,32 +90,32 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
     required this.instruments,
     required this.analysisId,
     this.ownParts = const [],
-    this.engine = TranscriptionEngine.muscriptor,
-    this.muscriptor = MuscriptorSize.large,
-    this.isolator = ModelSize.large,
+    this.engine = TranscriptionEngineEnum.muscriptor,
+    this.muscriptor = MuscriptorSizeEnum.large,
+    this.isolator = ModelSizeEnum.large,
     this.fast = false,
-    this.defaultLabels = LabelMode.all,
+    this.defaultLabels = LabelModeEnum.all,
     this.labels = const {},
   });
 
   final ProjectEntity project;
   final ClipEntity range;
-  final SeparationMode separation;
+  final SeparationModeEnum separation;
   final List<DetectedInstrumentEntity> instruments;
   final String? analysisId;
 
   // The user's own parts among `instruments`.
   final List<PartRequestEntity> ownParts;
-  final TranscriptionEngine engine;
-  final MuscriptorSize muscriptor;
-  final ModelSize isolator;
+  final TranscriptionEngineEnum engine;
+  final MuscriptorSizeEnum muscriptor;
+  final ModelSizeEnum isolator;
   final bool fast;
-  final LabelMode defaultLabels;
-  final Map<String, LabelMode> labels;
+  final LabelModeEnum defaultLabels;
+  final Map<String, LabelModeEnum> labels;
 
-  bool get isolating => separation == SeparationMode.instruments;
+  bool get isolating => separation == SeparationModeEnum.instruments;
 
-  bool get usesMuscriptor => engine == TranscriptionEngine.muscriptor;
+  bool get usesMuscriptor => engine == TranscriptionEngineEnum.muscriptor;
 
   // Only MuScriptor is told instruments; the piano model hears notes.
   bool get labelling => isolating && usesMuscriptor;
@@ -116,7 +124,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
   bool transcribedAsAny(String id) =>
       ownParts.any((p) => p.id == id && p.label == null);
 
-  Map<String, LabelMode> get sentLabels => {
+  Map<String, LabelModeEnum> get sentLabels => {
     for (final i in instruments)
       if (!i.isDrums && !transcribedAsAny(i.id))
         i.id: labels[i.id] ?? defaultLabels,
@@ -141,12 +149,12 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
   }
 
   TranscriptionSetupStoreSetupState copyWith({
-    TranscriptionEngine? engine,
-    MuscriptorSize? muscriptor,
-    ModelSize? isolator,
+    TranscriptionEngineEnum? engine,
+    MuscriptorSizeEnum? muscriptor,
+    ModelSizeEnum? isolator,
     bool? fast,
-    LabelMode? defaultLabels,
-    Map<String, LabelMode>? labels,
+    LabelModeEnum? defaultLabels,
+    Map<String, LabelModeEnum>? labels,
   }) {
     return TranscriptionSetupStoreSetupState(
       project: project,

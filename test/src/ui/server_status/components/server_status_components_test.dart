@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/task_phase_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/task_stage_enum.dart';
 import 'package:music_transcriber/src/ui/server_status/components/gpu_status_widget.dart';
 import 'package:music_transcriber/src/ui/server_status/components/server_busy_widget.dart';
 import 'package:music_transcriber/src/ui/server_status/components/server_task_progress_widget.dart';
@@ -41,7 +43,7 @@ void main() {
             gpu: _gpu,
             task: TaskProgressEntity(
               title: 'song',
-              stage: TaskStage.isolate,
+              stage: TaskStageEnum.isolate,
               partName: 'Piano',
               step: 3,
               steps: 7,
@@ -55,13 +57,13 @@ void main() {
               ),
               phases: [
                 TaskPhaseEntity(
-                  phase: TaskPhase.isolate,
+                  phase: TaskPhaseEnum.isolate,
                   done: 1,
                   total: 3,
                   fraction: 0.4,
                 ),
                 TaskPhaseEntity(
-                  phase: TaskPhase.transcribe,
+                  phase: TaskPhaseEnum.transcribe,
                   done: 0,
                   total: 3,
                   fraction: 0,
@@ -106,7 +108,7 @@ void main() {
           status: const ServerStatusEntity(
             task: TaskProgressEntity(
               title: 'song',
-              stage: TaskStage.isolate,
+              stage: TaskStageEnum.isolate,
               partName: 'Piano',
               loadingModel: 'SAM Audio (instrument isolator)',
               step: 2,
@@ -170,7 +172,7 @@ void main() {
         gpu: _gpu,
         task: TaskProgressEntity(
           title: 'Reanimate',
-          stage: TaskStage.transcribe,
+          stage: TaskStageEnum.transcribe,
           step: 2,
           steps: 4,
           fraction: 0.5,

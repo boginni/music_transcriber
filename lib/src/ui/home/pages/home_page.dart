@@ -128,7 +128,7 @@ class _HomePageState extends State<HomePage> {
                         formKey: store.formKey,
                         urlController: store.urlController,
                         onShortenUrl: () {
-                          store.state = HomeStoreState.success();
+                          store.state = HomeStoreState.initial();
                           WidgetsBinding.instance.addPostFrameCallback(
                             (timeStamp) {
                               onShortenUrl();
@@ -138,7 +138,7 @@ class _HomePageState extends State<HomePage> {
                         validator: urlValidator,
                         failureErrorText: failureToString(failure),
                       ),
-                    HomeStoreSuccessState() => HomeHeaderComponent(
+                    HomeStoreInitialState() => HomeHeaderComponent(
                       formKey: store.formKey,
                       urlController: store.urlController,
                       onShortenUrl: onShortenUrl,

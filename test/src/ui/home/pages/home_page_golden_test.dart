@@ -46,7 +46,7 @@ void main() async {
     //     shortenHistoryStore = ShortenHistoryStore();
     //     homeStore = HomeStore();
     //
-    //     homeStore.state = HomeStoreState.success();
+    //     homeStore.state = HomeStoreState.initial();
     //
     //     shortenHistoryStore.state = ShortenHistoryStoreState.success([
     //       const ShortenedUrlEntity(
@@ -131,7 +131,7 @@ void main() async {
         //   () => shortenUrlRepositoryMock.getRecentlyShortenedUrls(),
         // ).called(1);
 
-        expect(homeStore.state, isA<HomeStoreSuccessState>());
+        expect(homeStore.state, isA<HomeStoreInitialState>());
       },
     );
   });

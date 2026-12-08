@@ -1,9 +1,10 @@
-import 'package:music_transcriber/src/domain/dto/entities/transcription/server_status_entity.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/task_phase_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/task_stage_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/instrument_detection_model.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/server_status_model.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/transcription_job_model.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('given a detection then instruments and estimate are parsed', () {
@@ -73,13 +74,13 @@ void main() {
     });
 
     expect(status.gpu!.memoryFraction, 0.25);
-    expect(status.task!.stage, TaskStage.transcribe);
+    expect(status.task!.stage, TaskStageEnum.transcribe);
     expect(status.task!.partName, 'Piano');
     expect(status.task!.remaining, const Duration(seconds: 20));
     expect(status.task!.loadingModel, 'MuScriptor');
     expect(status.task!.phases.map((p) => (p.phase, p.done, p.fraction)), [
-      (TaskPhase.isolate, 2, 1.0),
-      (TaskPhase.transcribe, 0, 0.2),
+      (TaskPhaseEnum.isolate, 2, 1.0),
+      (TaskPhaseEnum.transcribe, 0, 0.2),
     ]);
   });
 
@@ -105,7 +106,7 @@ void main() {
         'parts': ['acoustic_piano'],
       });
 
-      expect(job.engine, TranscriptionEngine.muscriptor);
+      expect(job.engine, TranscriptionEngineEnum.muscriptor);
       expect(job.parts, ['acoustic_piano']);
     },
   );

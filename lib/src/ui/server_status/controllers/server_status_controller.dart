@@ -8,11 +8,7 @@ class ServerStatusController {
   const ServerStatusController(this.repository, {required this.store});
 
   void connect() {
-    repository.watchStatus(
-      (status) => store.state = status == null
-          ? ServerStatusStoreState.offline()
-          : ServerStatusStoreState.online(status),
-    );
+    repository.watchStatus((status) => store.status = status);
   }
 
   void disconnect() => repository.stopWatchingStatus();

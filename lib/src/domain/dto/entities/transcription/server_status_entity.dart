@@ -1,3 +1,6 @@
+import 'task_phase_enum.dart';
+import 'task_stage_enum.dart';
+
 class ServerStatusEntity {
   // null: no NVIDIA driver to ask.
   final GpuStatusEntity? gpu;
@@ -31,30 +34,8 @@ class GpuStatusEntity {
   double get memoryFraction => totalMb == 0 ? 0 : usedMb / totalMb;
 }
 
-enum TaskStage {
-  decode,
-  beats,
-  detect,
-  isolate,
-  verify,
-  separate,
-  transcribe,
-  sheet,
-  unknown;
-
-  static TaskStage fromJson(Object? value) => TaskStage.values.firstWhere(
-    (s) => s.name == value,
-    orElse: () => TaskStage.unknown,
-  );
-}
-
-enum TaskPhase {
-  isolate,
-  transcribe,
-}
-
 class TaskPhaseEntity {
-  final TaskPhase phase;
+  final TaskPhaseEnum phase;
 
   final int done;
   final int total;
@@ -71,7 +52,7 @@ class TaskPhaseEntity {
 
 class TaskProgressEntity {
   final String title;
-  final TaskStage stage;
+  final TaskStageEnum stage;
 
   final String? loadingModel;
 

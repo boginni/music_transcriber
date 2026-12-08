@@ -12,6 +12,7 @@ class EditHistoryBarComponent extends StatelessWidget {
     required this.history,
     required this.steps,
     required this.enabled,
+    required this.settingValue,
     required this.onStep,
     required this.onRestore,
     required this.onUndo,
@@ -21,6 +22,7 @@ class EditHistoryBarComponent extends StatelessWidget {
   final HistoryEntity history;
   final List<StepEntity> steps;
   final bool enabled;
+  final ValueNotifier<double> settingValue;
 
   final void Function(String id, double? value) onStep;
   final ValueChanged<int> onRestore;
@@ -31,9 +33,14 @@ class EditHistoryBarComponent extends StatelessWidget {
     if (setting == null) {
       return onStep(step.id, null);
     }
+    settingValue.value = setting.defaultValue;
     final value = await showDialog<double>(
       context: context,
-      builder: (context) => StepSettingDialog(step: step, setting: setting),
+      builder: (context) => StepSettingDialog(
+        step: step,
+        setting: setting,
+        value: settingValue,
+      ),
     );
     if (value != null) {
       onStep(step.id, value);
@@ -123,64 +130,62 @@ String stepSettingValue(BuildContext context, StepEntity step, double value) {
   };
 }
 
-class StepSettingDialog extends StatefulWidget {
+class StepSettingDialog extends StatelessWidget {
   const StepSettingDialog({
     super.key,
     required this.step,
     required this.setting,
+    required this.value,
   });
 
   final StepEntity step;
   final StepSettingEntity setting;
-
-  @override
-  State<StepSettingDialog> createState() => _StepSettingDialogState();
-}
-
-class _StepSettingDialogState extends State<StepSettingDialog> {
-  late double _value = widget.setting.defaultValue;
+  final ValueNotifier<double> value;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final s = widget.setting;
-    return AlertDialog(
-      title: Text(stepName(context, widget.step.id, widget.step.name)),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .start,
-          children: [
-            Text(stepDescription(context, widget.step)),
-            const SizedBox(height: 16),
-            Text(
-              stepSettingValue(context, widget.step, _value),
-              key: const ValueKey('step-setting-value'),
-              style: context.textTheme.titleMedium,
-            ),
-            Slider(
-              key: const ValueKey('step-setting'),
-              value: _value,
-              min: s.min,
-              max: s.max,
-              divisions: s.divisions,
-              onChanged: (v) => setState(() => _value = v),
-            ),
-          ],
+    final s = setting;
+    return ValueListenableBuilder(
+      valueListenable: value,
+      builder: (context, current, child) => AlertDialog(
+        title: Text(stepName(context, step.id, step.name)),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: .min,
+            crossAxisAlignment: .start,
+            children: [
+              Text(stepDescription(context, step)),
+              const SizedBox(height: 16),
+              Text(
+                stepSettingValue(context, step, current),
+                key: const ValueKey('step-setting-value'),
+                style: context.textTheme.titleMedium,
+              ),
+              Slider(
+                key: const ValueKey('step-setting'),
+                value: current,
+                min: s.min,
+                max: s.max,
+                divisions: s.divisions,
+                onChanged: (v) => value.value = v,
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            key: const ValueKey('step-run'),
+            onPressed: () => Navigator.of(context).pop(current),
+            child: Text(l10n.run),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.cancel),
-        ),
-        FilledButton(
-          key: const ValueKey('step-run'),
-          onPressed: () => Navigator.of(context).pop(_value),
-          child: Text(l10n.run),
-        ),
-      ],
     );
   }
 }

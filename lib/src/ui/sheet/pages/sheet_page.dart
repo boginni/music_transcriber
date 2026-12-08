@@ -22,6 +22,7 @@ import '../components/sheet_loading_component.dart';
 import '../components/sheet_parts_component.dart';
 import '../components/sheet_view_bar_component.dart';
 import '../controllers/sheet_controller.dart';
+import '../controllers/sheet_panel_enum.dart';
 import '../controllers/sheet_store.dart';
 import '../controllers/sheet_view_store.dart';
 
@@ -137,7 +138,9 @@ class _SheetPageState extends State<SheetPage> {
               leading: IconButton(
                 key: const ValueKey('to-project'),
                 tooltip: l10n.project,
-                onPressed: state is SheetStoreLoadingState
+                onPressed:
+                    state is SheetStoreInitialState ||
+                        state is SheetStoreLoadingState
                     ? null
                     : () => onBack(state),
                 icon: const Icon(Icons.arrow_back),
@@ -161,6 +164,7 @@ class _SheetPageState extends State<SheetPage> {
               ],
             ),
             body: switch (state) {
+              SheetStoreInitialState() => const Offstage(),
               SheetStoreLoadingState() => const SheetLoadingComponent(),
               SheetStoreInvalidParamsState() => SheetFailureComponent(
                 message: l10n.this_link_is_not_valid,
@@ -260,9 +264,9 @@ class _SheetPageState extends State<SheetPage> {
     );
   }
 
-  Widget rail(SheetPanel? open) {
+  Widget rail(SheetPanelEnum? open) {
     final l10n = context.l10n;
-    const panels = SheetPanel.values;
+    const panels = SheetPanelEnum.values;
     return NavigationRail(
       selectedIndex: open == null ? null : panels.indexOf(open),
       labelType: NavigationRailLabelType.all,
@@ -270,17 +274,17 @@ class _SheetPageState extends State<SheetPage> {
       destinations: [
         for (final p in panels)
           switch (p) {
-            SheetPanel.instruments => NavigationRailDestination(
+            SheetPanelEnum.instruments => NavigationRailDestination(
               icon: const Icon(Icons.piano_outlined),
               selectedIcon: const Icon(Icons.piano),
               label: Text(l10n.instruments),
             ),
-            SheetPanel.cleanup => NavigationRailDestination(
+            SheetPanelEnum.cleanup => NavigationRailDestination(
               icon: const Icon(Icons.auto_fix_high_outlined),
               selectedIcon: const Icon(Icons.auto_fix_high),
               label: Text(l10n.post_processing),
             ),
-            SheetPanel.info => NavigationRailDestination(
+            SheetPanelEnum.info => NavigationRailDestination(
               icon: const Icon(Icons.info_outline),
               selectedIcon: const Icon(Icons.info),
               label: Text(l10n.info),
@@ -291,14 +295,14 @@ class _SheetPageState extends State<SheetPage> {
   }
 
   Widget panelContent(
-    SheetPanel panel,
+    SheetPanelEnum panel,
     SheetStoreReadyState ready,
     SheetViewStoreState view,
   ) {
     final sheet = ready.sheet;
     final history = sheet.history;
     return switch (panel) {
-      SheetPanel.instruments => ValueListenableBuilder(
+      SheetPanelEnum.instruments => ValueListenableBuilder(
         valueListenable: player.store,
         builder: (context, playback, child) => MixerComponent(
           tracks: playback.tracks,
@@ -320,7 +324,7 @@ class _SheetPageState extends State<SheetPage> {
           onTranscribeDrums: controller.transcribeDrums,
         ),
       ),
-      SheetPanel.cleanup => Column(
+      SheetPanelEnum.cleanup => Column(
         crossAxisAlignment: .stretch,
         spacing: 16,
         children: [
@@ -338,6 +342,7 @@ class _SheetPageState extends State<SheetPage> {
               history: history,
               steps: ready.steps,
               enabled: true,
+              settingValue: store.stepSetting,
               onStep: (id, value) => controller.runStep(id, value: value),
               onRestore: controller.restoreVersion,
               onUndo: controller.undo,
@@ -345,7 +350,7 @@ class _SheetPageState extends State<SheetPage> {
           ],
         ],
       ),
-      SheetPanel.info => SheetInfoComponent(
+      SheetPanelEnum.info => SheetInfoComponent(
         sheet: sheet,
         onOpenExternally: controller.listenExternally,
       ),

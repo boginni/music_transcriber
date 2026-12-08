@@ -1,5 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
+import '../dto/entities/lab/lab_cut_op_enum.dart';
 import '../dto/entities/lab/lab_entity.dart';
 import '../dto/params/lab/create_lab_experiment_params_entity.dart';
 
@@ -20,7 +21,7 @@ abstract interface class LabRepository {
     String id,
     List<String> descriptions, {
     String? parent,
-    LabCutOp op = LabCutOp.sam,
+    LabCutOpEnum op = LabCutOpEnum.sam,
   });
 
   // rating 1..5 (0: none); null leaves it (same for notes).

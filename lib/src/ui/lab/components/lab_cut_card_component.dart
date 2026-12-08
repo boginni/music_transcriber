@@ -1,8 +1,12 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/dto/entities/lab/lab_cut_op_enum.dart';
+import '../../../domain/dto/entities/lab/lab_cut_status_enum.dart';
 import '../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../app/extensions/context_extensions.dart';
+import '../controllers/lab_cut_notes_store.dart';
+import 'lab_derive_enum.dart';
 import 'lab_derive_menu_widget.dart';
 
 class LabCutCardComponent extends StatelessWidget {
@@ -13,6 +17,7 @@ class LabCutCardComponent extends StatelessWidget {
     required this.enabled,
     required this.onHear,
     required this.onRate,
+    required this.notes,
     required this.onNote,
     required this.onDelete,
     required this.onDerive,
@@ -26,12 +31,13 @@ class LabCutCardComponent extends StatelessWidget {
 
   final LabCutEntity? source;
 
-  final ValueChanged<LabDerive> onDerive;
+  final ValueChanged<LabDeriveEnum> onDerive;
 
   final bool heard;
   final bool enabled;
   final VoidCallback onHear;
   final ValueChanged<int> onRate;
+  final LabCutNotesStore notes;
   final ValueChanged<String> onNote;
   final VoidCallback onDelete;
 
@@ -39,7 +45,7 @@ class LabCutCardComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = context.colorScheme;
-    final done = cut.status == LabCutStatus.done;
+    final done = cut.status == LabCutStatusEnum.done;
     final card = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
@@ -70,7 +76,7 @@ class LabCutCardComponent extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    if (cut.op == LabCutOp.removeDrums)
+                    if (cut.op == LabCutOpEnum.removeDrums)
                       const Padding(
                         padding: .only(right: 6),
                         child: Icon(Icons.filter_alt_outlined, size: 18),
@@ -107,20 +113,20 @@ class LabCutCardComponent extends StatelessWidget {
                   ),
                 ),
                 switch (cut.status) {
-                  LabCutStatus.pending => Text(
+                  LabCutStatusEnum.pending => Text(
                     l10n.not_extracted_yet,
                     style: TextStyle(color: scheme.onSurfaceVariant),
                   ),
-                  LabCutStatus.failed => Text(
+                  LabCutStatusEnum.failed => Text(
                     l10n.failed_x(cut.error),
                     style: TextStyle(color: scheme.error),
                   ),
-                  LabCutStatus.done => _Metrics(cut: cut),
+                  LabCutStatusEnum.done => _Metrics(cut: cut),
                 },
                 if (done)
                   _NotesField(
                     key: ValueKey('notes-${cut.id}'),
-                    notes: cut.notes,
+                    notes: notes,
                     onNote: onNote,
                   ),
               ],
@@ -234,58 +240,30 @@ class _Metrics extends StatelessWidget {
   }
 }
 
-class _NotesField extends StatefulWidget {
+class _NotesField extends StatelessWidget {
   const _NotesField({super.key, required this.notes, required this.onNote});
 
-  final String notes;
+  final LabCutNotesStore notes;
   final ValueChanged<String> onNote;
 
   @override
-  State<_NotesField> createState() => _NotesFieldState();
-}
-
-class _NotesFieldState extends State<_NotesField> {
-  late final _text = TextEditingController(text: widget.notes);
-  final _focus = FocusNode();
-
-  @override
-  void initState() {
-    super.initState();
-    _focus.addListener(() {
-      if (!_focus.hasFocus) {
-        widget.onNote(_text.text);
-      }
-    });
-  }
-
-  @override
-  void didUpdateWidget(_NotesField old) {
-    super.didUpdateWidget(old);
-    if (!_focus.hasFocus && widget.notes != _text.text) {
-      _text.text = widget.notes;
-    }
-  }
-
-  @override
-  void dispose() {
-    _text.dispose();
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: _text,
-      focusNode: _focus,
-      minLines: 1,
-      maxLines: 4,
-      decoration: InputDecoration(
-        hintText: context.l10n.notes_what_you_hear_in_it,
-        isDense: true,
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: (focused) => focused ? null : onNote(notes.text.text),
+      child: TextField(
+        controller: notes.text,
+        focusNode: notes.focus,
+        minLines: 1,
+        maxLines: 4,
+        decoration: InputDecoration(
+          hintText: context.l10n.notes_what_you_hear_in_it,
+          isDense: true,
+        ),
+        onSubmitted: onNote,
+        onTapOutside: (_) => notes.focus.unfocus(),
       ),
-      onSubmitted: widget.onNote,
-      onTapOutside: (_) => _focus.unfocus(),
     );
   }
 }

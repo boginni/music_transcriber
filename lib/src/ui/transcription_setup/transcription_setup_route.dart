@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../app/app_dependencies.dart';
 import '../server_status/controllers/server_status_controller.dart';
 import '../server_status/controllers/server_status_store.dart';
@@ -22,7 +22,7 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
   @override
   bool hasValidParams(Map<String, String> params, {Object? extra}) {
     return (params['projectId']?.isNotEmpty ?? false) &&
-        SeparationMode.values.asNameMap().containsKey(params['separation']);
+        SeparationModeEnum.values.asNameMap().containsKey(params['separation']);
   }
 
   @override
@@ -38,7 +38,7 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
               start: Duration(milliseconds: start),
               end: Duration(milliseconds: end),
             ),
-      separation: SeparationMode.values.asNameMap()[params['separation']],
+      separation: SeparationModeEnum.values.asNameMap()[params['separation']],
       instrumentIds: [
         for (final id in (params['instruments'] ?? '').split(','))
           if (id.trim().isNotEmpty) id.trim(),
@@ -89,7 +89,7 @@ class TranscriptionSetupRoute extends AppRoute {
 
   final String? projectId;
   final ClipEntity? range;
-  final SeparationMode? separation;
+  final SeparationModeEnum? separation;
   final List<String> instrumentIds;
   final List<PartRequestEntity> ownParts;
   final String? analysisId;

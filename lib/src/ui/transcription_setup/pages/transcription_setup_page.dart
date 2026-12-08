@@ -100,6 +100,7 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
           ],
         ),
         body: switch (state) {
+          TranscriptionSetupStoreInitialState() => const Offstage(),
           TranscriptionSetupStoreLoadingState() =>
             const TranscriptionSetupLoadingComponent(),
           TranscriptionSetupStoreInvalidParamsState() =>

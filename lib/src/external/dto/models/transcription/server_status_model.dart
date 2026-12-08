@@ -1,4 +1,6 @@
 import '../../../../domain/dto/entities/transcription/server_status_entity.dart';
+import '../../../../domain/dto/entities/transcription/task_phase_enum.dart';
+import '../../../../domain/dto/entities/transcription/task_stage_enum.dart';
 
 class ServerStatusModel extends ServerStatusEntity {
   const ServerStatusModel({super.gpu, super.task});
@@ -21,7 +23,7 @@ class ServerStatusModel extends ServerStatusEntity {
           ? null
           : TaskProgressEntity(
               title: task['title'] as String,
-              stage: TaskStage.fromJson(task['stage']),
+              stage: TaskStageEnum.fromJson(task['stage']),
               partName: task['part_name'] as String?,
               loadingModel: task['loading'] as String?,
               model: switch (task['model']) {
@@ -37,7 +39,7 @@ class ServerStatusModel extends ServerStatusEntity {
                 for (final p
                     in (task['phases'] as List? ?? const [])
                         .cast<Map<String, dynamic>>())
-                  if (TaskPhase.values.asNameMap()[p['phase']]
+                  if (TaskPhaseEnum.values.asNameMap()[p['phase']]
                       case final phase?)
                     TaskPhaseEntity(
                       phase: phase,

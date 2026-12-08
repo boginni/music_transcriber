@@ -1,6 +1,6 @@
-import '../../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../../domain/dto/entities/transcription/model_size_enum.dart';
 import '../../../../domain/dto/entities/transcription/project_entity.dart';
-import '../../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import 'instrument_detection_model.dart';
 import 'transcription_job_model.dart';
 
@@ -112,9 +112,9 @@ class AnalysisSummaryModel extends AnalysisSummaryEntity {
       style: musicStyles[json['style']],
       recommended: recommended == null
           ? null
-          : SeparationMode.fromJson(recommended, separated: false),
+          : SeparationModeEnum.fromJson(recommended, separated: false),
       suggested: (json['suggested'] as List? ?? const []).cast<String>(),
-      detector: ModelSize.fromJson(json['detector']) ?? ModelSize.large,
+      detector: ModelSizeEnum.fromJson(json['detector']) ?? ModelSizeEnum.large,
     );
   }
 }

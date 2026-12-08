@@ -1,18 +1,18 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
 
-extension ModelSizeL10n on ModelSize {
+extension ModelSizeL10n on ModelSizeEnum {
   String detectorName(BuildContext context) => switch (this) {
-    ModelSize.large => context.l10n.pe_a_frame_large,
-    ModelSize.base => context.l10n.pe_a_frame_base,
-    ModelSize.small => context.l10n.pe_a_frame_small,
+    ModelSizeEnum.large => context.l10n.pe_a_frame_large,
+    ModelSizeEnum.base => context.l10n.pe_a_frame_base,
+    ModelSizeEnum.small => context.l10n.pe_a_frame_small,
   };
 
   String isolatorName(BuildContext context) => switch (this) {
-    ModelSize.large => context.l10n.sam_audio_large,
-    ModelSize.base => context.l10n.sam_audio_base,
-    ModelSize.small => context.l10n.sam_audio_small,
+    ModelSizeEnum.large => context.l10n.sam_audio_large,
+    ModelSizeEnum.base => context.l10n.sam_audio_base,
+    ModelSizeEnum.small => context.l10n.sam_audio_small,
   };
 }

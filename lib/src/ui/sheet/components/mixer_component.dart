@@ -1,11 +1,9 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:music_synth/music_synth.dart';
 
-import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
-import '../../../domain/dto/entities/transcription/synth_sound.dart';
-import '../../player/controllers/mix_track.dart';
+import '../../player/controllers/mix_track_ids.dart';
 import '../controllers/sheet_view_store.dart';
-import 'track_strip_widget.dart';
 
 class MixerComponent extends StatelessWidget {
   const MixerComponent({
@@ -26,9 +24,9 @@ class MixerComponent extends StatelessWidget {
     required this.onTranscribeDrums,
   });
 
-  final List<MixTrack> tracks;
-  final SynthSound sound;
-  final ValueChanged<SynthSound> onSound;
+  final List<MixTrackEntity> tracks;
+  final SynthSoundEnum sound;
+  final ValueChanged<SynthSoundEnum> onSound;
   final SheetViewStoreState view;
   final List<SynthInstrumentEntity> instruments;
   final Map<String, int> notes;
@@ -36,45 +34,71 @@ class MixerComponent extends StatelessWidget {
   final ValueChanged<bool> onHideMuted;
   final ValueChanged<bool> onHideDisabled;
   final void Function(String trackId, bool shown) onShow;
-  final void Function(String trackId, TrackSource source) onSource;
+  final void Function(String trackId, TrackSourceEnum source) onSource;
   final void Function(String trackId, double volume) onVolume;
   final void Function(String trackId, int program) onInstrument;
   final VoidCallback onTranscribeDrums;
 
-  bool? _shown(MixTrack track) =>
-      notes.containsKey(track.id) ? !view.hiddenParts.contains(track.id) : null;
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final shown = {
+      for (final id in notes.keys) id: !view.hiddenParts.contains(id),
+    };
     final listed = [
       for (final t in tracks)
-        if (!view.hideDisabled || TrackStripWidget.isEnabled(t, _shown(t))) t,
+        if (!view.hideDisabled || t.isOn(shown: shown[t.id])) t,
     ];
     final hidden = tracks.length - listed.length;
-    return Column(
-      crossAxisAlignment: .stretch,
-      spacing: 8,
-      children: [
-        Text(l10n.instrument_sounds),
-        SegmentedButton<SynthSound>(
-          key: const ValueKey('synth-sound'),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment(
-              value: SynthSound.soundFont,
-              label: Text(l10n.soundfont),
-              tooltip: l10n.recorded_instrument_samples,
+    return SynthMixerComponent(
+      tracks: listed,
+      sound: sound,
+      instruments: instruments,
+      texts: SynthMixerTextsEntity(
+        instrumentSounds: l10n.instrument_sounds,
+        soundFont: l10n.soundfont,
+        soundFontTooltip: l10n.recorded_instrument_samples,
+        simpleSynth: l10n.simple_synth,
+        simpleSynthTooltip: l10n.light_synthesized_tones,
+        off: l10n.off,
+        synth: l10n.synth,
+        synthTooltip: l10n.play_the_transcribed_notes,
+        original: l10n.original,
+        originalTooltip: l10n.play_the_real_recording,
+        instrument: l10n.instrument,
+        hideOnSheet: l10n.hide_on_the_sheet,
+        showOnSheet: l10n.show_on_the_sheet,
+        xNotes: l10n.x_notes,
+      ),
+      names: {
+        for (final t in tracks)
+          if (!t.hasSynth && t.id == MixTrackIds.mix)
+            t.id: l10n.full_recording
+          else if (!t.hasSynth && t.id == MixTrackIds.drums)
+            t.id: l10n.drums,
+      },
+      colors: partColors,
+      notes: notes,
+      shown: shown,
+      onShow: onShow,
+      actions: {
+        for (final t in tracks)
+          if (t.id == MixTrackIds.drums && !t.hasSynth)
+            t.id: Tooltip(
+              message: l10n.transcribe_the_separated_drums_into_notes,
+              child: TextButton.icon(
+                key: ValueKey('transcribe-${t.id}'),
+                onPressed: onTranscribeDrums,
+                icon: const Icon(Icons.music_note_outlined),
+                label: Text(l10n.write_the_drums),
+              ),
             ),
-            ButtonSegment(
-              value: SynthSound.simple,
-              label: Text(l10n.simple_synth),
-              tooltip: l10n.light_synthesized_tones,
-            ),
-          ],
-          selected: {sound},
-          onSelectionChanged: (s) => onSound(s.first),
-        ),
+      },
+      onSound: onSound,
+      onSource: onSource,
+      onVolume: onVolume,
+      onInstrument: onInstrument,
+      options: [
         SwitchListTile(
           key: const ValueKey('hide-muted'),
           contentPadding: .zero,
@@ -94,20 +118,6 @@ class MixerComponent extends StatelessWidget {
           value: view.hideDisabled,
           onChanged: onHideDisabled,
         ),
-        for (final t in listed)
-          TrackStripWidget(
-            key: ValueKey('strip-${t.id}'),
-            track: t,
-            color: partColors[t.id],
-            notes: notes[t.id],
-            shown: _shown(t),
-            onShow: (shown) => onShow(t.id, shown),
-            instruments: instruments,
-            onSource: (source) => onSource(t.id, source),
-            onVolume: (volume) => onVolume(t.id, volume),
-            onInstrument: (program) => onInstrument(t.id, program),
-            onTranscribe: t.id == MixTrack.drumsId ? onTranscribeDrums : null,
-          ),
       ],
     );
   }

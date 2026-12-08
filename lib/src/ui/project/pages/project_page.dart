@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../analysis/analysis_route.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../instruments/instruments_route.dart';
@@ -113,7 +113,7 @@ class _ProjectPageState extends State<ProjectPage> {
       TranscriptionSetupRoute(
         projectId: project.id,
         range: range,
-        separation: SeparationMode.none,
+        separation: SeparationModeEnum.none,
       ),
     );
   }
@@ -123,7 +123,7 @@ class _ProjectPageState extends State<ProjectPage> {
       TranscriptionSetupRoute(
         projectId: project.id,
         range: range,
-        separation: SeparationMode.stems,
+        separation: SeparationModeEnum.stems,
       ),
     );
   }
@@ -178,6 +178,7 @@ class _ProjectPageState extends State<ProjectPage> {
               ],
             ),
             body: switch (state) {
+              ProjectStoreInitialState() => const Offstage(),
               ProjectStoreLoadingState() => const ProjectLoadingComponent(),
               ProjectStoreInvalidParamsState() => ProjectFailureComponent(
                 message: l10n.this_link_is_not_valid,

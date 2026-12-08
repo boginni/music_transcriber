@@ -2,6 +2,7 @@ import 'package:app_assets/app_assets.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
+import 'package:music_synth/music_synth.dart';
 
 import '../../domain/environment.dart';
 import '../../domain/repositories/audio_repository.dart';
@@ -11,16 +12,12 @@ import '../../domain/repositories/server_process_repository.dart';
 import '../../domain/repositories/server_repository.dart';
 import '../../domain/repositories/shorten_url_repository.dart';
 import '../../domain/repositories/transcription_repository.dart';
-import '../../external/datasources/audio_output_datasource.dart';
 import '../../external/datasources/device_runtime_datasource.dart';
 import '../../external/datasources/lab_datasource.dart';
-import '../../external/datasources/playback_datasource.dart';
 import '../../external/datasources/recording_datasource.dart';
 import '../../external/datasources/server_datasource.dart';
 import '../../external/datasources/server_process_datasource.dart';
 import '../../external/datasources/shorten_url_datasource.dart';
-import '../../external/datasources/soundfont_datasource.dart';
-import '../../external/datasources/wavetable_synth_datasource.dart';
 import '../../external/datasources/transcription_datasource.dart';
 import '../../external/interceptors/dio_failure_handling_interceptor.dart';
 import '../../external/provider/shorten_url_history_provider.dart';
@@ -127,18 +124,19 @@ class AppDependencies {
     // --
 
     i.registerFactory(() => RecordingDatasource(transcriberDio));
+    // One SoundFont worker for the whole app: it parses the SoundFont once.
     i.registerLazySingleton(
-      () => SoundFontDatasource(
-        rootBundle,
-        soundFontKey: AppAssetsResources.fluidR3GmSf2,
+      () => SoundFontSynth(
+        loadSoundFont: () => rootBundle.load(AppAssetsResources.fluidR3GmSf2),
       ),
     );
-    i.registerFactory(() => const WavetableSynthDatasource());
-    i.registerFactory(() => const AudioOutputDatasource());
-    i.registerFactory(() => PlaybackDatasource(i.get()));
+    i.registerFactory(
+      () => MusicSynth(i.get<SoundFontSynth>(), const SimpleSynth()),
+    );
+    i.registerFactory(() => PcmPlayer(const PipeWireAudioOutput()));
 
     i.registerFactory<AudioRepository>(
-      () => AudioRepositoryImpl(i.get(), i.get(), i.get(), i.get()),
+      () => AudioRepositoryImpl(i.get(), i.get(), i.get()),
     );
 
     // --

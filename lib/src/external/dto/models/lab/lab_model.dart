@@ -1,5 +1,7 @@
+import '../../../../domain/dto/entities/lab/lab_cut_op_enum.dart';
+import '../../../../domain/dto/entities/lab/lab_cut_status_enum.dart';
 import '../../../../domain/dto/entities/lab/lab_entity.dart';
-import '../../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../../domain/dto/entities/transcription/model_size_enum.dart';
 
 Duration _seconds(Object? v) =>
     Duration(microseconds: ((v! as num) * 1e6).round());
@@ -25,7 +27,8 @@ class LabExperimentSummaryModel extends LabExperimentSummaryEntity {
         projectTitle: json['project_title'] as String,
         start: _seconds(json['start']),
         end: _seconds(json['end']),
-        isolator: ModelSize.fromJson(json['isolator']) ?? ModelSize.large,
+        isolator:
+            ModelSizeEnum.fromJson(json['isolator']) ?? ModelSizeEnum.large,
         created: DateTime.fromMillisecondsSinceEpoch(
           ((json['created'] as num) * 1000).round(),
         ),
@@ -58,7 +61,7 @@ class LabExperimentModel extends LabExperimentEntity {
     projectTitle: json['project_title'] as String,
     start: _seconds(json['start']),
     end: _seconds(json['end']),
-    isolator: ModelSize.fromJson(json['isolator']) ?? ModelSize.large,
+    isolator: ModelSizeEnum.fromJson(json['isolator']) ?? ModelSizeEnum.large,
     clipUrl: '$baseUrl${json['clip_url']}',
     cuts: [
       for (final c in (json['cuts'] as List).cast<Map<String, dynamic>>())
@@ -72,9 +75,9 @@ class LabExperimentModel extends LabExperimentEntity {
     return LabCutEntity(
       id: c['id'] as String,
       description: c['description'] as String,
-      status: LabCutStatus.fromJson(c['status']),
+      status: LabCutStatusEnum.fromJson(c['status']),
       parent: c['parent'] as String?,
-      op: LabCutOp.fromJson(c['op']),
+      op: LabCutOpEnum.fromJson(c['op']),
       error: c['error'] as String? ?? '',
       rating: c['rating'] as int? ?? 0,
       notes: c['notes'] as String? ?? '',

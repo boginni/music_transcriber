@@ -1,13 +1,11 @@
+import 'package:music_synth/music_synth.dart';
 import 'dart:math' as math;
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sheet_music/sheet_music.dart';
 
-import '../../../domain/dto/entities/transcription/synth_instrument_entity.dart';
-import '../../../domain/dto/entities/transcription/synth_sound.dart';
 import '../../../domain/repositories/audio_repository.dart';
-import 'mix_track.dart';
 
 class PlayerStore extends ChangeNotifier
     implements ValueListenable<PlayerStoreState>, ScorePlayhead {
@@ -39,9 +37,9 @@ sealed class PlayerStoreState {
   factory PlayerStoreState.empty() = PlayerStoreEmptyState;
 
   factory PlayerStoreState.loaded({
-    required List<MixTrack> tracks,
+    required List<MixTrackEntity> tracks,
     List<SynthInstrumentEntity> instruments,
-    SynthSound sound,
+    SynthSoundEnum sound,
     bool playing,
     int positionFrame,
     double speed,
@@ -52,11 +50,11 @@ sealed class PlayerStoreState {
 
   static const rate = AudioRepository.sampleRate;
 
-  List<MixTrack> get tracks;
+  List<MixTrackEntity> get tracks;
 
   List<SynthInstrumentEntity> get instruments;
 
-  SynthSound get sound;
+  SynthSoundEnum get sound;
 
   bool get playing;
 
@@ -99,13 +97,13 @@ class PlayerStoreEmptyState extends PlayerStoreState {
   const PlayerStoreEmptyState();
 
   @override
-  List<MixTrack> get tracks => const [];
+  List<MixTrackEntity> get tracks => const [];
 
   @override
   List<SynthInstrumentEntity> get instruments => const [];
 
   @override
-  SynthSound get sound => SynthSound.soundFont;
+  SynthSoundEnum get sound => SynthSoundEnum.soundFont;
 
   @override
   bool get playing => false;
@@ -130,7 +128,7 @@ class PlayerStoreLoadedState extends PlayerStoreState {
   const PlayerStoreLoadedState({
     required this.tracks,
     this.instruments = const [],
-    this.sound = SynthSound.soundFont,
+    this.sound = SynthSoundEnum.soundFont,
     this.playing = false,
     this.positionFrame = 0,
     this.speed = 1,
@@ -140,13 +138,13 @@ class PlayerStoreLoadedState extends PlayerStoreState {
   });
 
   @override
-  final List<MixTrack> tracks;
+  final List<MixTrackEntity> tracks;
 
   @override
   final List<SynthInstrumentEntity> instruments;
 
   @override
-  final SynthSound sound;
+  final SynthSoundEnum sound;
 
   @override
   final bool playing;
@@ -169,15 +167,15 @@ class PlayerStoreLoadedState extends PlayerStoreState {
   int get lengthFrames => tracks
       .expand(
         (t) => t.pcm.entries
-            .where((e) => speed == 1 || e.key != TrackSource.original)
+            .where((e) => speed == 1 || e.key != TrackSourceEnum.original)
             .map((e) => e.value),
       )
       .fold(0, (m, p) => math.max(m, p.length ~/ 2));
 
   PlayerStoreLoadedState copyWith({
-    List<MixTrack>? tracks,
+    List<MixTrackEntity>? tracks,
     List<SynthInstrumentEntity>? instruments,
-    SynthSound? sound,
+    SynthSoundEnum? sound,
     bool? playing,
     int? positionFrame,
     double? speed,

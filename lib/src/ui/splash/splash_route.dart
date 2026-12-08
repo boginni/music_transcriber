@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../app/app_dependencies.dart';
 import 'splash_controller.dart';
 import 'splash_page.dart';
-import 'splash_store.dart';
 
 class SplashRouteConfig extends AppRouteConfig {
   static const basePath = 'splash';
@@ -26,8 +25,6 @@ class SplashRouteConfig extends AppRouteConfig {
 class SplashRoute extends AppRoute {
   SplashRoute();
 
-  late final store = SplashStore();
-
   @override
   String toPath() => Uri(
     path: '/${SplashRouteConfig.basePath}',
@@ -36,10 +33,7 @@ class SplashRoute extends AppRoute {
   @override
   Widget toScreen({Object? extra}) {
     return SplashPage(
-      controller: SplashController(
-        AppDependencies.get(),
-        store: store,
-      ),
+      controller: SplashController(AppDependencies.get()),
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import '../../../domain/dto/entities/transcription/label_mode.dart';
+import '../../../domain/dto/entities/transcription/label_mode_enum.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/label_mode_extensions.dart';
 
@@ -13,9 +13,9 @@ class LabelsDropdownWidget extends StatelessWidget {
     required this.onChanged,
   });
 
-  final LabelMode? value;
-  final LabelMode byDefault;
-  final ValueChanged<LabelMode?>? onChanged;
+  final LabelModeEnum? value;
+  final LabelModeEnum byDefault;
+  final ValueChanged<LabelModeEnum?>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +26,7 @@ class LabelsDropdownWidget extends StatelessWidget {
             fontWeight: FontWeight.w600,
           )
         : null;
-    return DropdownButton<LabelMode?>(
+    return DropdownButton<LabelModeEnum?>(
       value: value,
       isDense: true,
       isExpanded: true,
@@ -40,7 +40,7 @@ class LabelsDropdownWidget extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        for (final mode in LabelMode.values)
+        for (final mode in LabelModeEnum.values)
           if (mode != byDefault)
             DropdownMenuItem(
               value: mode,

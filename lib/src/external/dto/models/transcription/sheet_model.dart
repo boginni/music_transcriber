@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import '../../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
-import '../../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../../../domain/dto/entities/transcription/sheet_entity.dart';
 import 'history_model.dart';
 import 'recording_model.dart';
@@ -48,7 +48,7 @@ class SheetModel extends SheetEntity {
       clipId: json['clip_id'] as String?,
       analysisId: json['analysis'] as String?,
       engine: transcriptionEngineFromJson(json['engine']),
-      separation: SeparationMode.fromJson(
+      separation: SeparationModeEnum.fromJson(
         json['separation'],
         separated: json['separated'] as bool,
       ),

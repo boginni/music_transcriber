@@ -71,9 +71,9 @@ Each package is built to be **exported to another project as is**.
 
 ### Shared library (`../music_lib`)
 
-`sheet_music` (the score model, engraving and `ScoreView`) lives in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and is a path dependency here.
+`sheet_music` (the score model, engraving and `ScoreView`) and `music_synth` (SoundFont and simple synths, the instrument list, `MixTrackEntity` and `PcmMixer`, the mixer widgets, `PcmPlayer`) live in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and are path dependencies here. The app supplies the SoundFont (`app_assets`) to `SoundFontSynth`.
 - **Change it there, never by copying it into this repo.** Follow `../music_lib/CLAUDE.md`; it says how to check the other apps after an API change.
-- Music code that another app will use (note naming, the SoundFont player) moves there when a second app needs it. Suggest it; don't move it unasked.
+- Music code that another app will use (note naming next) moves there when a second app needs it. Suggest it; don't move it unasked.
 
 ## Required patterns
 
@@ -91,14 +91,18 @@ external/repositories/x_repository_impl.dart  try { return Result.success(await 
 
 ### UI feature
 Layout per feature: `ui/<feature>/<feature>_route.dart`, `controllers/`, `pages/`, `components/` (reference: `ui/history`, `ui/home`).
-- **States only where they mean different screens.** Loading, empty, failure and success each render a different component; there `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`HomeStore`, `ShortenHistoryStore`).
-  - When every "state" would render the same widget, the store has no state class.
-  - It holds its fields directly and notifies once per change (`ScoreViewStore`, `ScorePlaybackStore` in `packages/sheet_music`).
-  - Don't wrap one set of fields in a single-state class.
-- **The store holds all state** that affects what's shown (tabs, form values, toggles, expanded items, data). `StatefulWidget`s hold only framework plumbing (animation/scroll/text controllers, focus nodes) driven from store values, so any widget can be shown in any state by injecting a store.
-- **Controllers are `const`, stateless plain classes** (`HomeController`): only `final` injected dependencies (repositories positional, stores as `required` named, child controllers). No mutable fields, `late`, caches, flags, timers or subscriptions. They set `store.state` and nothing else UI-related.
+- A page with several screens has `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`ShortenHistoryStore`, `ProjectsStore`).
+- **A state is a screen, not a variant** (the Cubit pattern, without the package). Each state is one distinct thing the page shows, paired with its own component (`shorten_history_<state>_component.dart`): `initial`, `loading`, `empty`, `success`, `failure`, plus a domain state only when the page truly looks different (`invalidParams`; `detecting` and `busy` in `AnalysisStore`, which show the task progress and the server-busy screen). Data lives only in the state where it exists (`success(List<X> items)`), so nothing is `late` or nullable waiting for a load: "project is null" can't happen. Never split one screen into several states that build the same component with small changes (`successSaving`, `editing`, `loadingMore`): that difference is data inside the state (`cancelling`, a mode enum) or a nested store. Two states that build the same component are one state.
+- **A store with states always starts in `initial`** (`XStoreState _state = XStoreState.initial();`), the page before the controller has acted: an idle form, or a blank frame (`const Offstage()`) on a page that loads on open. Only the controller moves it on (`init()` → `loading` → `success` / `empty` / `failure`).
+- **Plain fields sit next to the states** (MobX-style observable fields with `notifyListeners`, without the package) for what exists whatever the state is: the selected tab, a filter, form controllers (`InstrumentsStore.filter`). A value that only exists once loaded goes in its state instead. A page or widget with a single screen has fields only, no sealed state, and notifies once per change (`ServerStatusStore`, `AppStore`; `ScoreViewStore` and `ScorePlaybackStore` in `sheet_music`): don't invent `initial` / `success` just to have a pair, and don't wrap one set of fields in a single-state class; add the sealed state when a second screen appears. A page with nothing to keep has no store (`SplashPage`).
+- **Constructors run no logic**, in any class (stores, controllers, routes, repositories, datasources, widgets, states): they only assign fields and create the objects the class owns in field initializers (a store's `TextEditingController`). No loading, I/O, subscriptions, listeners, `init()` calls, computation or branching (not even a `??` default computed from another argument); that starts in an explicit method (`controller.init()`, called by the page after the first frame). To rebuild on a store's text controller, listen to it where it's shown (`Listenable.merge([store, store.filter])`), not from the store's constructor. JSON parsing factories (`XModel.fromJson`) are parsing, not construction, and stay.
+- **The store holds all state** that affects what the user sees or submits: data, form values, tabs, toggles, the selected clip, and any controller (`TextEditingController`, `ScrollController`, `AnimationController`, `FocusNode`…) needed to restore the widget as the user left it. The store creates and disposes those controllers (`HomeStore.urlController`); pages, components and dialogs keep no variables of their own, so any widget can be shown in any state by injecting a store. Judge by effect, not by type: a text controller holds the user's input, so it is never "plumbing".
+- **A small widget may keep a controller that only animates what the store already says.** A button's expand `AnimationController` can live in the button, as long as `isExpanded` is in the store.
+- **Per-item state goes in nested stores.** A page store (or its success state) holds one small store per item, each with its own fields (`isExpanded`, a note being typed) and its controllers too when that matters (`LabCutNotesStore` per lab cut).
+- When unsure, ask.
+- **Controllers are `const`, stateless plain classes** (`HomeController`): only `final` injected dependencies (repositories positional, stores as `required` named, child controllers). No mutable fields, `late`, caches, flags, timers or subscriptions. They set the store's state and fields and nothing else UI-related.
 - On failure: `store.state = XStoreState.failure(result.failure); result.failure.throwError();`. Never swallow errors; the global handler reports them.
-- `XPage` is a `StatefulWidget` that calls `controller.init()` in a post-frame callback, then switches exhaustively over the state (`ValueListenableBuilder` / `ListenableBuilder`), one component per state (`shorten_history_<state>_component.dart`).
+- `XPage` is a `StatefulWidget` that calls `controller.init()` in a post-frame callback, then switches exhaustively over the state (`ValueListenableBuilder` / `ListenableBuilder`): one component per state, one state per component.
 - Widgets for one feature go in its `components/`; design-system ones in `packages/app_design_system`.
 - Naming: `XComponent` is a page section owned by that page (`HomeHeaderComponent`); `XWidget` is a small reusable piece. Role suffixes `_dialog`, `_tile`, `_modal`, `_builder` stay.
 
@@ -140,6 +144,7 @@ Layers, outside in; each calls only the ones below it (`server/README.md` has th
 
 - Follow `analysis_options.yaml` (relative imports, single quotes, trailing commas, `prefer_final_locals`, `unawaited_futures`, no `print`).
 - **No `///` doc comments, Python docstrings or explanatory comments**, except for something truly non-obvious (a model quirk, a measured threshold, a workaround).
+- Enum types end with `Enum` and live in a file named after them: `NoteNamingEnum` in `note_naming_enum.dart`. Generated code is exempt.
 - Small single-purpose classes; split rather than grow. Prefer `const` constructors and immutable state.
 
 ## Coupling and duplication

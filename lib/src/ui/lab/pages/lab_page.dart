@@ -9,6 +9,7 @@ import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../player/controllers/player_controller.dart';
 import '../components/add_descriptions_dialog.dart';
+import '../components/lab_derive_enum.dart';
 import '../components/lab_derive_menu_widget.dart';
 import '../components/lab_experiment_component.dart';
 import '../components/lab_experiments_component.dart';
@@ -36,8 +37,6 @@ class _LabPageState extends State<LabPage> {
 
   PlayerController get player => controller.playerController;
 
-  final keys = FocusNode(debugLabel: 'lab-keys');
-
   @override
   void initState() {
     super.initState();
@@ -52,28 +51,30 @@ class _LabPageState extends State<LabPage> {
 
   @override
   void dispose() {
-    keys.dispose();
     controller.dispose();
     super.dispose();
   }
 
   Future<void> onNew(LabStoreReadyState state) async {
+    controller.startNewExperiment(state.projects);
     final params = await showDialog<CreateLabExperimentParamsEntity>(
       context: context,
-      builder: (context) => NewExperimentDialog(projects: state.projects),
+      builder: (context) => NewExperimentDialog(store: store.newExperiment),
     );
     if (params != null) {
       await controller.create(params);
     }
   }
 
-  Future<void> onDerive(LabDerive how, LabCutEntity? source) async {
-    if (how == LabDerive.removeDrums) {
+  Future<void> onDerive(LabDeriveEnum how, LabCutEntity? source) async {
+    if (how == LabDeriveEnum.removeDrums) {
       return controller.removeDrums(parent: source?.id);
     }
+    controller.startAddingDescriptions();
     final lines = await showDialog<List<String>>(
       context: context,
       builder: (context) => AddDescriptionsDialog(
+        descriptions: store.addDescriptions,
         source: source == null ? null : labCutName(context, source),
       ),
     );
@@ -130,7 +131,7 @@ class _LabPageState extends State<LabPage> {
     return CallbackShortcuts(
       bindings: shortcuts,
       child: Focus(
-        focusNode: keys,
+        focusNode: store.keys,
         autofocus: true,
         child: ValueListenableBuilder(
           valueListenable: store,
@@ -152,6 +153,7 @@ class _LabPageState extends State<LabPage> {
               ],
             ),
             body: switch (state) {
+              LabStoreInitialState() => const Offstage(),
               LabStoreLoadingState() => const LabLoadingComponent(),
               LabStoreFailureState(:final failure) => LabFailureComponent(
                 message: failure.message(context),
@@ -218,6 +220,7 @@ class _LabPageState extends State<LabPage> {
       onDerive: onDerive,
       onHear: controller.hear,
       onRate: controller.rate,
+      notesOf: store.notesOf,
       onNote: controller.note,
       onDeleteCut: controller.deleteCut,
       onCancelRunning: controller.cancelRunning,

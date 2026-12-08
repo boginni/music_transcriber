@@ -1,11 +1,11 @@
-import '../../entities/transcription/model_size.dart';
+import '../../entities/transcription/model_size_enum.dart';
 
 class CreateLabExperimentParamsEntity {
   final String projectId;
   final Duration start;
   final Duration end;
   final String name;
-  final ModelSize isolator;
+  final ModelSizeEnum isolator;
   final List<String> descriptions;
 
   const CreateLabExperimentParamsEntity({

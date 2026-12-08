@@ -1,3 +1,4 @@
+import 'package:music_synth/music_synth.dart';
 import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
@@ -9,11 +10,13 @@ import '../../../domain/dto/params/transcription/transcription_params_entity.dar
 import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/device_runtime_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
-import '../../player/controllers/mix_track.dart';
 import '../../player/controllers/player_controller.dart';
 import '../../server_status/controllers/server_status_controller.dart';
+import 'note_naming_enum.dart';
+import 'sheet_panel_enum.dart';
 import 'sheet_store.dart';
 import 'sheet_view_store.dart';
+import 'sheet_width_enum.dart';
 
 class SheetController {
   final TranscriptionRepository repository;
@@ -51,6 +54,7 @@ class SheetController {
   void dispose() {
     playerController.dispose();
     statusController.disconnect();
+    store.dispose();
   }
 
   Future<void> load() async {
@@ -245,7 +249,7 @@ class SheetController {
     }
   }
 
-  Future<void> setSource(String trackId, TrackSource source) async {
+  Future<void> setSource(String trackId, TrackSourceEnum source) async {
     final change = playerController.setSource(trackId, source);
     _syncMuted();
     await change;
@@ -258,20 +262,20 @@ class SheetController {
     }
   }
 
-  void setPanel(SheetPanel? panel) => _updateView(
+  void setPanel(SheetPanelEnum? panel) => _updateView(
     (s) => s.copyWith(panel: () => panel == s.panel ? null : panel),
   );
 
   void setNoteNames(bool on) => _updateView((s) => s.copyWith(noteNames: on));
 
-  void setNaming(NoteNaming naming) =>
+  void setNaming(NoteNamingEnum naming) =>
       _updateView((s) => s.copyWith(naming: naming));
 
   void setFollow(bool on) => _updateView((s) => s.copyWith(follow: on));
 
   void setHorizontal(bool on) => _updateView((s) => s.copyWith(horizontal: on));
 
-  void setWidth(SheetWidth width) =>
+  void setWidth(SheetWidthEnum width) =>
       _updateView((s) => s.copyWith(width: width));
 
   void zoomIn() => _updateView((s) => s.copyWith(zoomIndex: s.zoomIndex + 1));
@@ -322,7 +326,12 @@ class SheetController {
     required List<StepEntity> steps,
     Duration? position,
   }) async {
-    store.state = SheetStoreState.ready(sheet, steps: steps);
+    store.state = SheetStoreState.ready(
+      sheet,
+      steps: steps,
+      selection: {for (final p in sheet.includedParts) p.id},
+      simplify: sheet.simplify,
+    );
     scoreController.load(
       sheet.score,
       sheet.timing,
@@ -336,7 +345,7 @@ class SheetController {
   void _syncMuted() {
     final muted = {
       for (final t in playerController.store.state.tracks)
-        if (t.source == TrackSource.off && t.hasSynth) t.id,
+        if (t.source == TrackSourceEnum.off && t.hasSynth) t.id,
     };
     _updateView((s) => s.copyWith(mutedParts: muted));
   }

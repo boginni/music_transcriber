@@ -44,7 +44,7 @@ class ScoreStaffModel extends ScoreStaffEntity {
       part: json['part'] as String,
       name: json['name'] as String,
       abbreviation: json['abbrev'] as String,
-      clef: ClefEntity.values.byName(json['clef'] as String),
+      clef: ClefEnum.values.byName(json['clef'] as String),
       measures: [
         for (final (bar, m) in (json['measures'] as List).indexed)
           [
@@ -106,10 +106,10 @@ class ScoreNoteModel extends ScoreNoteEntity {
       alter: json[2] as int,
       accidental: json[3] as String,
       tie: switch (json[4]) {
-        'start' => TieEntity.start,
-        'stop' => TieEntity.stop,
-        'continue' => TieEntity.continued,
-        _ => TieEntity.none,
+        'start' => TieEnum.start,
+        'stop' => TieEnum.stop,
+        'continue' => TieEnum.continued,
+        _ => TieEnum.none,
       },
       cross: json.length > 5 && json[5] == 'x',
     );

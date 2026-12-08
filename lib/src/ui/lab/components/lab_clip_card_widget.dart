@@ -2,6 +2,7 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/extensions/context_extensions.dart';
+import 'lab_derive_enum.dart';
 import 'lab_derive_menu_widget.dart';
 
 class LabClipCardWidget extends StatelessWidget {
@@ -16,7 +17,7 @@ class LabClipCardWidget extends StatelessWidget {
   final bool heard;
   final bool enabled;
   final VoidCallback onHear;
-  final ValueChanged<LabDerive> onDerive;
+  final ValueChanged<LabDeriveEnum> onDerive;
 
   @override
   Widget build(BuildContext context) {

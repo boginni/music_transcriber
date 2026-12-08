@@ -75,9 +75,9 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final player = controller.playerController;
-    return ValueListenableBuilder(
-      valueListenable: store,
-      builder: (context, state, child) => Scaffold(
+    return ListenableBuilder(
+      listenable: Listenable.merge([store, store.filter, store.ownPrompt]),
+      builder: (context, child) => Scaffold(
         appBar: AppBar(
           leading: IconButton(
             key: const ValueKey('to-project'),
@@ -85,12 +85,13 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
             onPressed: onBack,
             icon: const Icon(Icons.arrow_back),
           ),
-          title: Text(switch (state) {
+          title: Text(switch (store.state) {
             InstrumentsStoreSuccessState(:final project) => project.title,
             _ => l10n.choose_instruments,
           }),
         ),
-        body: switch (state) {
+        body: switch (store.state) {
+          InstrumentsStoreInitialState() => const Offstage(),
           InstrumentsStoreLoadingState() => const InstrumentsLoadingComponent(),
           InstrumentsStoreInvalidParamsState() => InstrumentsFailureComponent(
             message: l10n.this_link_is_not_valid,
@@ -117,16 +118,14 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
               ),
               onSeparation: controller.setSeparation,
               onChoose: (id, chosen) => controller.choose(id, chosen: chosen),
-              onFilter: controller.setFilter,
+              filter: store.filter,
               ownParts: OwnPartsComponent(
                 parts: success.own,
                 labels: success.labels,
-                draftName: success.draftName,
-                draftPrompt: success.draftPrompt,
+                name: store.ownName,
+                prompt: store.ownPrompt,
                 draftLabel: success.draftLabel,
-                canAdd: success.canAddOwn,
-                onName: controller.setDraftName,
-                onPrompt: controller.setDraftPrompt,
+                canAdd: store.canAddOwn,
                 onLabel: controller.setDraftLabel,
                 onAdd: controller.addOwnPart,
                 onRemove: controller.removeOwnPart,

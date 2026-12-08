@@ -1,29 +1,30 @@
-import 'dart:typed_data';
-
 import '../../entities/picked_file_entity.dart';
-import '../../entities/transcription/label_mode.dart';
+import '../../entities/transcription/label_mode_enum.dart';
+import '../../entities/transcription/model_size_enum.dart';
+import '../../entities/transcription/muscriptor_size_enum.dart';
 import '../../entities/transcription/part_request_entity.dart';
-import '../../entities/transcription/model_size.dart';
 import '../../entities/transcription/recording_entity.dart';
-import '../../entities/transcription/separation_mode.dart';
-import '../../entities/transcription/synth_sound.dart';
-import '../../entities/transcription/transcription_engine.dart';
+import '../../entities/transcription/separation_mode_enum.dart';
+import '../../entities/transcription/transcription_engine_enum.dart';
 
 // Whether instrument hints mean anything for these options: MuScriptor
 // hearing the raw recording looks for them, and instrument separation cuts
 // them out. Demucs stems are fixed.
-bool optionsUseHints(TranscriptionEngine engine, SeparationMode separation) {
+bool optionsUseHints(
+  TranscriptionEngineEnum engine,
+  SeparationModeEnum separation,
+) {
   return switch (separation) {
-    SeparationMode.instruments => true,
-    SeparationMode.none => engine == TranscriptionEngine.muscriptor,
-    SeparationMode.stems => false,
+    SeparationModeEnum.instruments => true,
+    SeparationModeEnum.none => engine == TranscriptionEngineEnum.muscriptor,
+    SeparationModeEnum.stems => false,
   };
 }
 
 class TranscriptionOptionsEntity {
-  final TranscriptionEngine engine;
+  final TranscriptionEngineEnum engine;
 
-  final SeparationMode separation;
+  final SeparationModeEnum separation;
   final bool simplify;
 
   // MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk edges.
@@ -31,35 +32,35 @@ class TranscriptionOptionsEntity {
 
   // Instrument ids the song contains (empty = detect them): MuScriptor on
   // the raw recording is told to look for them, and with
-  // SeparationMode.instruments they are the ones cut out.
+  // SeparationModeEnum.instruments they are the ones cut out.
   final List<String> hints;
 
-  final ModelSize isolator;
+  final ModelSizeEnum isolator;
 
-  // SeparationMode.instruments: how each instrument's cut is labelled
-  // to MuScriptor (missing: LabelMode.all).
-  final Map<String, LabelMode> labels;
+  // SeparationModeEnum.instruments: how each instrument's cut is labelled
+  // to MuScriptor (missing: LabelModeEnum.all).
+  final Map<String, LabelModeEnum> labels;
 
-  final MuscriptorSize muscriptor;
+  final MuscriptorSizeEnum muscriptor;
 
-  // SeparationMode.instruments: the user's own parts among `hints`.
+  // SeparationModeEnum.instruments: the user's own parts among `hints`.
   final List<PartRequestEntity> parts;
 
   const TranscriptionOptionsEntity({
-    this.engine = TranscriptionEngine.muscriptor,
-    this.separation = SeparationMode.instruments,
+    this.engine = TranscriptionEngineEnum.muscriptor,
+    this.separation = SeparationModeEnum.instruments,
     this.simplify = true,
     this.fast = false,
     this.hints = const [],
-    this.isolator = ModelSize.large,
+    this.isolator = ModelSizeEnum.large,
     this.labels = const {},
-    this.muscriptor = MuscriptorSize.large,
+    this.muscriptor = MuscriptorSizeEnum.large,
     this.parts = const [],
   });
 
   TranscriptionOptionsEntity withHints(
     List<String> hints, {
-    Map<String, LabelMode>? labels,
+    Map<String, LabelModeEnum>? labels,
     List<PartRequestEntity>? parts,
   }) => TranscriptionOptionsEntity(
     engine: engine,
@@ -91,12 +92,12 @@ class AnalyzeClipParamsEntity {
   final String projectId;
   final String clipId;
 
-  final ModelSize detector;
+  final ModelSizeEnum detector;
 
   const AnalyzeClipParamsEntity({
     required this.projectId,
     required this.clipId,
-    this.detector = ModelSize.large,
+    this.detector = ModelSizeEnum.large,
   });
 }
 
@@ -137,24 +138,5 @@ class SetInstrumentParamsEntity {
     required this.jobId,
     required this.partId,
     required this.program,
-  });
-}
-
-class SynthesizeParamsEntity {
-  // Flat: start_s, end_s, midi, start_s, ...
-  final Float64List notes;
-
-  final int program;
-
-  final SynthSound sound;
-
-  // Notes are General MIDI drum keys; program is a kit.
-  final bool percussion;
-
-  const SynthesizeParamsEntity({
-    required this.notes,
-    required this.program,
-    this.sound = SynthSound.soundFont,
-    this.percussion = false,
   });
 }

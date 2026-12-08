@@ -1,13 +1,14 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../../domain/dto/entities/transcription/detected_instrument_entity.dart';
-import '../../../domain/dto/entities/transcription/label_mode.dart';
-import '../../../domain/dto/entities/transcription/model_size.dart';
+import '../../../domain/dto/entities/transcription/label_mode_enum.dart';
+import '../../../domain/dto/entities/transcription/model_size_enum.dart';
+import '../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
-import '../../../domain/dto/entities/transcription/transcription_engine.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
+import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
 import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/server_repository.dart';
@@ -22,7 +23,7 @@ class TranscriptionSetupController {
   final ServerStatusController statusController;
   final String? projectId;
   final ClipEntity? range;
-  final SeparationMode? separation;
+  final SeparationModeEnum? separation;
   final List<String> instrumentIds;
   final List<PartRequestEntity> ownParts;
   final String? analysisId;
@@ -55,6 +56,7 @@ class TranscriptionSetupController {
       store.state = TranscriptionSetupStoreState.invalidParams();
       return;
     }
+    store.state = TranscriptionSetupStoreState.loading();
 
     final project = await repository.getProject(projectId);
 
@@ -115,17 +117,20 @@ class TranscriptionSetupController {
     return Result.success({for (final h in hints.success) h.id: h.name});
   }
 
-  void setTranscriber(TranscriptionEngine engine, MuscriptorSize? size) {
+  void setTranscriber(
+    TranscriptionEngineEnum engine,
+    MuscriptorSizeEnum? size,
+  ) {
     _update((s) => s.copyWith(engine: engine, muscriptor: size));
   }
 
   void setFast(bool fast) => _update((s) => s.copyWith(fast: fast));
 
-  void setIsolator(ModelSize isolator) {
+  void setIsolator(ModelSizeEnum isolator) {
     _update((s) => s.copyWith(isolator: isolator));
   }
 
-  void setDefaultLabels(LabelMode mode) {
+  void setDefaultLabels(LabelModeEnum mode) {
     _update(
       (s) => s.copyWith(
         defaultLabels: mode,
@@ -134,7 +139,7 @@ class TranscriptionSetupController {
     );
   }
 
-  void setLabels(String instrumentId, LabelMode? mode) {
+  void setLabels(String instrumentId, LabelModeEnum? mode) {
     _update(
       (s) => s.copyWith(
         labels: mode == null || mode == s.defaultLabels

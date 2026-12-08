@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import '../shell/shell_routes.dart';
 import 'splash_controller.dart';
-import 'splash_store.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({
@@ -21,8 +20,6 @@ class SplashPage extends StatefulWidget {
 
 class _SplashPageState extends State<SplashPage> {
   SplashController get controller => widget.controller;
-
-  SplashStore get store => controller.store;
 
   @override
   void initState() {
@@ -48,19 +45,12 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, child) {
-        return Scaffold(
-          body: SafeArea(
-            child: switch (store.state) {
-              SplashStoreLoadingState() => const Center(
-                child: CircularProgressIndicator(),
-              ),
-            },
-          ),
-        );
-      },
+    return const Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: CircularProgressIndicator(),
+        ),
+      ),
     );
   }
 }

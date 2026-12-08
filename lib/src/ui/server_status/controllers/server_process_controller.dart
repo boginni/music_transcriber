@@ -1,6 +1,6 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
-import '../../../domain/dto/entities/transcription/server_process_entity.dart';
+import '../../../domain/dto/entities/transcription/server_process_phase_enum.dart';
 import '../../../domain/repositories/server_process_repository.dart';
 import 'server_process_store.dart';
 
@@ -12,11 +12,11 @@ class ServerProcessController {
 
   void connect() => repository.watch(
     (process) => store.state = switch (process.phase) {
-      ServerProcessPhase.stopped => ServerProcessStoreState.stopped(),
-      ServerProcessPhase.starting => ServerProcessStoreState.starting(),
-      ServerProcessPhase.running => ServerProcessStoreState.running(),
-      ServerProcessPhase.stopping => ServerProcessStoreState.stopping(),
-      ServerProcessPhase.exited => ServerProcessStoreState.exited(
+      ServerProcessPhaseEnum.stopped => ServerProcessStoreState.stopped(),
+      ServerProcessPhaseEnum.starting => ServerProcessStoreState.starting(),
+      ServerProcessPhaseEnum.running => ServerProcessStoreState.running(),
+      ServerProcessPhaseEnum.stopping => ServerProcessStoreState.stopping(),
+      ServerProcessPhaseEnum.exited => ServerProcessStoreState.exited(
         process.exitCode ?? -1,
         process.log,
       ),

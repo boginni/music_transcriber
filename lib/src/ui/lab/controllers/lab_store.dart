@@ -1,26 +1,58 @@
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
+import 'lab_cut_notes_store.dart';
+import 'new_experiment_store.dart';
 
 class LabStore extends ChangeNotifier
     implements ValueListenable<LabStoreState> {
-  LabStoreState _state = LabStoreState.loading();
+  final keys = FocusNode(debugLabel: 'lab-keys');
+
+  final newExperiment = NewExperimentStore();
+
+  final addDescriptions = TextEditingController();
+
+  final _notes = <String, LabCutNotesStore>{};
+
+  LabStoreState _state = LabStoreState.initial();
 
   LabStoreState get state => _state;
 
   set state(LabStoreState value) {
     _state = value;
+    if (value case LabStoreReadyState(:final open?)) {
+      for (final cut in open.cuts) {
+        (_notes[cut.id] ??= LabCutNotesStore(cut.notes)).show(cut.notes);
+      }
+    }
     notifyListeners();
   }
 
   @override
   LabStoreState get value => _state;
+
+  LabCutNotesStore notesOf(String cutId) =>
+      _notes[cutId] ??= LabCutNotesStore('');
+
+  @override
+  void dispose() {
+    keys.dispose();
+    newExperiment.dispose();
+    addDescriptions.dispose();
+    for (final notes in _notes.values) {
+      notes.dispose();
+    }
+    super.dispose();
+  }
 }
 
 sealed class LabStoreState {
   const LabStoreState();
+
+  factory LabStoreState.initial() = LabStoreInitialState;
 
   factory LabStoreState.loading() = LabStoreLoadingState;
 
@@ -35,6 +67,10 @@ sealed class LabStoreState {
     bool cancelling,
     Failure? failure,
   }) = LabStoreReadyState;
+}
+
+class LabStoreInitialState extends LabStoreState {
+  const LabStoreInitialState();
 }
 
 class LabStoreLoadingState extends LabStoreState {

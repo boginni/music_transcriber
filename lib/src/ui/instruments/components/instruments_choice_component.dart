@@ -1,8 +1,8 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import '../../../domain/dto/entities/transcription/instrument_detection_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/recommendation_reason_enum.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import '../../app/extensions/music_style_extensions.dart';
@@ -16,7 +16,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
     required this.preview,
     required this.onSeparation,
     required this.onChoose,
-    required this.onFilter,
+    required this.filter,
     required this.ownParts,
     required this.onContinue,
     required this.onBack,
@@ -24,9 +24,9 @@ class InstrumentsChoiceComponent extends StatelessWidget {
 
   final InstrumentsStoreSuccessState state;
   final Widget preview;
-  final ValueChanged<SeparationMode> onSeparation;
+  final ValueChanged<SeparationModeEnum> onSeparation;
   final void Function(String id, bool chosen) onChoose;
-  final ValueChanged<String> onFilter;
+  final TextEditingController filter;
   final Widget ownParts;
   final VoidCallback onContinue;
   final VoidCallback onBack;
@@ -39,13 +39,13 @@ class InstrumentsChoiceComponent extends StatelessWidget {
     };
   }
 
-  String _reason(BuildContext context, RecommendationReason reason) {
+  String _reason(BuildContext context, RecommendationReasonEnum reason) {
     final l10n = context.l10n;
     return switch (reason) {
-      RecommendationReason.electronic =>
+      RecommendationReasonEnum.electronic =>
         l10n.recommended_the_raw_recording_with_the_instruments_named,
-      RecommendationReason.solo => l10n.recommended_the_raw_recording,
-      RecommendationReason.ensemble =>
+      RecommendationReasonEnum.solo => l10n.recommended_the_raw_recording,
+      RecommendationReasonEnum.ensemble =>
         l10n.recommended_each_instrument_isolated,
     };
   }
@@ -76,10 +76,10 @@ class InstrumentsChoiceComponent extends StatelessWidget {
               Text(_style(context), style: context.textTheme.titleMedium),
             if (recommended != null) Text(_reason(context, recommended.reason)),
             const SizedBox(height: 16),
-            SegmentedButton<SeparationMode>(
+            SegmentedButton<SeparationModeEnum>(
               showSelectedIcon: false,
               segments: [
-                for (final mode in SeparationMode.values)
+                for (final mode in SeparationModeEnum.values)
                   ButtonSegment(
                     value: mode,
                     label: Text(
@@ -121,10 +121,10 @@ class InstrumentsChoiceComponent extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ...switch (state.separation) {
-              SeparationMode.stems => [
+              SeparationModeEnum.stems => [
                 Text(l10n.demucs_splits_the_recording_into_fixed_stems),
               ],
-              SeparationMode.none => [
+              SeparationModeEnum.none => [
                 preview,
                 if (state.sent.isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -139,7 +139,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
                   ),
                 ],
               ],
-              SeparationMode.instruments => _instruments(context),
+              SeparationModeEnum.instruments => _instruments(context),
             },
           ],
         ),
@@ -167,12 +167,12 @@ class InstrumentsChoiceComponent extends StatelessWidget {
           padding: const .only(top: 8),
           child: TextField(
             key: const ValueKey('instrument-filter'),
+            controller: filter,
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: l10n.filter_instruments,
               isDense: true,
             ),
-            onChanged: onFilter,
           ),
         )
       else
@@ -180,7 +180,7 @@ class InstrumentsChoiceComponent extends StatelessWidget {
           l10n.the_detector_also_hears_instruments_not_there,
           style: context.textTheme.bodySmall,
         ),
-      for (final i in state.listed)
+      for (final i in state.listedFor(filter.text))
         CheckboxListTile(
           key: ValueKey('instrument-${i.id}'),
           value: state.chosen.contains(i.id),

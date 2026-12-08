@@ -1,11 +1,12 @@
+import 'package:music_synth/music_synth.dart';
+import 'package:music_transcriber/src/ui/player/controllers/mix_track_ids.dart';
 import 'dart:typed_data';
 
-import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:music_transcriber/src/ui/player/controllers/mix_track.dart';
-import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
-import 'package:music_transcriber/src/ui/project/components/recording_clip_component.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
+import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
+import 'package:music_transcriber/src/ui/project/components/recording_clip_component.dart';
 
 import '../../../../material_app_testing.dart';
 
@@ -65,13 +66,13 @@ void main() {
   PlayerStoreState at(int seconds) => PlayerStoreState.loaded(
     positionFrame: PlayerStoreState.rate * seconds,
     tracks: [
-      MixTrack(
-        id: MixTrack.mixId,
+      MixTrackEntity(
+        id: MixTrackIds.mix,
         name: '',
         originalUrl: _recording.url,
-        source: TrackSource.original,
+        source: TrackSourceEnum.original,
       ).withPcm(
-        TrackSource.original,
+        TrackSourceEnum.original,
         Int16List(PlayerStoreState.rate * 2 * 100),
       ),
     ],

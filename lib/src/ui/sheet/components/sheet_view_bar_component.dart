@@ -1,7 +1,9 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/note_naming_enum.dart';
 import '../controllers/sheet_view_store.dart';
+import '../controllers/sheet_width_enum.dart';
 
 class SheetViewBarComponent extends StatelessWidget {
   const SheetViewBarComponent({
@@ -19,10 +21,10 @@ class SheetViewBarComponent extends StatelessWidget {
 
   final SheetViewStoreState state;
   final ValueChanged<bool> onNoteNames;
-  final ValueChanged<NoteNaming> onNaming;
+  final ValueChanged<NoteNamingEnum> onNaming;
   final ValueChanged<bool> onFollow;
   final ValueChanged<bool> onHorizontal;
-  final ValueChanged<SheetWidth> onWidth;
+  final ValueChanged<SheetWidthEnum> onWidth;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
   final VoidCallback onResetZoom;
@@ -46,17 +48,17 @@ class SheetViewBarComponent extends StatelessWidget {
             onSelected: onNoteNames,
           ),
           if (state.noteNames)
-            SegmentedButton<NoteNaming>(
+            SegmentedButton<NoteNamingEnum>(
               key: const ValueKey('note-naming'),
               showSelectedIcon: false,
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               segments: [
                 ButtonSegment(
-                  value: NoteNaming.letters,
+                  value: NoteNamingEnum.letters,
                   label: Text(l10n.c_d_e),
                 ),
                 ButtonSegment(
-                  value: NoteNaming.solfege,
+                  value: NoteNamingEnum.solfege,
                   label: Text(l10n.do_re_mi),
                 ),
               ],
@@ -98,23 +100,23 @@ class SheetViewBarComponent extends StatelessWidget {
             onSelectionChanged: (s) => onHorizontal(s.first),
           ),
           if (!state.horizontal)
-            SegmentedButton<SheetWidth>(
+            SegmentedButton<SheetWidthEnum>(
               key: const ValueKey('sheet-width'),
               showSelectedIcon: false,
               style: const ButtonStyle(visualDensity: VisualDensity.compact),
               segments: [
                 ButtonSegment(
-                  value: SheetWidth.normal,
+                  value: SheetWidthEnum.normal,
                   icon: const Icon(Icons.crop_portrait),
                   tooltip: l10n.normal_width,
                 ),
                 ButtonSegment(
-                  value: SheetWidth.wide,
+                  value: SheetWidthEnum.wide,
                   icon: const Icon(Icons.crop_landscape),
                   tooltip: l10n.wide,
                 ),
                 ButtonSegment(
-                  value: SheetWidth.full,
+                  value: SheetWidthEnum.full,
                   icon: const Icon(Icons.fit_screen_outlined),
                   tooltip: l10n.full_width,
                 ),

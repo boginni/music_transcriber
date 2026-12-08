@@ -6,7 +6,7 @@ import '../../../domain/dto/entities/transcription/instrument_hint_entity.dart';
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
-import '../../../domain/dto/entities/transcription/separation_mode.dart';
+import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../player/controllers/player_controller.dart';
 import 'instruments_store.dart';
@@ -34,6 +34,7 @@ class InstrumentsController {
       store.state = InstrumentsStoreState.invalidParams();
       return;
     }
+    store.state = InstrumentsStoreState.loading();
 
     final project = await repository.getProject(projectId);
 
@@ -67,7 +68,7 @@ class InstrumentsController {
       project: project.success,
       range: clip,
       detection: found,
-      separation: SeparationMode.instruments,
+      separation: SeparationModeEnum.instruments,
       chosen: found.manual
           ? const {}
           : found.recommended?.instruments.toSet() ?? found.suggested,
@@ -76,7 +77,10 @@ class InstrumentsController {
     await playerController.loadRecording(project.success.url);
   }
 
-  void dispose() => playerController.dispose();
+  void dispose() {
+    playerController.dispose();
+    store.dispose();
+  }
 
   Future<Result<InstrumentDetectionEntity>> _detection(
     ProjectEntity project,
@@ -112,42 +116,40 @@ class InstrumentsController {
     );
   }
 
-  void setSeparation(SeparationMode separation) {
+  void setSeparation(SeparationModeEnum separation) {
     _update((s) => s.copyWith(separation: separation));
   }
-
-  void setDraftName(String name) => _update((s) => s.copyWith(draftName: name));
-
-  void setDraftPrompt(String prompt) =>
-      _update((s) => s.copyWith(draftPrompt: prompt));
 
   void setDraftLabel(String? label) =>
       _update((s) => s.copyWith(draftLabel: () => label));
 
   void addOwnPart() {
-    _update((s) {
-      if (!s.canAddOwn) {
-        return s;
-      }
-      final prompt = s.draftPrompt.trim();
-      final name = s.draftName.trim().isEmpty ? prompt : s.draftName.trim();
-      final part = PartRequestEntity(
-        id: PartRequestEntity.idFor(name, [
-          for (final p in s.presets) p.id,
-          for (final i in s.detection.instruments) i.id,
-          for (final p in s.own) p.id,
-        ]),
-        name: name,
-        prompt: prompt,
-        label: s.draftLabel,
-      );
-      return s.copyWith(
-        own: [...s.own, part],
-        draftName: '',
-        draftPrompt: '',
+    if (!store.canAddOwn) {
+      return;
+    }
+    final prompt = store.ownPrompt.text.trim();
+    final typedName = store.ownName.text.trim();
+    final name = typedName.isEmpty ? prompt : typedName;
+    _update(
+      (s) => s.copyWith(
+        own: [
+          ...s.own,
+          PartRequestEntity(
+            id: PartRequestEntity.idFor(name, [
+              for (final p in s.presets) p.id,
+              for (final i in s.detection.instruments) i.id,
+              for (final p in s.own) p.id,
+            ]),
+            name: name,
+            prompt: prompt,
+            label: s.draftLabel,
+          ),
+        ],
         draftLabel: () => null,
-      );
-    });
+      ),
+    );
+    store.ownName.clear();
+    store.ownPrompt.clear();
   }
 
   void removeOwnPart(String id) {
@@ -159,10 +161,6 @@ class InstrumentsController {
         ],
       ),
     );
-  }
-
-  void setFilter(String filter) {
-    _update((s) => s.copyWith(filter: filter));
   }
 
   void pause() => playerController.pause();

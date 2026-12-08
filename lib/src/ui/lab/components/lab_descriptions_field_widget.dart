@@ -1,14 +1,14 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
 
-import 'lab_presets.dart';
+import 'lab_preset_enum.dart';
 
-String labPresetName(BuildContext context, LabPreset preset) =>
+String labPresetName(BuildContext context, LabPresetEnum preset) =>
     switch (preset) {
-      LabPreset.guitar => context.l10n.guitar_wordings,
-      LabPreset.roles => context.l10n.melody_and_rhythm,
-      LabPreset.violin => context.l10n.violin,
-      LabPreset.bass => context.l10n.bass,
+      LabPresetEnum.guitar => context.l10n.guitar_wordings,
+      LabPresetEnum.roles => context.l10n.melody_and_rhythm,
+      LabPresetEnum.violin => context.l10n.violin,
+      LabPresetEnum.bass => context.l10n.bass,
     };
 
 class LabDescriptionsFieldWidget extends StatelessWidget {
@@ -16,7 +16,7 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
 
   final TextEditingController controller;
 
-  void _add(LabPreset preset) {
+  void _add(LabPresetEnum preset) {
     final have = controller.text
         .split('\n')
         .map((l) => l.trim())
@@ -42,7 +42,7 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
           crossAxisAlignment: .center,
           children: [
             Text(l10n.add),
-            for (final p in LabPreset.values)
+            for (final p in LabPresetEnum.values)
               ActionChip(
                 key: ValueKey('preset-${p.name}'),
                 avatar: const Icon(Icons.add, size: 16),
@@ -65,8 +65,3 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
     );
   }
 }
-
-List<String> labLines(String text) => [
-  for (final l in text.split('\n'))
-    if (l.trim().isNotEmpty) l.trim(),
-];

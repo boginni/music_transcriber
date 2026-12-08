@@ -1,0 +1,1 @@
+enum NoteNamingEnum { letters, solfege }

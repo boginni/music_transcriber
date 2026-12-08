@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../../domain/dto/entities/transcription/server_process_entity.dart';
+import '../../domain/dto/entities/transcription/server_process_phase_enum.dart';
 
 class ServerProcessDatasource {
   final String directory;
@@ -19,7 +20,7 @@ class ServerProcessDatasource {
   Process? _process;
   bool _stopping = false;
   ServerProcessEntity _current = const ServerProcessEntity(
-    phase: ServerProcessPhase.stopped,
+    phase: ServerProcessPhaseEnum.stopped,
   );
 
   ServerProcessEntity get current => _current;
@@ -32,7 +33,7 @@ class ServerProcessDatasource {
     }
     final uri = Uri.parse(url);
     _log.clear();
-    _set(const ServerProcessEntity(phase: ServerProcessPhase.starting));
+    _set(const ServerProcessEntity(phase: ServerProcessPhaseEnum.starting));
     final Process process;
     try {
       // setsid gives uv and uvicorn their own process group, so stopping
@@ -56,7 +57,7 @@ class ServerProcessDatasource {
         },
       );
     } catch (_) {
-      _set(const ServerProcessEntity(phase: ServerProcessPhase.stopped));
+      _set(const ServerProcessEntity(phase: ServerProcessPhaseEnum.stopped));
       rethrow;
     }
     _process = process;
@@ -75,7 +76,7 @@ class ServerProcessDatasource {
       return;
     }
     _stopping = true;
-    _set(const ServerProcessEntity(phase: ServerProcessPhase.stopping));
+    _set(const ServerProcessEntity(phase: ServerProcessPhaseEnum.stopping));
     await _signalGroup(process, 'TERM');
     await process.exitCode.timeout(
       _stopTimeout,
@@ -95,8 +96,8 @@ class ServerProcessDatasource {
       _log.removeAt(0);
     }
     if (line.contains(_ready) &&
-        _current.phase == ServerProcessPhase.starting) {
-      _set(const ServerProcessEntity(phase: ServerProcessPhase.running));
+        _current.phase == ServerProcessPhaseEnum.starting) {
+      _set(const ServerProcessEntity(phase: ServerProcessPhaseEnum.running));
     }
   }
 
@@ -109,9 +110,9 @@ class ServerProcessDatasource {
     _stopping = false;
     _set(
       expected
-          ? const ServerProcessEntity(phase: ServerProcessPhase.stopped)
+          ? const ServerProcessEntity(phase: ServerProcessPhaseEnum.stopped)
           : ServerProcessEntity(
-              phase: ServerProcessPhase.exited,
+              phase: ServerProcessPhaseEnum.exited,
               exitCode: code,
               log: List.unmodifiable(_log),
             ),

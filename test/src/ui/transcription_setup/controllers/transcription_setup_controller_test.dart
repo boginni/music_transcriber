@@ -4,12 +4,13 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_hint_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/label_mode_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size_enum.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/muscriptor_size_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/part_request_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_store.dart';
@@ -43,7 +44,7 @@ void main() {
   });
 
   TranscriptionSetupController controllerFor({
-    SeparationMode? separation = SeparationMode.instruments,
+    SeparationModeEnum? separation = SeparationModeEnum.instruments,
     List<String> instruments = const ['acoustic_piano', 'drums'],
     String? analysisId = 'a1234567',
     List<PartRequestEntity> ownParts = const [],
@@ -78,10 +79,13 @@ void main() {
       expect(setup.instruments.map((i) => i.name), ['Piano', 'Drums']);
 
       controller
-        ..setIsolator(ModelSize.small)
-        ..setTranscriber(TranscriptionEngine.muscriptor, MuscriptorSize.medium)
+        ..setIsolator(ModelSizeEnum.small)
+        ..setTranscriber(
+          TranscriptionEngineEnum.muscriptor,
+          MuscriptorSizeEnum.medium,
+        )
         ..setFast(true)
-        ..setDefaultLabels(LabelMode.own);
+        ..setDefaultLabels(LabelModeEnum.own);
       final id = await controller.start();
 
       expect(id, 'abcdef012345');
@@ -89,11 +93,11 @@ void main() {
       expect(params.projectId, project.id);
       expect(params.clipId, projectClip.id);
       expect(params.analysisId, 'a1234567');
-      expect(params.options.separation, SeparationMode.instruments);
+      expect(params.options.separation, SeparationModeEnum.instruments);
       expect(params.options.hints, ['acoustic_piano', 'drums']);
-      expect(params.options.labels, {'acoustic_piano': LabelMode.own});
-      expect(params.options.isolator, ModelSize.small);
-      expect(params.options.muscriptor, MuscriptorSize.medium);
+      expect(params.options.labels, {'acoustic_piano': LabelModeEnum.own});
+      expect(params.options.isolator, ModelSizeEnum.small);
+      expect(params.options.muscriptor, MuscriptorSizeEnum.medium);
       expect(params.options.fast, isTrue);
     },
   );
@@ -106,12 +110,12 @@ void main() {
       final controller = controllerFor();
       await controller.init();
 
-      controller.setLabels('acoustic_piano', LabelMode.none);
+      controller.setLabels('acoustic_piano', LabelModeEnum.none);
       var setup = controller.store.state as TranscriptionSetupStoreSetupState;
-      expect(setup.sentLabels, {'acoustic_piano': LabelMode.none});
-      expect(setup.labels, {'acoustic_piano': LabelMode.none});
+      expect(setup.sentLabels, {'acoustic_piano': LabelModeEnum.none});
+      expect(setup.labels, {'acoustic_piano': LabelModeEnum.none});
 
-      controller.setDefaultLabels(LabelMode.none);
+      controller.setDefaultLabels(LabelModeEnum.none);
       setup = controller.store.state as TranscriptionSetupStoreSetupState;
       expect(setup.labels, isEmpty);
     },
@@ -128,7 +132,7 @@ void main() {
         ]),
       );
       final controller = controllerFor(
-        separation: SeparationMode.none,
+        separation: SeparationModeEnum.none,
         instruments: const ['synth_lead'],
         analysisId: null,
       );
@@ -138,7 +142,7 @@ void main() {
 
       final params = sent();
       expect(params.analysisId, isNull);
-      expect(params.options.separation, SeparationMode.none);
+      expect(params.options.separation, SeparationModeEnum.none);
       expect(params.options.hints, ['synth_lead']);
       expect(params.options.labels, isEmpty);
       verifyNever(() => repository.analyzeClip(any()));

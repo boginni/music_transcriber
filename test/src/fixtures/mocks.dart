@@ -1,12 +1,10 @@
+import 'package:music_synth/music_synth.dart';
 import 'dart:typed_data';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/failures/server_busy_failure.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_instrument_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/synth_sound.dart';
 import 'package:music_transcriber/src/domain/dto/params/lab/create_lab_experiment_params_entity.dart';
-import 'package:music_transcriber/src/domain/dto/params/playback_params_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
 import 'package:music_transcriber/src/domain/repositories/audio_repository.dart';
 import 'package:music_transcriber/src/domain/repositories/device_runtime_repository.dart';
@@ -53,7 +51,7 @@ class FakeCreateLabExperimentParams extends Fake
     implements CreateLabExperimentParamsEntity {}
 
 void registerFallbacks() {
-  registerFallbackValue(SynthSound.soundFont);
+  registerFallbackValue(SynthSoundEnum.soundFont);
   registerFallbackValue(FakeSynthesizeParams());
   registerFallbackValue(FakePlaybackParams());
   registerFallbackValue(FakeRescoreParams());

@@ -1,8 +1,9 @@
-import 'label_mode.dart';
-import 'model_size.dart';
+import 'label_mode_enum.dart';
+import 'model_size_enum.dart';
+import 'muscriptor_size_enum.dart';
 import 'recording_entity.dart';
-import 'separation_mode.dart';
-import 'transcription_engine.dart';
+import 'separation_mode_enum.dart';
+import 'transcription_engine_enum.dart';
 
 class TranscriptionJobEntity {
   final String id;
@@ -12,16 +13,16 @@ class TranscriptionJobEntity {
   final DateTime created;
 
   final Duration? duration;
-  final TranscriptionEngine engine;
-  final SeparationMode separation;
+  final TranscriptionEngineEnum engine;
+  final SeparationModeEnum separation;
   final bool fast;
 
-  final ModelSize? isolator;
+  final ModelSizeEnum? isolator;
 
   // Instruments (names) whose cut wasn't labelled with every chosen one.
-  final Map<String, LabelMode> labels;
+  final Map<String, LabelModeEnum> labels;
 
-  final MuscriptorSize? muscriptor;
+  final MuscriptorSizeEnum? muscriptor;
 
   final List<String> hints;
 

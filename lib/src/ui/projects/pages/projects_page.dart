@@ -95,8 +95,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 ]),
                 builder: (context, child) => ServerProcessWidget(
                   process: controller.processController.store.state,
-                  online:
-                      controller.statusController.store.state.status != null,
+                  online: controller.statusController.store.status != null,
                   onStart: controller.processController.start,
                   onStop: controller.processController.stop,
                   onRestart: controller.processController.restart,
@@ -129,7 +128,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
             ],
           ),
           body: switch (state) {
-            ProjectsStoreInitialState() ||
+            ProjectsStoreInitialState() => const Offstage(),
             ProjectsStoreLoadingState() => const ProjectsLoadingComponent(),
             ProjectsStoreFailureState(:final failure) =>
               ProjectsFailureComponent(

@@ -2,9 +2,9 @@ import 'package:music_transcriber/src/domain/dto/entities/transcription/detected
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/project_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
-import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine.dart';
+import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_job_entity.dart';
 import 'package:music_transcriber/src/external/dto/models/transcription/sheet_model.dart';
 
@@ -32,8 +32,8 @@ final project = ProjectEntity(
       title: 'song',
       created: DateTime(2026, 12, 3),
       duration: const Duration(minutes: 1),
-      engine: TranscriptionEngine.muscriptor,
-      separation: SeparationMode.none,
+      engine: TranscriptionEngineEnum.muscriptor,
+      separation: SeparationModeEnum.none,
       fast: false,
       hints: const [],
       parts: const ['Piano'],

@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
-import '../../../domain/failures/server_busy_failure.dart';
+import '../../../domain/dto/entities/lab/lab_cut_op_enum.dart';
 import '../../../domain/dto/entities/lab/lab_entity.dart';
+import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
+import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/lab_repository.dart';
 import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
@@ -42,9 +44,18 @@ class LabController {
   void dispose() {
     playerController.dispose();
     statusController.disconnect();
+    store.dispose();
   }
 
+  void startNewExperiment(List<ProjectSummaryEntity> projects) =>
+      store.newExperiment.reset(projects);
+
+  void startAddingDescriptions() => store.addDescriptions.clear();
+
   Future<void> load() async {
+    if (store.state is! LabStoreReadyState) {
+      store.state = LabStoreState.loading();
+    }
     final (experiments, projects) = await (
       repository.getExperiments(),
       transcriptionRepository.getProjects(),
@@ -124,7 +135,7 @@ class LabController {
           open.id,
           const [],
           parent: parent,
-          op: LabCutOp.removeDrums,
+          op: LabCutOpEnum.removeDrums,
         ),
       );
       await load();

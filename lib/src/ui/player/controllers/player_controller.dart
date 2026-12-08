@@ -1,14 +1,11 @@
+import 'package:music_synth/music_synth.dart';
+import 'mix_track_ids.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
-import '../../../domain/dto/params/playback_params_entity.dart';
-import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
-import '../../../domain/dto/entities/transcription/synth_sound.dart';
 import '../../../domain/repositories/audio_repository.dart';
-import 'mix_frames.dart';
-import 'mix_track.dart';
 import 'player_store.dart';
 
 class PlayerController {
@@ -26,7 +23,7 @@ class PlayerController {
       sound: store.state.sound,
       tracks: [
         for (final p in sheet.includedParts)
-          MixTrack(
+          MixTrackEntity(
             id: p.id,
             name: p.name,
             originalUrl: p.originalUrl,
@@ -34,19 +31,19 @@ class PlayerController {
             program: p.program,
             percussion: p.percussion,
           ),
-        MixTrack(
-          id: MixTrack.mixId,
+        MixTrackEntity(
+          id: MixTrackIds.mix,
           name: '',
           originalUrl: sheet.mixUrl,
-          source: TrackSource.off,
+          source: TrackSourceEnum.off,
         ),
         if (sheet.drumsUrl case final drums?
             when !sheet.includedParts.any((p) => p.percussion))
-          MixTrack(
-            id: MixTrack.drumsId,
+          MixTrackEntity(
+            id: MixTrackIds.drums,
             name: '',
             originalUrl: drums,
-            source: TrackSource.off,
+            source: TrackSourceEnum.off,
           ),
       ],
     );
@@ -77,7 +74,7 @@ class PlayerController {
   }
 
   // The parts are rendered again with the other engine, from the same spot.
-  Future<void> setSound(SynthSound sound) async {
+  Future<void> setSound(SynthSoundEnum sound) async {
     final state = store.state;
     if (state is! PlayerStoreLoadedState || sound == state.sound) {
       return;
@@ -88,7 +85,7 @@ class PlayerController {
       (s) => s.copyWith(
         sound: sound,
         instruments: const [],
-        tracks: [for (final t in s.tracks) t.withoutPcm(TrackSource.synth)],
+        tracks: [for (final t in s.tracks) t.withoutPcm(TrackSourceEnum.synth)],
       ),
     );
     await Future.wait([
@@ -104,15 +101,15 @@ class PlayerController {
     pause();
     store.state = PlayerStoreState.loaded(
       tracks: [
-        MixTrack(
-          id: MixTrack.mixId,
+        MixTrackEntity(
+          id: MixTrackIds.mix,
           name: '',
           originalUrl: url,
-          source: TrackSource.original,
+          source: TrackSourceEnum.original,
         ),
       ],
     );
-    await _ensure(MixTrack.mixId);
+    await _ensure(MixTrackIds.mix);
   }
 
   // Recordings of one length played together, only `audible` heard: solo()
@@ -125,14 +122,19 @@ class PlayerController {
     final position = store.state.positionFrame;
     pause();
     final on = audible ?? recordings.keys.firstOrNull;
-    TrackSource sourceOf(String id) =>
-        id == on ? TrackSource.original : TrackSource.off;
+    TrackSourceEnum sourceOf(String id) =>
+        id == on ? TrackSourceEnum.original : TrackSourceEnum.off;
     final tracks = [
       for (final MapEntry(key: id, value: url) in recordings.entries)
         if (before[id] case final t? when t.originalUrl == url)
           t.copyWith(source: sourceOf(id))
         else
-          MixTrack(id: id, name: id, originalUrl: url, source: sourceOf(id)),
+          MixTrackEntity(
+            id: id,
+            name: id,
+            originalUrl: url,
+            source: sourceOf(id),
+          ),
     ];
     final keepsPosition = tracks.any((t) => before.containsKey(t.id));
     store.state = PlayerStoreState.loaded(
@@ -140,7 +142,7 @@ class PlayerController {
       positionFrame: keepsPosition ? position : 0,
     );
     await Future.wait([
-      for (final t in tracks) _ensure(t.id, source: TrackSource.original),
+      for (final t in tracks) _ensure(t.id, source: TrackSourceEnum.original),
     ]);
     _update(
       (s) => s.copyWith(
@@ -155,7 +157,9 @@ class PlayerController {
         tracks: [
           for (final t in s.tracks)
             t.copyWith(
-              source: t.id == id ? TrackSource.original : TrackSource.off,
+              source: t.id == id
+                  ? TrackSourceEnum.original
+                  : TrackSourceEnum.off,
             ),
         ],
       ),
@@ -167,7 +171,7 @@ class PlayerController {
     store.state = PlayerStoreState.empty();
   }
 
-  Future<void> setSource(String id, TrackSource source) async {
+  Future<void> setSource(String id, TrackSourceEnum source) async {
     _updateTrack(id, (t) => t.copyWith(source: source));
     await _ensure(id);
   }
@@ -191,7 +195,7 @@ class PlayerController {
         speed: speed,
         tracks: [
           for (final t in s.tracks)
-            t.synthSpeed == speed ? t : t.withoutPcm(TrackSource.synth),
+            t.synthSpeed == speed ? t : t.withoutPcm(TrackSourceEnum.synth),
         ],
       ),
     );
@@ -208,7 +212,7 @@ class PlayerController {
   Future<void> setProgram(String id, int program) async {
     _updateTrack(
       id,
-      (t) => t.copyWith(program: program).withoutPcm(TrackSource.synth),
+      (t) => t.copyWith(program: program).withoutPcm(TrackSourceEnum.synth),
     );
     await _ensure(id);
   }
@@ -300,7 +304,7 @@ class PlayerController {
     if (state is! PlayerStoreLoadedState) {
       return Int16List((to - from) * 2);
     }
-    return mixFrames(
+    return PcmMixer.mix(
       state.tracks,
       from,
       to,
@@ -318,7 +322,10 @@ class PlayerController {
     }
   }
 
-  void _updateTrack(String id, MixTrack Function(MixTrack track) change) {
+  void _updateTrack(
+    String id,
+    MixTrackEntity Function(MixTrackEntity track) change,
+  ) {
     _update(
       (s) => s.copyWith(
         tracks: [for (final t in s.tracks) t.id == id ? change(t) : t],
@@ -326,7 +333,7 @@ class PlayerController {
     );
   }
 
-  Future<void> _ensure(String id, {TrackSource? source}) async {
+  Future<void> _ensure(String id, {TrackSourceEnum? source}) async {
     final track = store.state.tracks.where((t) => t.id == id).firstOrNull;
     if (track == null) {
       return;
@@ -334,16 +341,16 @@ class PlayerController {
     final wanted = source ?? track.source;
     final notes = track.notes;
     final url = track.originalUrl;
-    if (wanted == TrackSource.off ||
+    if (wanted == TrackSourceEnum.off ||
         track.pcm.containsKey(wanted) ||
-        (wanted == TrackSource.synth ? notes == null : url == null)) {
+        (wanted == TrackSourceEnum.synth ? notes == null : url == null)) {
       return;
     }
     final speed = store.state.speed;
     final sound = store.state.sound;
     final program = track.program ?? 0;
     _updateTrack(id, (t) => t.copyWith(loading: true));
-    final result = wanted == TrackSource.synth
+    final result = wanted == TrackSourceEnum.synth
         ? await repository.synthesize(
             SynthesizeParamsEntity(
               notes: _stretched(notes!, speed),
@@ -364,7 +371,7 @@ class PlayerController {
       if (!sameTrack) {
         return done;
       }
-      if (wanted != TrackSource.synth) {
+      if (wanted != TrackSourceEnum.synth) {
         return done.withPcm(wanted, result.success);
       }
       final latest =

@@ -23,6 +23,7 @@ class ServerProcessWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     return switch (process) {
+      ServerProcessStoreInitialState() => const SizedBox.shrink(),
       ServerProcessStoreStoppedState() when online => Tooltip(
         message: l10n.the_server_was_started_outside_the_app,
         child: const Icon(Icons.dns_outlined, key: ValueKey('server-outside')),
