@@ -533,6 +533,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.5"
+  music_assets:
+    dependency: transitive
+    description:
+      path: "../music_lib/packages/music_assets"
+      relative: true
+    source: path
+    version: "0.0.1"
   music_synth:
     dependency: "direct main"
     description:
