@@ -26,6 +26,7 @@ class LabelsDropdownWidget extends StatelessWidget {
             fontWeight: FontWeight.w600,
           )
         : null;
+
     return DropdownButton<LabelModeEnum?>(
       value: value,
       isDense: true,

@@ -3,6 +3,7 @@ import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../../../domain/dto/entities/transcription/project_entity.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../instruments/instruments_route.dart';
 import '../../project/project_route.dart';
@@ -66,6 +67,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
         analysisId: analysisId,
       ),
     );
+
     if (mounted) {
       await controller.load();
     }
@@ -73,6 +75,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
 
   Future<void> onStart() async {
     final analysisId = await controller.analyze();
+
     if (analysisId != null && mounted) {
       await openInstruments(analysisId);
     }
@@ -84,76 +87,85 @@ class _AnalysisPageState extends State<AnalysisPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final status = controller.statusController.store;
+
     return ValueListenableBuilder(
       valueListenable: store,
-      builder: (context, state, child) => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            key: const ValueKey('to-project'),
-            tooltip: l10n.project,
-            onPressed: state is AnalysisStoreDetectingState ? null : onBack,
-            icon: const Icon(Icons.arrow_back),
-          ),
-          title: Text(switch (state) {
-            AnalysisStoreSetupState(:final project) => project.title,
-            AnalysisStoreDetectingState(:final setup) ||
-            AnalysisStoreBusyState(:final setup) => setup.project.title,
-            _ => l10n.detect_instruments,
-          }),
-          actions: [
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) => GpuStatusWidget(
-                status: value.status,
-                onFree: controller.statusController.freeGpu,
-              ),
+      builder: (context, state, child) {
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              key: const ValueKey('to-project'),
+              tooltip: l10n.project,
+              onPressed: state is AnalysisStoreDetectingState ? null : onBack,
+              icon: const Icon(Icons.arrow_back),
             ),
-            const SizedBox(width: 16),
-          ],
-        ),
-        body: switch (state) {
-          AnalysisStoreInitialState() => const Offstage(),
-          AnalysisStoreLoadingState() => const AnalysisLoadingComponent(),
-          AnalysisStoreInvalidParamsState() => AnalysisFailureComponent(
-            message: l10n.this_link_is_not_valid,
-          ),
-          AnalysisStoreFailureState(:final failure) => AnalysisFailureComponent(
-            message: failure.message(context),
-            onRetry: controller.load,
-          ),
-          final AnalysisStoreSetupState setup => AnalysisSetupComponent(
-            range: setup.range,
-            detector: setup.detector,
-            previous: setup.previous,
-            onDetector: controller.setDetector,
-            onStart: onStart,
-            onUse: onUse,
-            onBack: onBack,
-          ),
-          AnalysisStoreDetectingState(:final setup, :final cancelling) =>
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) => ServerTaskProgressWidget(
-                title: l10n.detecting_instruments_in_x(setup.project.title),
-                status: value.status,
-                cancelling: cancelling,
-                onCancel: controller.cancel,
+            title: Text(switch (state) {
+              AnalysisStoreSetupState(:final project) => project.title,
+              AnalysisStoreDetectingState(:final setup) ||
+              AnalysisStoreBusyState(:final setup) => setup.project.title,
+              _ => l10n.detect_instruments,
+            }),
+            actions: [
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return GpuStatusWidget(
+                    status: value.status,
+                    onFree: controller.statusController.freeGpu,
+                  );
+                },
               ),
-            ),
-          AnalysisStoreBusyState(:final task, :final cancelling) =>
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) => ServerBusyWidget(
-                task: task,
-                status: value.status,
-                cancelling: cancelling,
-                onCancel: controller.cancelRunning,
-                onRetry: onStart,
-                onBack: controller.backToSetup,
+              const SizedBox(width: 16),
+            ],
+          ),
+          body: switch (state) {
+            AnalysisStoreInitialState() => const Offstage(),
+            AnalysisStoreLoadingState() => const AnalysisLoadingComponent(),
+            AnalysisStoreFailureState(:final failure) =>
+              AnalysisFailureComponent(
+                message: failure.message(context),
+                onRetry: failure is InvalidRouteParamsFailure
+                    ? null
+                    : controller.load,
               ),
+            final AnalysisStoreSetupState setup => AnalysisSetupComponent(
+              range: setup.range,
+              detector: setup.detector,
+              previous: setup.previous,
+              onDetector: controller.setDetector,
+              onStart: onStart,
+              onUse: onUse,
+              onBack: onBack,
             ),
-        },
-      ),
+            AnalysisStoreDetectingState(:final setup, :final cancelling) =>
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return ServerTaskProgressWidget(
+                    title: l10n.detecting_instruments_in_x(setup.project.title),
+                    status: value.status,
+                    cancelling: cancelling,
+                    onCancel: controller.cancel,
+                  );
+                },
+              ),
+            AnalysisStoreBusyState(:final task, :final cancelling) =>
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return ServerBusyWidget(
+                    task: task,
+                    status: value.status,
+                    cancelling: cancelling,
+                    onCancel: controller.cancelRunning,
+                    onRetry: onStart,
+                    onBack: controller.backToSetup,
+                  );
+                },
+              ),
+          },
+        );
+      },
     );
   }
 }

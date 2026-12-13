@@ -18,7 +18,9 @@ class CustomFontBuilder extends StatelessWidget {
     return Theme(
       data: theme.copyWith(textTheme: textTheme),
       child: Builder(
-        builder: (context) => builder(context, theme),
+        builder: (context) {
+          return builder(context, theme);
+        },
       ),
     );
   }

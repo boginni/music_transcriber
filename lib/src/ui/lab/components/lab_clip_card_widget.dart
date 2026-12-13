@@ -22,6 +22,7 @@ class LabClipCardWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = context.colorScheme;
+
     return Container(
       decoration: BoxDecoration(
         color: heard ? scheme.primaryContainer.withValues(alpha: 0.35) : null,

@@ -7,6 +7,7 @@ import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../player/controllers/player_controller.dart';
 import 'instruments_store.dart';
@@ -30,51 +31,62 @@ class InstrumentsController {
 
   Future<void> init() async {
     final projectId = this.projectId;
+
     if (projectId == null || (range == null && analysisId == null)) {
-      store.state = InstrumentsStoreState.invalidParams();
+      store.state = InstrumentsStoreState.failure(
+        const InvalidRouteParamsFailure(),
+      );
       return;
     }
+
     store.state = InstrumentsStoreState.loading();
 
-    final project = await repository.getProject(projectId);
+    final projectResult = await repository.getProject(projectId);
 
-    if (project.isFailure) {
-      store.state = InstrumentsStoreState.failure(project.failure);
-      project.failure.throwError();
+    if (projectResult.isFailure) {
+      store.state = InstrumentsStoreState.failure(projectResult.failure);
+      projectResult.failure.throwError();
     }
 
-    final presets = await repository.getInstrumentHints();
+    final presetsResult = await repository.getInstrumentHints();
 
-    if (presets.isFailure) {
-      store.state = InstrumentsStoreState.failure(presets.failure);
-      presets.failure.throwError();
+    if (presetsResult.isFailure) {
+      store.state = InstrumentsStoreState.failure(presetsResult.failure);
+      presetsResult.failure.throwError();
     }
 
-    final detection = await _detection(project.success, presets.success);
+    final detectionResult = await _loadDetection(
+      projectResult.success,
+      presetsResult.success,
+    );
 
-    if (detection.isFailure) {
-      store.state = InstrumentsStoreState.failure(detection.failure);
-      detection.failure.throwError();
+    if (detectionResult.isFailure) {
+      store.state = InstrumentsStoreState.failure(detectionResult.failure);
+      detectionResult.failure.throwError();
     }
 
-    final found = detection.success;
-    final clip = range ?? project.success.clip(found.clipId);
+    final foundInstruments = detectionResult.success;
+    final clip = range ?? projectResult.success.clip(foundInstruments.clipId);
+
     if (clip == null) {
-      store.state = InstrumentsStoreState.invalidParams();
+      store.state = InstrumentsStoreState.failure(
+        const InvalidRouteParamsFailure(),
+      );
       return;
     }
 
     store.state = InstrumentsStoreState.success(
-      project: project.success,
+      project: projectResult.success,
       range: clip,
-      detection: found,
+      detection: foundInstruments,
       separation: SeparationModeEnum.instruments,
-      chosen: found.manual
+      chosen: foundInstruments.manual
           ? const {}
-          : found.recommended?.instruments.toSet() ?? found.suggested,
-      presets: presets.success,
+          : foundInstruments.recommended?.instruments.toSet() ??
+                foundInstruments.suggested,
+      presets: presetsResult.success,
     );
-    await playerController.loadRecording(project.success.url);
+    await playerController.loadRecording(projectResult.success.url);
   }
 
   void dispose() {
@@ -82,21 +94,22 @@ class InstrumentsController {
     store.dispose();
   }
 
-  Future<Result<InstrumentDetectionEntity>> _detection(
+  Future<Result<InstrumentDetectionEntity>> _loadDetection(
     ProjectEntity project,
     List<InstrumentHintEntity> presets,
   ) async {
     if (analysisId case final analysisId?) {
       return repository.getAnalysis(project.id, analysisId);
     }
+
     return Result.success(
       InstrumentDetectionEntity(
         id: '',
         title: project.title,
         duration: range?.length ?? Duration.zero,
         instruments: [
-          for (final h in presets)
-            DetectedInstrumentEntity(id: h.id, name: h.name, share: 0),
+          for (final hint in presets)
+            DetectedInstrumentEntity(id: hint.id, name: hint.name, share: 0),
         ],
         estimate: const TranscriptionEstimateEntity(
           fixed: Duration.zero,
@@ -109,7 +122,7 @@ class InstrumentsController {
   }
 
   void choose(String id, {required bool chosen}) {
-    _update(
+    _updateSuccess(
       (s) => s.copyWith(
         chosen: chosen ? {...s.chosen, id} : ({...s.chosen}..remove(id)),
       ),
@@ -117,28 +130,30 @@ class InstrumentsController {
   }
 
   void setSeparation(SeparationModeEnum separation) {
-    _update((s) => s.copyWith(separation: separation));
+    _updateSuccess((s) => s.copyWith(separation: separation));
   }
 
   void setDraftLabel(String? label) =>
-      _update((s) => s.copyWith(draftLabel: () => label));
+      _updateSuccess((s) => s.copyWith(draftLabel: () => label));
 
   void addOwnPart() {
     if (!store.canAddOwn) {
       return;
     }
+
     final prompt = store.ownPrompt.text.trim();
     final typedName = store.ownName.text.trim();
     final name = typedName.isEmpty ? prompt : typedName;
-    _update(
+
+    _updateSuccess(
       (s) => s.copyWith(
         own: [
           ...s.own,
           PartRequestEntity(
             id: PartRequestEntity.idFor(name, [
-              for (final p in s.presets) p.id,
+              for (final part in s.presets) part.id,
               for (final i in s.detection.instruments) i.id,
-              for (final p in s.own) p.id,
+              for (final part in s.own) part.id,
             ]),
             name: name,
             prompt: prompt,
@@ -153,11 +168,11 @@ class InstrumentsController {
   }
 
   void removeOwnPart(String id) {
-    _update(
+    _updateSuccess(
       (s) => s.copyWith(
         own: [
-          for (final p in s.own)
-            if (p.id != id) p,
+          for (final part in s.own)
+            if (part.id != id) part,
         ],
       ),
     );
@@ -167,16 +182,18 @@ class InstrumentsController {
 
   Future<void> playPreview() async {
     final state = store.state;
+
     if (state is InstrumentsStoreSuccessState) {
       await playerController.playRange(state.range.start, state.range.end);
     }
   }
 
-  void _update(
+  void _updateSuccess(
     InstrumentsStoreSuccessState Function(InstrumentsStoreSuccessState s)
     change,
   ) {
     final state = store.state;
+
     if (state is InstrumentsStoreSuccessState) {
       store.state = change(state);
     }

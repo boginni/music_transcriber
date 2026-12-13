@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:app_l10n/app_l10n.dart';
 
 import '../../../domain/dto/entities/shortened_url_entity.dart';
-import '../../home/controllers/shorten_history_store.dart';
+import '../controllers/shorten_history_store.dart';
 import '../components/shorten_history/shorten_history_empty_component.dart';
 import '../components/shorten_history/shorten_history_failure_component.dart';
 import '../components/shorten_history/shorten_history_success_component.dart';
@@ -82,6 +82,7 @@ class _HistoryPageState extends State<HistoryPage> {
             ShortenHistoryStoreSuccessState(:final entities) =>
               ShortenHistoryComponent(
                 entities: entities,
+                faviconProxyUrl: controller.environment.faviconProxy,
                 onTap: onTapEntity,
               ),
             ShortenHistoryStoreEmptyState() =>

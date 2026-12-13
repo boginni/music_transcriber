@@ -33,6 +33,7 @@ class SheetDeskComponent extends StatelessWidget {
     final small = context.textTheme.bodySmall?.copyWith(
       color: dark.onSurfaceVariant,
     );
+
     return ColoredBox(
       key: const ValueKey('sheet-desk'),
       color: sheetDesk,
@@ -104,7 +105,7 @@ class SheetDeskComponent extends StatelessWidget {
                         playhead: player,
                         colors: ScoreColors.of(
                           context.colorScheme,
-                          [for (final p in sheet.parts) p.id],
+                          [for (final part in sheet.parts) part.id],
                           fontFamily: context.textTheme.bodyMedium?.fontFamily,
                         ),
                         onSeek: onSeek,

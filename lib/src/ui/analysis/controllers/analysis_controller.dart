@@ -1,6 +1,7 @@
 import '../../../domain/dto/entities/transcription/model_size_enum.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
@@ -34,12 +35,17 @@ class AnalysisController {
   Future<void> load() async {
     final projectId = this.projectId;
     final range = this.range;
+
     if (projectId == null || range == null) {
-      store.state = AnalysisStoreState.invalidParams();
+      store.state = AnalysisStoreState.failure(
+        const InvalidRouteParamsFailure(),
+      );
       return;
     }
-    final previous = store.state;
-    if (previous is! AnalysisStoreSetupState) {
+
+    final previousState = store.state;
+
+    if (previousState is! AnalysisStoreSetupState) {
       store.state = AnalysisStoreState.loading();
     }
 
@@ -53,7 +59,7 @@ class AnalysisController {
     store.state = AnalysisStoreState.setup(
       project: result.success,
       range: range,
-      detector: switch (previous) {
+      detector: switch (previousState) {
         AnalysisStoreSetupState(:final detector) => detector,
         _ => ModelSizeEnum.large,
       },
@@ -62,6 +68,7 @@ class AnalysisController {
 
   void setDetector(ModelSizeEnum detector) {
     final state = store.state;
+
     if (state is AnalysisStoreSetupState) {
       store.state = AnalysisStoreState.setup(
         project: state.project,
@@ -77,24 +84,26 @@ class AnalysisController {
       AnalysisStoreBusyState(:final setup) => setup,
       _ => null,
     };
+
     if (setup == null) {
       return null;
     }
+
     store.state = AnalysisStoreState.detecting(setup);
 
-    final clip = await repository.addClip(
+    final clipResult = await repository.addClip(
       AddClipParamsEntity(projectId: setup.project.id, clip: setup.range),
     );
 
-    if (clip.isFailure) {
-      store.state = AnalysisStoreState.failure(clip.failure);
-      clip.failure.throwError();
+    if (clipResult.isFailure) {
+      store.state = AnalysisStoreState.failure(clipResult.failure);
+      clipResult.failure.throwError();
     }
 
     final result = await repository.analyzeClip(
       AnalyzeClipParamsEntity(
         projectId: setup.project.id,
-        clipId: clip.success.id,
+        clipId: clipResult.success.id,
         detector: setup.detector,
       ),
     );
@@ -103,6 +112,7 @@ class AnalysisController {
       AnalysisStoreDetectingState(:final cancelling) => cancelling,
       _ => false,
     };
+
     if (result.isFailure && cancelled) {
       store.state = setup;
       return null;
@@ -113,34 +123,41 @@ class AnalysisController {
         store.state = AnalysisStoreState.busy(setup, task: busy.task);
         return null;
       }
+
       store.state = AnalysisStoreState.failure(result.failure);
       result.failure.throwError();
     }
 
     store.state = setup;
+
     return result.success.id;
   }
 
   Future<void> cancel() async {
     final state = store.state;
+
     if (state is! AnalysisStoreDetectingState || state.cancelling) {
       return;
     }
+
     store.state = AnalysisStoreState.detecting(state.setup, cancelling: true);
 
     final result = await serverRepository.cancelTask();
 
-    final current = store.state;
-    if (result.isFailure && current is AnalysisStoreDetectingState) {
-      store.state = AnalysisStoreState.detecting(current.setup);
+    final currentState = store.state;
+
+    if (result.isFailure && currentState is AnalysisStoreDetectingState) {
+      store.state = AnalysisStoreState.detecting(currentState.setup);
     }
   }
 
   Future<void> cancelRunning() async {
     final state = store.state;
+
     if (state is! AnalysisStoreBusyState || state.cancelling) {
       return;
     }
+
     store.state = AnalysisStoreState.busy(
       state.setup,
       task: state.task,

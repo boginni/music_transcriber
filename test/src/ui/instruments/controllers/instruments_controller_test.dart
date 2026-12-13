@@ -7,6 +7,7 @@ import 'package:music_transcriber/src/domain/dto/entities/transcription/music_st
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recommendation_reason_enum.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/separation_mode_enum.dart';
+import 'package:music_transcriber/src/domain/failures/route_failures.dart';
 import 'package:music_transcriber/src/ui/instruments/controllers/instruments_controller.dart';
 import 'package:music_transcriber/src/ui/instruments/controllers/instruments_store.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
@@ -167,7 +168,14 @@ void main() {
 
       await controller.init();
 
-      expect(controller.store.state, isA<InstrumentsStoreInvalidParamsState>());
+      expect(
+        controller.store.state,
+        isA<InstrumentsStoreFailureState>().having(
+          (state) => state.failure,
+          'failure',
+          isA<InvalidRouteParamsFailure>(),
+        ),
+      );
     },
   );
 

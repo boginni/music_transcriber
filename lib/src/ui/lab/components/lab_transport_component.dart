@@ -1,9 +1,10 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:media_playback_components/media_playback_components.dart';
 
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
-import '../../player/components/transport_widget.dart';
+import '../../app/extensions/transport_extensions.dart';
 import '../../player/controllers/player_store.dart';
 
 class LabTransportComponent extends StatelessWidget {
@@ -26,8 +27,9 @@ class LabTransportComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final jumps = TransportWidget.bySeconds(context, skipBy, onSkip);
+    final jumps = context.jumpsBySeconds(skipBy, onSkip);
     final length = player.length;
+
     return Padding(
       padding: const .symmetric(horizontal: 16, vertical: 4),
       child: Column(
@@ -38,8 +40,9 @@ class LabTransportComponent extends StatelessWidget {
               TransportWidget(
                 playing: player.playing,
                 enabled: !player.isEmpty,
-                back: jumps.$1,
-                forward: jumps.$2,
+                back: jumps.back,
+                forward: jumps.forward,
+                texts: context.transportTexts,
                 onTogglePlay: onTogglePlay,
                 onStop: onStop,
               ),

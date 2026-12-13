@@ -1,12 +1,11 @@
 import 'dart:ui' show AppExitResponse;
+import 'package:app_design_system/app_design_system.dart';
 
 import 'package:flutter/material.dart';
-import 'package:app_design_system/app_design_system.dart';
 import 'package:app_l10n/app_l10n.dart';
 
-import 'app_dependencies.dart';
 import 'controllers/app_controller.dart';
-import 'material_theme.dart';
+import 'extensions/theme_data_extensions.dart';
 
 class AppWidget extends StatefulWidget {
   const AppWidget({
@@ -21,15 +20,12 @@ class AppWidget extends StatefulWidget {
 }
 
 class _AppWidgetState extends State<AppWidget> {
-  final theme = const MaterialTheme();
-
   late final AppLifecycleListener lifecycle;
 
   @override
   void initState() {
     super.initState();
     lifecycle = AppLifecycleListener(onExitRequested: onExitRequested);
-    AppDependencies.registerSingleton(widget.controller);
     WidgetsBinding.instance.addPostFrameCallback(
       (timeStamp) {
         init();
@@ -41,6 +37,7 @@ class _AppWidgetState extends State<AppWidget> {
 
   Future<AppExitResponse> onExitRequested() async {
     await widget.controller.close();
+
     return AppExitResponse.exit;
   }
 
@@ -50,13 +47,10 @@ class _AppWidgetState extends State<AppWidget> {
     super.dispose();
   }
 
-  ThemeData get lightTheme => theme.getTheme(
-    ThemeData.light(useMaterial3: true),
-  );
+  ThemeData get lightTheme =>
+      ThemeData.light(useMaterial3: true).withAppTheme();
 
-  ThemeData get darkTheme => theme.getTheme(
-    ThemeData.dark(useMaterial3: true),
-  );
+  ThemeData get darkTheme => ThemeData.dark(useMaterial3: true).withAppTheme();
 
   @override
   Widget build(BuildContext context) {
@@ -69,14 +63,16 @@ class _AppWidgetState extends State<AppWidget> {
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: value.themeMode,
-          supportedLocales: AppL10n.supportedLocales,
-          localizationsDelegates: AppL10n.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           routerConfig: widget.controller.appRoutes.routes,
-          builder: (context, child) => ThemeRegistry(
-            lightTheme: lightTheme,
-            darkTheme: darkTheme,
-            child: child ?? const Offstage(),
-          ),
+          builder: (context, child) {
+            return ThemeRegistryWidget(
+              lightTheme: lightTheme,
+              darkTheme: darkTheme,
+              child: child ?? const Offstage(),
+            );
+          },
         );
       },
     );

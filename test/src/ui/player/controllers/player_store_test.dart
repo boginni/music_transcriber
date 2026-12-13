@@ -10,7 +10,7 @@ void main() {
     'when the length is read '
     'then it is the longest one',
     () {
-      final state = PlayerStoreState.loaded(
+      final state = PlayerStoreState.success(
         tracks: [
           const MixTrackEntity(
             id: 'a',

@@ -22,6 +22,7 @@ class SheetInfoComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final timing = sheet.timing;
+
     return Column(
       crossAxisAlignment: .start,
       spacing: 8,
@@ -41,10 +42,10 @@ class SheetInfoComponent extends StatelessWidget {
           Text(
             l10n.found_x(
               [
-                for (final d in sheet.detected)
-                  d.share > 0
-                      ? '${d.name} ${(d.share * 100).round()}%'
-                      : d.name,
+                for (final instrument in sheet.detected)
+                  instrument.share > 0
+                      ? '${instrument.name} ${(instrument.share * 100).round()}%'
+                      : instrument.name,
               ].join(', '),
             ),
           ),
@@ -72,12 +73,14 @@ class SheetInfoComponent extends StatelessWidget {
               tooltip: l10n.open_in_musescore,
               onPressed: () => onOpenExternally(sheet.musicXmlUrl),
             ),
-            for (final s in sheet.skipped)
+            for (final skipped in sheet.skipped)
               ActionChip(
                 avatar: const Icon(Icons.block, size: 18),
-                label: Text(l10n.x_skipped_y(s.name, s.reason)),
-                tooltip: s.originalUrl != null ? l10n.listen_anyway : null,
-                onPressed: switch (s.originalUrl) {
+                label: Text(l10n.x_skipped_y(skipped.name, skipped.reason)),
+                tooltip: skipped.originalUrl != null
+                    ? l10n.listen_anyway
+                    : null,
+                onPressed: switch (skipped.originalUrl) {
                   final url? => () => onOpenExternally(url),
                   null => null,
                 },

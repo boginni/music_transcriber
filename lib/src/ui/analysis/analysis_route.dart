@@ -26,6 +26,7 @@ class AnalysisRouteConfig extends AppRouteConfig {
   AppRoute getRouteFromParams(Map<String, String> params) {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
+
     return AnalysisRoute(
       projectId: params['projectId'],
       range: start == null || end == null || end <= start

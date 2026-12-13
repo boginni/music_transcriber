@@ -1,10 +1,15 @@
 import 'package:app_assets/app_assets.dart';
 import 'package:dio/dio.dart';
+import 'package:feature_custom_file_picker/feature_custom_file_picker.dart';
+import 'package:feature_file_picker/feature_file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:get_it/get_it.dart';
+import 'package:media_file_picker/media_file_picker.dart';
+import 'package:media_playback_components/media_playback_components.dart';
 import 'package:music_synth/music_synth.dart';
 
-import '../../domain/environment.dart';
+import '../../domain/environment_settings.dart';
 import '../../domain/repositories/audio_repository.dart';
 import '../../domain/repositories/device_runtime_repository.dart';
 import '../../domain/repositories/lab_repository.dart';
@@ -20,7 +25,7 @@ import '../../external/datasources/server_process_datasource.dart';
 import '../../external/datasources/shorten_url_datasource.dart';
 import '../../external/datasources/transcription_datasource.dart';
 import '../../external/interceptors/dio_failure_handling_interceptor.dart';
-import '../../external/provider/shorten_url_history_provider.dart';
+import '../../external/stores/shorten_url_history_store.dart';
 import '../../external/repositories/audio_repository_impl.dart';
 import '../../external/repositories/device_runtime_repository_impl.dart';
 import '../../external/repositories/lab_repository_impl.dart';
@@ -28,24 +33,35 @@ import '../../external/repositories/server_process_repository_impl.dart';
 import '../../external/repositories/server_repository_impl.dart';
 import '../../external/repositories/shorten_url_repository_impl.dart';
 import '../../external/repositories/transcription_repository_impl.dart';
+import '../../external/stores/reconnecting_stream_store.dart';
+import '../../external/stores/running_server_store.dart';
+import '../../external/stores/subscription_store.dart';
+import 'app_routes.dart';
 import 'controllers/app_store.dart';
+import 'extensions/picker_texts_extensions.dart';
 
 class AppDependencies {
   static final GetIt _app = GetIt.asNewInstance();
 
   static void init() {
-    _init(_app);
+    _registerAll(_app);
   }
 
-  static void _init(GetIt i) {
+  static void _registerAll(GetIt i) {
+    const environment = EnvironmentSettings();
+
+    i.registerSingleton(environment);
+
     final dio = Dio();
 
-    dio.interceptors.add(DioFailureHandlingInterceptor());
+    dio.interceptors.add(
+      DioFailureHandlingInterceptor(baseUrl: environment.baseUrl),
+    );
 
     i.registerSingleton(dio);
     i.registerSingleton(AppStore());
 
-    i.registerFactory(ShortenUrlHistoryProvider.new);
+    i.registerLazySingleton(ShortenUrlHistoryStore.new);
 
     i.registerFactory(
       () => ShortenUrlDatasource(
@@ -54,9 +70,33 @@ class AppDependencies {
       ),
     );
 
-    i.registerFactory(
-      () => const DeviceRuntimeDatasource(),
+    i.registerLazySingleton(AppRoutes.new);
+
+    i.registerLazySingleton(
+      () => MediaPlayerController(
+        store: MediaPlayerStore(),
+        engines: [RecordingMediaEngine(SoLoud.instance)],
+      ),
     );
+
+    i.registerLazySingleton<FilePicker>(
+      () => CustomFilePicker(
+        navigatorKey: i.get<AppRoutes>().navigatorKey,
+        texts: (context) {
+          return context.filePickerTexts;
+        },
+        plugins: [
+          MediaFilePickerPlugin(
+            player: i.get(),
+            texts: (context) {
+              return context.mediaPreviewTexts;
+            },
+          ),
+        ],
+      ),
+    );
+
+    i.registerFactory(() => DeviceRuntimeDatasource(i.get()));
 
     i.registerFactory<DeviceRuntimeRepository>(
       () => DeviceRuntimeRepositoryImpl(
@@ -68,12 +108,10 @@ class AppDependencies {
       () => ShortenUrlRepositoryImpl(i.get()),
     );
 
-    // --
-
     final transcriberDio = Dio()
       ..interceptors.add(
         DioFailureHandlingInterceptor(
-          baseUrl: Environment.transcriberUrl,
+          baseUrl: environment.transcriberUrl,
           receiveTimeout: const Duration(minutes: 30),
         ),
       );
@@ -81,7 +119,7 @@ class AppDependencies {
     i.registerFactory(
       () => TranscriptionDatasource(
         transcriberDio,
-        baseUrl: Environment.transcriberUrl,
+        baseUrl: environment.transcriberUrl,
       ),
     );
 
@@ -89,42 +127,40 @@ class AppDependencies {
       () => TranscriptionRepositoryImpl(i.get()),
     );
 
-    // --
-
     i.registerFactory(
-      () => LabDatasource(transcriberDio, baseUrl: Environment.transcriberUrl),
+      () => LabDatasource(transcriberDio, baseUrl: environment.transcriberUrl),
     );
 
     i.registerFactory<LabRepository>(() => LabRepositoryImpl(i.get()));
 
-    // --
-
     i.registerFactory(
       () =>
-          ServerDatasource(transcriberDio, baseUrl: Environment.transcriberUrl),
+          ServerDatasource(transcriberDio, baseUrl: environment.transcriberUrl),
     );
 
-    i.registerFactory<ServerRepository>(() => ServerRepositoryImpl(i.get()));
+    i.registerFactory<ServerRepository>(
+      () => ServerRepositoryImpl(i.get(), ReconnectingStreamStore()),
+    );
 
-    // --
-
-    // One owner for the server process the app starts, whichever screen
-    // started it, so it can be stopped from any screen and on exit.
-    i.registerLazySingleton(
+    i.registerLazySingleton(RunningServerStore.new);
+    i.registerFactory(
       () => ServerProcessDatasource(
-        directory: Environment.transcriberServerDir,
-        url: Environment.transcriberUrl,
+        i.get(),
+        directory: environment.transcriberServerDir,
+        url: environment.transcriberUrl,
       ),
     );
 
     i.registerFactory<ServerProcessRepository>(
-      () => ServerProcessRepositoryImpl(i.get()),
+      () => ServerProcessRepositoryImpl(i.get(), SubscriptionStore()),
     );
 
-    // --
-
     i.registerFactory(() => RecordingDatasource(transcriberDio));
-    // One SoundFont worker for the whole app: it parses the SoundFont once.
+    _registerPlayback(i);
+  }
+
+  /// One SoundFont worker for the whole app: it parses the SoundFont once.
+  static void _registerPlayback(GetIt i) {
     i.registerLazySingleton(
       () => SoundFontSynth(
         loadSoundFont: () => rootBundle.load(AppAssetsResources.fluidR3GmSf2),
@@ -138,8 +174,6 @@ class AppDependencies {
     i.registerFactory<AudioRepository>(
       () => AudioRepositoryImpl(i.get(), i.get(), i.get()),
     );
-
-    // --
   }
 
   static void restart() {

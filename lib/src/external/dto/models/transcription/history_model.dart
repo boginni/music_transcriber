@@ -7,24 +7,26 @@ class HistoryModel extends HistoryEntity {
     if (json is! Map) {
       return null;
     }
-    Map<String, int> counts(Object? m) => {
-      for (final e in (m as Map? ?? const {}).entries)
-        e.key as String: e.value as int,
+
+    Map<String, int> counts(Object? json) => {
+      for (final entry in (json as Map? ?? const {}).entries)
+        entry.key as String: entry.value as int,
     };
+
     return HistoryModel(
       current: json['current'] as int,
       versions: [
-        for (final v
+        for (final version
             in (json['versions'] as List).cast<Map<dynamic, dynamic>>())
           VersionEntity(
-            id: v['id'] as int,
-            step: v['step'] as String,
+            id: version['id'] as int,
+            step: version['step'] as String,
             created: DateTime.fromMillisecondsSinceEpoch(
-              ((v['created'] as num) * 1000).round(),
+              ((version['created'] as num) * 1000).round(),
             ),
-            parent: v['parent'] as int?,
-            notes: counts(v['notes']),
-            changed: counts(v['changed']),
+            parent: version['parent'] as int?,
+            notes: counts(version['notes']),
+            changed: counts(version['changed']),
           ),
       ],
     );
@@ -44,13 +46,13 @@ class StepModel extends StepEntity {
     name: json['name'] as String,
     description: json['description'] as String,
     setting: switch (json['setting']) {
-      final Map<String, dynamic> s => StepSettingEntity(
-        label: s['label'] as String,
-        unit: s['unit'] as String,
-        min: (s['min'] as num).toDouble(),
-        max: (s['max'] as num).toDouble(),
-        defaultValue: (s['default'] as num).toDouble(),
-        step: (s['step'] as num).toDouble(),
+      final Map<String, dynamic> setting => StepSettingEntity(
+        label: setting['label'] as String,
+        unit: setting['unit'] as String,
+        min: (setting['min'] as num).toDouble(),
+        max: (setting['max'] as num).toDouble(),
+        defaultValue: (setting['default'] as num).toDouble(),
+        step: (setting['step'] as num).toDouble(),
       ),
       _ => null,
     },

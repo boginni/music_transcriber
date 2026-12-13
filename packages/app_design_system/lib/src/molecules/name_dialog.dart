@@ -32,15 +32,17 @@ class NameDialog extends StatefulWidget {
   }) {
     return showDialog<String>(
       context: context,
-      builder: (context) => NameDialog(
-        title: title,
-        initial: initial,
-        label: label,
-        saveLabel: saveLabel,
-        cancelLabel: cancelLabel,
-        hint: hint,
-        isRequired: isRequired,
-      ),
+      builder: (context) {
+        return NameDialog(
+          title: title,
+          initial: initial,
+          label: label,
+          saveLabel: saveLabel,
+          cancelLabel: cancelLabel,
+          hint: hint,
+          isRequired: isRequired,
+        );
+      },
     );
   }
 
@@ -53,7 +55,7 @@ class _NameDialogState extends State<NameDialog> {
 
   bool get _valid => !widget.isRequired || _text.text.trim().isNotEmpty;
 
-  void _save() {
+  void _saveName() {
     if (_valid) {
       Navigator.pop(context, _text.text.trim());
     }
@@ -73,16 +75,18 @@ class _NameDialogState extends State<NameDialog> {
         width: 400,
         child: ListenableBuilder(
           listenable: _text,
-          builder: (context, child) => TextField(
-            key: const ValueKey('name-field'),
-            controller: _text,
-            autofocus: true,
-            decoration: InputDecoration(
-              labelText: widget.label,
-              hintText: widget.hint,
-            ),
-            onSubmitted: (_) => _save(),
-          ),
+          builder: (context, child) {
+            return TextField(
+              key: const ValueKey('name-field'),
+              controller: _text,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: widget.label,
+                hintText: widget.hint,
+              ),
+              onSubmitted: (_) => _saveName(),
+            );
+          },
         ),
       ),
       actions: [
@@ -92,11 +96,13 @@ class _NameDialogState extends State<NameDialog> {
         ),
         ListenableBuilder(
           listenable: _text,
-          builder: (context, child) => FilledButton(
-            key: const ValueKey('name-save'),
-            onPressed: _valid ? _save : null,
-            child: Text(widget.saveLabel),
-          ),
+          builder: (context, child) {
+            return FilledButton(
+              key: const ValueKey('name-save'),
+              onPressed: _valid ? _saveName : null,
+              child: Text(widget.saveLabel),
+            );
+          },
         ),
       ],
     );

@@ -41,6 +41,7 @@ class OwnPartsComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return Column(
       crossAxisAlignment: .stretch,
       spacing: 8,
@@ -50,17 +51,20 @@ class OwnPartsComponent extends StatelessWidget {
           l10n.describe_any_sound_in_your_own_words,
           style: context.textTheme.bodySmall,
         ),
-        for (final p in parts)
+        for (final part in parts)
           ListTile(
-            key: ValueKey('own-${p.id}'),
+            key: ValueKey('own-${part.id}'),
             dense: true,
-            title: Text(p.name),
+            title: Text(part.name),
             subtitle: Text(
-              l10n.x_transcribed_as_y(p.prompt, _labelName(context, p.label)),
+              l10n.x_transcribed_as_y(
+                part.prompt,
+                _labelName(context, part.label),
+              ),
             ),
             trailing: IconButton(
               tooltip: l10n.remove,
-              onPressed: () => onRemove(p.id),
+              onPressed: () => onRemove(part.id),
               icon: const Icon(Icons.close),
             ),
           ),
@@ -102,8 +106,11 @@ class OwnPartsComponent extends StatelessWidget {
                     isDense: true,
                     items: [
                       DropdownMenuItem(child: Text(l10n.any_instrument)),
-                      for (final l in labels)
-                        DropdownMenuItem(value: l.id, child: Text(l.name)),
+                      for (final label in labels)
+                        DropdownMenuItem(
+                          value: label.id,
+                          child: Text(label.name),
+                        ),
                     ],
                     onChanged: onLabel,
                   ),

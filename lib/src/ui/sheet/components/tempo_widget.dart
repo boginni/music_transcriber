@@ -28,6 +28,7 @@ class TempoWidget extends StatelessWidget {
     final l10n = context.l10n;
     final changed = bpm != originalBpm;
     final color = changed ? context.colorScheme.primary : null;
+
     return Row(
       mainAxisSize: .min,
       children: [

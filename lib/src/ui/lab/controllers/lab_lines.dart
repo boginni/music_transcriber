@@ -1,4 +1,4 @@
 List<String> labLines(String text) => [
-  for (final l in text.split('\n'))
-    if (l.trim().isNotEmpty) l.trim(),
+  for (final line in text.split('\n'))
+    if (line.trim().isNotEmpty) line.trim(),
 ];

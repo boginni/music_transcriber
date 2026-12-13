@@ -2,6 +2,7 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/failures/route_failures.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../project/project_route.dart';
 import '../../transcription_setup/transcription_setup_route.dart';
@@ -47,6 +48,7 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
 
   void onBack() {
     controller.pause();
+
     if (!context.maybePop() && controller.projectId != null) {
       context.goToRoute(
         ProjectRoute(
@@ -75,66 +77,71 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final player = controller.playerController;
+
     return ListenableBuilder(
       listenable: Listenable.merge([store, store.filter, store.ownPrompt]),
-      builder: (context, child) => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            key: const ValueKey('to-project'),
-            tooltip: l10n.project,
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back),
-          ),
-          title: Text(switch (store.state) {
-            InstrumentsStoreSuccessState(:final project) => project.title,
-            _ => l10n.choose_instruments,
-          }),
-        ),
-        body: switch (store.state) {
-          InstrumentsStoreInitialState() => const Offstage(),
-          InstrumentsStoreLoadingState() => const InstrumentsLoadingComponent(),
-          InstrumentsStoreInvalidParamsState() => InstrumentsFailureComponent(
-            message: l10n.this_link_is_not_valid,
-          ),
-          InstrumentsStoreFailureState(:final failure) =>
-            InstrumentsFailureComponent(
-              message: failure.message(context),
-              onRetry: controller.init,
+      builder: (context, child) {
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              key: const ValueKey('to-project'),
+              tooltip: l10n.project,
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back),
             ),
-          final InstrumentsStoreSuccessState success =>
-            InstrumentsChoiceComponent(
-              key: ValueKey(success.detection.id),
-              state: success,
-              preview: ValueListenableBuilder(
-                valueListenable: player.store,
-                builder: (context, playback, child) => ClipPreviewWidget(
-                  recording: success.project.recording,
-                  clip: success.range,
-                  player: playback,
-                  onPlay: controller.playPreview,
-                  onPause: controller.pause,
-                  onSeek: player.seek,
+            title: Text(switch (store.state) {
+              InstrumentsStoreSuccessState(:final project) => project.title,
+              _ => l10n.choose_instruments,
+            }),
+          ),
+          body: switch (store.state) {
+            InstrumentsStoreInitialState() => const Offstage(),
+            InstrumentsStoreLoadingState() =>
+              const InstrumentsLoadingComponent(),
+            InstrumentsStoreFailureState(:final failure) =>
+              InstrumentsFailureComponent(
+                message: failure.message(context),
+                onRetry: failure is InvalidRouteParamsFailure
+                    ? null
+                    : controller.init,
+              ),
+            final InstrumentsStoreSuccessState success =>
+              InstrumentsChoiceComponent(
+                key: ValueKey(success.detection.id),
+                state: success,
+                preview: ValueListenableBuilder(
+                  valueListenable: player.store,
+                  builder: (context, playback, child) {
+                    return ClipPreviewWidget(
+                      recording: success.project.recording,
+                      clip: success.range,
+                      player: playback,
+                      onPlay: controller.playPreview,
+                      onPause: controller.pause,
+                      onSeek: player.seek,
+                    );
+                  },
                 ),
+                onSeparation: controller.setSeparation,
+                onChoose: (id, chosen) => controller.choose(id, chosen: chosen),
+                filter: store.filter,
+                ownParts: OwnPartsComponent(
+                  parts: success.own,
+                  labels: success.labels,
+                  name: store.ownName,
+                  prompt: store.ownPrompt,
+                  draftLabel: success.draftLabel,
+                  canAdd: store.canAddOwn,
+                  onLabel: controller.setDraftLabel,
+                  onAdd: controller.addOwnPart,
+                  onRemove: controller.removeOwnPart,
+                ),
+                onContinue: () => onContinue(success),
+                onBack: onBack,
               ),
-              onSeparation: controller.setSeparation,
-              onChoose: (id, chosen) => controller.choose(id, chosen: chosen),
-              filter: store.filter,
-              ownParts: OwnPartsComponent(
-                parts: success.own,
-                labels: success.labels,
-                name: store.ownName,
-                prompt: store.ownPrompt,
-                draftLabel: success.draftLabel,
-                canAdd: store.canAddOwn,
-                onLabel: controller.setDraftLabel,
-                onAdd: controller.addOwnPart,
-                onRemove: controller.removeOwnPart,
-              ),
-              onContinue: () => onContinue(success),
-              onBack: onBack,
-            ),
-        },
-      ),
+          },
+        );
+      },
     );
   }
 }

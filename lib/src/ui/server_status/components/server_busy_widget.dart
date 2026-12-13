@@ -28,6 +28,7 @@ class ServerBusyWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final running = status?.task;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),

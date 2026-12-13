@@ -931,5 +931,34 @@
         "type": "int"
       }
     }
-  }
+  },
+  "play_a_preview": "Play a preview",
+  "could_not_play_this_file": "Could not play this file. Click to try again",
+  "home_folder": "Home",
+  "desktop": "Desktop",
+  "documents": "Documents",
+  "downloads": "Downloads",
+  "music": "Music",
+  "pictures": "Pictures",
+  "videos": "Videos",
+  "open": "Open",
+  "select_folder": "Select folder",
+  "search_this_folder": "Search this folder",
+  "up_one_folder": "Up one folder",
+  "show_hidden_files": "Show hidden files",
+  "new_folder": "New folder",
+  "folder_name": "Folder name",
+  "could_not_create_the_folder": "Could not create the folder",
+  "file_name": "File name",
+  "replace": "Replace",
+  "x_already_exists": "{x} already exists. Replace it?",
+  "@x_already_exists": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "nothing_to_pick_here": "Nothing to pick here",
+  "could_not_open_this_folder": "Could not open this folder"
 }

@@ -61,7 +61,7 @@ class ProjectsStoreSuccessState extends ProjectsStoreState {
   final List<ProjectSummaryEntity> projects;
 }
 
-class ProjectsStoreCreatingState extends ProjectsStoreState {
+class ProjectsStoreCreatingState extends ProjectsStoreLoadingState {
   const ProjectsStoreCreatingState(this.title);
 
   final String title;

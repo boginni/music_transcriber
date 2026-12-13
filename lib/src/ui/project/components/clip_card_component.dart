@@ -6,7 +6,7 @@ import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
 import 'analysis_tile.dart';
-import 'project_actions.dart';
+import 'project_actions_params.dart';
 import 'transcription_tile.dart';
 
 class ClipCardComponent extends StatelessWidget {
@@ -21,18 +21,18 @@ class ClipCardComponent extends StatelessWidget {
   final ProjectEntity project;
   final ProjectClipEntity clip;
   final bool selected;
-  final ProjectActions actions;
+  final ProjectActionsParams actions;
 
   bool get _whole =>
       clip.start == Duration.zero && clip.end >= project.duration;
 
-  String _range(BuildContext context) => context.l10n.x_y_z(
+  String _rangeText(BuildContext context) => context.l10n.x_y_z(
     clip.start.clipTime,
     clip.end.clipTime,
     clip.length.clipTime,
   );
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _renameClip(BuildContext context) async {
     final name = await NameDialog.show(
       context,
       title: context.l10n.rename,
@@ -41,12 +41,13 @@ class ClipCardComponent extends StatelessWidget {
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
+
     if (name != null) {
       actions.onRenameClip(clip, name);
     }
   }
 
-  Future<void> _delete(BuildContext context, int analyses, int jobs) async {
+  Future<void> _deleteClip(BuildContext context, int analyses, int jobs) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_clip,
@@ -58,6 +59,7 @@ class ClipCardComponent extends StatelessWidget {
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
+
     if (confirmed) {
       actions.onDeleteClip(clip);
     }
@@ -72,7 +74,8 @@ class ClipCardComponent extends StatelessWidget {
         ? clip.name
         : _whole
         ? l10n.whole_recording
-        : _range(context);
+        : _rangeText(context);
+
     return Card.outlined(
       margin: const .only(bottom: 12),
       color: selected ? context.colorScheme.secondaryContainer : null,
@@ -85,7 +88,7 @@ class ClipCardComponent extends StatelessWidget {
               leading: const Icon(Icons.content_cut),
               title: Text(title, style: context.textTheme.titleSmall),
               subtitle: clip.name.isNotEmpty || _whole
-                  ? Text(_range(context))
+                  ? Text(_rangeText(context))
                   : null,
               onTap: () => actions.onSelectClip(clip),
               trailing: Row(
@@ -98,22 +101,22 @@ class ClipCardComponent extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: l10n.rename,
-                    onPressed: () => _rename(context),
+                    onPressed: () => _renameClip(context),
                     icon: const Icon(Icons.edit_outlined),
                   ),
                   IconButton(
                     tooltip: l10n.delete,
                     onPressed: () =>
-                        _delete(context, analyses.length, jobs.length),
+                        _deleteClip(context, analyses.length, jobs.length),
                     icon: const Icon(Icons.delete_outline),
                   ),
                 ],
               ),
             ),
-            for (final a in analyses)
+            for (final analysis in analyses)
               Padding(
                 padding: const .only(left: 32),
-                child: AnalysisTile(analysis: a, actions: actions),
+                child: AnalysisTile(analysis: analysis, actions: actions),
               ),
             for (final job in jobs)
               Padding(

@@ -52,6 +52,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     final projectId = await controller.create(
       fileTypeLabel: context.l10n.audio,
     );
+
     if (projectId != null && mounted) {
       context.goToRoute(ProjectRoute(projectId: projectId));
     }
@@ -72,6 +73,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
+
     if (confirmed) {
       await controller.delete(project.id);
     }
@@ -80,10 +82,12 @@ class _ProjectsPageState extends State<ProjectsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return ValueListenableBuilder(
       valueListenable: store,
       builder: (context, state, child) {
         final busy = state is ProjectsStoreCreatingState;
+
         return Scaffold(
           appBar: AppBar(
             title: Text(l10n.music_transcriber),
@@ -93,21 +97,25 @@ class _ProjectsPageState extends State<ProjectsPage> {
                   controller.processController.store,
                   controller.statusController.store,
                 ]),
-                builder: (context, child) => ServerProcessWidget(
-                  process: controller.processController.store.state,
-                  online: controller.statusController.store.status != null,
-                  onStart: controller.processController.start,
-                  onStop: controller.processController.stop,
-                  onRestart: controller.processController.restart,
-                ),
+                builder: (context, child) {
+                  return ServerProcessWidget(
+                    process: controller.processController.store.state,
+                    online: controller.statusController.store.status != null,
+                    onStart: controller.processController.start,
+                    onStop: controller.processController.stop,
+                    onRestart: controller.processController.restart,
+                  );
+                },
               ),
               const SizedBox(width: 8),
               ValueListenableBuilder(
                 valueListenable: controller.statusController.store,
-                builder: (context, status, child) => GpuStatusWidget(
-                  status: status.status,
-                  onFree: controller.statusController.freeGpu,
-                ),
+                builder: (context, status, child) {
+                  return GpuStatusWidget(
+                    status: status.status,
+                    onFree: controller.statusController.freeGpu,
+                  );
+                },
               ),
               const SizedBox(width: 8),
               IconButton(
@@ -129,6 +137,8 @@ class _ProjectsPageState extends State<ProjectsPage> {
           ),
           body: switch (state) {
             ProjectsStoreInitialState() => const Offstage(),
+            ProjectsStoreCreatingState(:final title) =>
+              ProjectsCreatingComponent(title: title),
             ProjectsStoreLoadingState() => const ProjectsLoadingComponent(),
             ProjectsStoreFailureState(:final failure) =>
               ProjectsFailureComponent(
@@ -142,8 +152,6 @@ class _ProjectsPageState extends State<ProjectsPage> {
                 onOpen: onOpen,
                 onDelete: onDelete,
               ),
-            ProjectsStoreCreatingState(:final title) =>
-              ProjectsCreatingComponent(title: title),
           },
         );
       },

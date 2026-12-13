@@ -2,6 +2,45 @@ include: package:flutter_lints/flutter.yaml
 formatter:
   trailing_commas: preserve
 
+plugins:
+  architecture_lints:
+    path: ../feature_support_lib/packages/architecture_lints
+    diagnostics:
+      avoid_static_values: true
+      avoid_mutable_fields: true
+      avoid_private_repository_methods: true
+      store_state_names: true
+      store_starts_initial: true
+      result_variable_suffix: true
+      repository_returns_result: true
+      handle_every_result: true
+      use_caught_error: true
+      const_controllers: true
+      avoid_controllers_in_components: true
+      respect_layers: true
+      avoid_implementation_types: true
+      avoid_constructor_logic: true
+      one_class_per_ui_file: true
+      enum_names: true
+      avoid_records: true
+      avoid_comments: true
+      avoid_widget_methods: true
+      max_lines: true
+      name_what_it_is: true
+      avoid_one_letter_names: true
+      locator_only_in_routes: true
+      avoid_hardcoded_text: true
+      avoid_widget_variables: true
+      avoid_arrow_builders: true
+      blank_line_after_brace: true
+      blank_line_after_variables: true
+      blank_line_before_control_flow: true
+      blank_line_before_last_return: true
+      private_method_says_what: true
+      class_says_what: true
+      avoid_static_classes: true
+      records_in_records_folder: true
+
 analyzer:
   errors:
     todo: ignore

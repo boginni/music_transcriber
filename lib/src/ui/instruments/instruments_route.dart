@@ -25,6 +25,7 @@ class InstrumentsRouteConfig extends AppRouteConfig {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
     final analysisId = params['analysis'];
+
     return InstrumentsRoute(
       projectId: params['projectId'],
       range: start == null || end == null || end <= start

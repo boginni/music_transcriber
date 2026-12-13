@@ -10,6 +10,7 @@ import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/server_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
@@ -52,34 +53,38 @@ class TranscriptionSetupController {
     final projectId = this.projectId;
     final range = this.range;
     final separation = this.separation;
+
     if (projectId == null || range == null || separation == null) {
-      store.state = TranscriptionSetupStoreState.invalidParams();
+      store.state = TranscriptionSetupStoreState.failure(
+        const InvalidRouteParamsFailure(),
+      );
       return;
     }
+
     store.state = TranscriptionSetupStoreState.loading();
 
-    final project = await repository.getProject(projectId);
+    final projectResult = await repository.getProject(projectId);
 
-    if (project.isFailure) {
-      store.state = TranscriptionSetupStoreState.failure(project.failure);
-      project.failure.throwError();
+    if (projectResult.isFailure) {
+      store.state = TranscriptionSetupStoreState.failure(projectResult.failure);
+      projectResult.failure.throwError();
     }
 
-    final names = await _names(project.success);
+    final namesResult = await _loadNames(projectResult.success);
 
-    if (names.isFailure) {
-      store.state = TranscriptionSetupStoreState.failure(names.failure);
-      names.failure.throwError();
+    if (namesResult.isFailure) {
+      store.state = TranscriptionSetupStoreState.failure(namesResult.failure);
+      namesResult.failure.throwError();
     }
 
     store.state = TranscriptionSetupStoreState.setup(
-      project: project.success,
+      project: projectResult.success,
       range: range,
       separation: separation,
       analysisId: analysisId,
       ownParts: [
-        for (final p in ownParts)
-          if (instrumentIds.contains(p.id)) p,
+        for (final part in ownParts)
+          if (instrumentIds.contains(part.id)) part,
       ],
       instruments: [
         for (final id in instrumentIds)
@@ -87,8 +92,8 @@ class TranscriptionSetupController {
             id: id,
             name:
                 {
-                  ...names.success,
-                  for (final p in ownParts) p.id: p.name,
+                  ...namesResult.success,
+                  for (final part in ownParts) part.id: part.name,
                 }[id] ??
                 id,
             share: 0,
@@ -97,41 +102,52 @@ class TranscriptionSetupController {
     );
   }
 
-  Future<Result<Map<String, String>>> _names(ProjectEntity project) async {
+  Future<Result<Map<String, String>>> _loadNames(ProjectEntity project) async {
     if (instrumentIds.isEmpty) {
       return const Result.success({});
     }
+
     if (analysisId case final analysisId?) {
-      final analysis = await repository.getAnalysis(project.id, analysisId);
-      if (analysis.isFailure) {
-        return Result.failure(analysis.failure);
+      final analysisResult = await repository.getAnalysis(
+        project.id,
+        analysisId,
+      );
+
+      if (analysisResult.isFailure) {
+        return Result.failure(analysisResult.failure);
       }
+
       return Result.success({
-        for (final i in analysis.success.instruments) i.id: i.name,
+        for (final i in analysisResult.success.instruments) i.id: i.name,
       });
     }
-    final hints = await repository.getInstrumentHints();
-    if (hints.isFailure) {
-      return Result.failure(hints.failure);
+
+    final hintsResult = await repository.getInstrumentHints();
+
+    if (hintsResult.isFailure) {
+      return Result.failure(hintsResult.failure);
     }
-    return Result.success({for (final h in hints.success) h.id: h.name});
+
+    return Result.success({
+      for (final hint in hintsResult.success) hint.id: hint.name,
+    });
   }
 
   void setTranscriber(
     TranscriptionEngineEnum engine,
     MuscriptorSizeEnum? size,
   ) {
-    _update((s) => s.copyWith(engine: engine, muscriptor: size));
+    _updateSetup((s) => s.copyWith(engine: engine, muscriptor: size));
   }
 
-  void setFast(bool fast) => _update((s) => s.copyWith(fast: fast));
+  void setFast(bool fast) => _updateSetup((s) => s.copyWith(fast: fast));
 
   void setIsolator(ModelSizeEnum isolator) {
-    _update((s) => s.copyWith(isolator: isolator));
+    _updateSetup((s) => s.copyWith(isolator: isolator));
   }
 
   void setDefaultLabels(LabelModeEnum mode) {
-    _update(
+    _updateSetup(
       (s) => s.copyWith(
         defaultLabels: mode,
         labels: {...s.labels}..removeWhere((_, m) => m == mode),
@@ -140,7 +156,7 @@ class TranscriptionSetupController {
   }
 
   void setLabels(String instrumentId, LabelModeEnum? mode) {
-    _update(
+    _updateSetup(
       (s) => s.copyWith(
         labels: mode == null || mode == s.defaultLabels
             ? ({...s.labels}..remove(instrumentId))
@@ -155,24 +171,26 @@ class TranscriptionSetupController {
       TranscriptionSetupStoreBusyState(:final setup) => setup,
       _ => null,
     };
+
     if (setup == null) {
       return null;
     }
+
     store.state = TranscriptionSetupStoreState.transcribing(setup);
 
-    final clip = await repository.addClip(
+    final clipResult = await repository.addClip(
       AddClipParamsEntity(projectId: setup.project.id, clip: setup.range),
     );
 
-    if (clip.isFailure) {
-      store.state = TranscriptionSetupStoreState.failure(clip.failure);
-      clip.failure.throwError();
+    if (clipResult.isFailure) {
+      store.state = TranscriptionSetupStoreState.failure(clipResult.failure);
+      clipResult.failure.throwError();
     }
 
     final result = await repository.transcribeClip(
       TranscribeClipParamsEntity(
         projectId: setup.project.id,
-        clipId: clip.success.id,
+        clipId: clipResult.success.id,
         options: setup.options,
         analysisId: setup.analysisId,
       ),
@@ -182,6 +200,7 @@ class TranscriptionSetupController {
       TranscriptionSetupStoreTranscribingState(:final cancelling) => cancelling,
       _ => false,
     };
+
     if (result.isFailure && cancelled) {
       store.state = setup;
       return null;
@@ -192,6 +211,7 @@ class TranscriptionSetupController {
         store.state = TranscriptionSetupStoreState.busy(setup, task: busy.task);
         return null;
       }
+
       store.state = TranscriptionSetupStoreState.failure(result.failure);
       result.failure.throwError();
     }
@@ -201,10 +221,12 @@ class TranscriptionSetupController {
 
   Future<void> cancel() async {
     final state = store.state;
+
     if (state is! TranscriptionSetupStoreTranscribingState ||
         state.cancelling) {
       return;
     }
+
     store.state = TranscriptionSetupStoreState.transcribing(
       state.setup,
       cancelling: true,
@@ -212,18 +234,23 @@ class TranscriptionSetupController {
 
     final result = await serverRepository.cancelTask();
 
-    final current = store.state;
+    final currentState = store.state;
+
     if (result.isFailure &&
-        current is TranscriptionSetupStoreTranscribingState) {
-      store.state = TranscriptionSetupStoreState.transcribing(current.setup);
+        currentState is TranscriptionSetupStoreTranscribingState) {
+      store.state = TranscriptionSetupStoreState.transcribing(
+        currentState.setup,
+      );
     }
   }
 
   Future<void> cancelRunning() async {
     final state = store.state;
+
     if (state is! TranscriptionSetupStoreBusyState || state.cancelling) {
       return;
     }
+
     store.state = TranscriptionSetupStoreState.busy(
       state.setup,
       task: state.task,
@@ -247,13 +274,14 @@ class TranscriptionSetupController {
     }
   }
 
-  void _update(
+  void _updateSetup(
     TranscriptionSetupStoreSetupState Function(
       TranscriptionSetupStoreSetupState s,
     )
     change,
   ) {
     final state = store.state;
+
     if (state is TranscriptionSetupStoreSetupState) {
       store.state = change(state);
     }

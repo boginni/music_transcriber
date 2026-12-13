@@ -23,11 +23,13 @@ class LabStore extends ChangeNotifier
 
   set state(LabStoreState value) {
     _state = value;
-    if (value case LabStoreReadyState(:final open?)) {
-      for (final cut in open.cuts) {
+
+    if (value case LabStoreSuccessState(:final openExperiment?)) {
+      for (final cut in openExperiment.cuts) {
         (_notes[cut.id] ??= LabCutNotesStore(cut.notes)).show(cut.notes);
       }
     }
+
     notifyListeners();
   }
 
@@ -42,9 +44,11 @@ class LabStore extends ChangeNotifier
     keys.dispose();
     newExperiment.dispose();
     addDescriptions.dispose();
+
     for (final notes in _notes.values) {
       notes.dispose();
     }
+
     super.dispose();
   }
 }
@@ -58,15 +62,15 @@ sealed class LabStoreState {
 
   factory LabStoreState.failure(Failure failure) = LabStoreFailureState;
 
-  factory LabStoreState.ready({
+  factory LabStoreState.success({
     required List<LabExperimentSummaryEntity> experiments,
     required List<ProjectSummaryEntity> projects,
-    LabExperimentEntity? open,
-    String heard,
+    LabExperimentEntity? openExperiment,
+    String heardId,
     bool running,
     bool cancelling,
     Failure? failure,
-  }) = LabStoreReadyState;
+  }) = LabStoreSuccessState;
 }
 
 class LabStoreInitialState extends LabStoreState {
@@ -83,12 +87,12 @@ class LabStoreFailureState extends LabStoreState {
   final Failure failure;
 }
 
-class LabStoreReadyState extends LabStoreState {
-  const LabStoreReadyState({
+class LabStoreSuccessState extends LabStoreState {
+  const LabStoreSuccessState({
     required this.experiments,
     required this.projects,
-    this.open,
-    this.heard = clipId,
+    this.openExperiment,
+    this.heardId = clipId,
     this.running = false,
     this.cancelling = false,
     this.failure,
@@ -98,35 +102,37 @@ class LabStoreReadyState extends LabStoreState {
 
   final List<LabExperimentSummaryEntity> experiments;
   final List<ProjectSummaryEntity> projects;
-  final LabExperimentEntity? open;
-  final String heard;
+  final LabExperimentEntity? openExperiment;
+  final String heardId;
   final bool running;
   final bool cancelling;
   final Failure? failure;
 
   LabCutEntity? get heardCut =>
-      open?.cuts.where((c) => c.id == heard).firstOrNull;
+      openExperiment?.cuts.where((c) => c.id == heardId).firstOrNull;
 
   List<String> get audibleIds => [
     clipId,
-    for (final (cut, _) in open?.tree ?? const <(LabCutEntity, int)>[])
-      if (cut.url != null) cut.id,
+    for (final branch in openExperiment?.tree ?? const <LabCutBranchEntity>[])
+      if (branch.cut.url != null) branch.cut.id,
   ];
 
-  LabStoreReadyState copyWith({
+  LabStoreSuccessState copyWith({
     List<LabExperimentSummaryEntity>? experiments,
     List<ProjectSummaryEntity>? projects,
-    LabExperimentEntity? Function()? open,
-    String? heard,
+    LabExperimentEntity? Function()? openExperiment,
+    String? heardId,
     bool? running,
     bool? cancelling,
     Failure? Function()? failure,
   }) {
-    return LabStoreReadyState(
+    return LabStoreSuccessState(
       experiments: experiments ?? this.experiments,
       projects: projects ?? this.projects,
-      open: open == null ? this.open : open(),
-      heard: heard ?? this.heard,
+      openExperiment: openExperiment == null
+          ? this.openExperiment
+          : openExperiment(),
+      heardId: heardId ?? this.heardId,
       running: running ?? this.running,
       cancelling: cancelling ?? this.cancelling,
       failure: failure == null ? this.failure : failure(),

@@ -4,6 +4,7 @@ import '../../domain/dto/entities/lab/lab_cut_op_enum.dart';
 import '../../domain/dto/entities/lab/lab_entity.dart';
 import '../../domain/dto/params/lab/create_lab_experiment_params_entity.dart';
 import '../../domain/repositories/lab_repository.dart';
+import '../architecture/datasource_calls.dart';
 import '../datasources/lab_datasource.dart';
 
 class LabRepositoryImpl implements LabRepository {
@@ -11,36 +12,28 @@ class LabRepositoryImpl implements LabRepository {
 
   const LabRepositoryImpl(this.datasource);
 
-  static Future<Result<T>> _call<T>(Future<T> Function() run) async {
-    try {
-      return Result.success(await run());
-    } catch (e, s) {
-      return Result.failureFromCatch(e, s);
-    }
-  }
-
   @override
   Future<Result<List<LabExperimentSummaryEntity>>> getExperiments() =>
-      _call(datasource.getExperiments);
+      resultOf(datasource.getExperiments);
 
   @override
   Future<Result<LabExperimentEntity>> getExperiment(String id) =>
-      _call(() => datasource.getExperiment(id));
+      resultOf(() => datasource.getExperiment(id));
 
   @override
   Future<Result<LabExperimentEntity>> createExperiment(
     CreateLabExperimentParamsEntity params,
-  ) => _call(() => datasource.createExperiment(params));
+  ) => resultOf(() => datasource.createExperiment(params));
 
   @override
   Future<Result<LabExperimentEntity>> renameExperiment(
     String id,
     String name,
-  ) => _call(() => datasource.renameExperiment(id, name));
+  ) => resultOf(() => datasource.renameExperiment(id, name));
 
   @override
   Future<Result<void>> deleteExperiment(String id) =>
-      _call(() => datasource.deleteExperiment(id));
+      resultOf(() => datasource.deleteExperiment(id));
 
   @override
   Future<Result<LabExperimentEntity>> addCuts(
@@ -48,7 +41,7 @@ class LabRepositoryImpl implements LabRepository {
     List<String> descriptions, {
     String? parent,
     LabCutOpEnum op = LabCutOpEnum.sam,
-  }) => _call(
+  }) => resultOf(
     () => datasource.addCuts(id, descriptions, parent: parent, op: op),
   );
 
@@ -58,15 +51,15 @@ class LabRepositoryImpl implements LabRepository {
     String cutId, {
     int? rating,
     String? notes,
-  }) => _call(
+  }) => resultOf(
     () => datasource.rateCut(id, cutId, rating: rating, notes: notes),
   );
 
   @override
   Future<Result<LabExperimentEntity>> deleteCut(String id, String cutId) =>
-      _call(() => datasource.deleteCut(id, cutId));
+      resultOf(() => datasource.deleteCut(id, cutId));
 
   @override
   Future<Result<LabExperimentEntity>> run(String id) =>
-      _call(() => datasource.run(id));
+      resultOf(() => datasource.run(id));
 }

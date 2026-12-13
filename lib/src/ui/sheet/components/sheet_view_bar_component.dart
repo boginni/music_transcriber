@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../controllers/note_naming_enum.dart';
 import '../controllers/sheet_view_store.dart';
 import '../controllers/sheet_width_enum.dart';
+import 'note_naming_field.dart';
+import 'sheet_width_field.dart';
 
 class SheetViewBarComponent extends StatelessWidget {
   const SheetViewBarComponent({
@@ -32,6 +34,7 @@ class SheetViewBarComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return Padding(
       padding: const .symmetric(horizontal: 16, vertical: 6),
       child: Wrap(
@@ -48,23 +51,7 @@ class SheetViewBarComponent extends StatelessWidget {
             onSelected: onNoteNames,
           ),
           if (state.noteNames)
-            SegmentedButton<NoteNamingEnum>(
-              key: const ValueKey('note-naming'),
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: [
-                ButtonSegment(
-                  value: NoteNamingEnum.letters,
-                  label: Text(l10n.c_d_e),
-                ),
-                ButtonSegment(
-                  value: NoteNamingEnum.solfege,
-                  label: Text(l10n.do_re_mi),
-                ),
-              ],
-              selected: {state.naming},
-              onSelectionChanged: (s) => onNaming(s.first),
-            ),
+            NoteNamingField(naming: state.naming, onNaming: onNaming),
           Tooltip(
             message: l10n.while_playing_scroll_to_keep_the_cursor_in_view,
             child: Row(
@@ -100,30 +87,7 @@ class SheetViewBarComponent extends StatelessWidget {
             onSelectionChanged: (s) => onHorizontal(s.first),
           ),
           if (!state.horizontal)
-            SegmentedButton<SheetWidthEnum>(
-              key: const ValueKey('sheet-width'),
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              segments: [
-                ButtonSegment(
-                  value: SheetWidthEnum.normal,
-                  icon: const Icon(Icons.crop_portrait),
-                  tooltip: l10n.normal_width,
-                ),
-                ButtonSegment(
-                  value: SheetWidthEnum.wide,
-                  icon: const Icon(Icons.crop_landscape),
-                  tooltip: l10n.wide,
-                ),
-                ButtonSegment(
-                  value: SheetWidthEnum.full,
-                  icon: const Icon(Icons.fit_screen_outlined),
-                  tooltip: l10n.full_width,
-                ),
-              ],
-              selected: {state.width},
-              onSelectionChanged: (s) => onWidth(s.first),
-            ),
+            SheetWidthField(width: state.width, onWidth: onWidth),
           const SizedBox(width: 8),
           IconButton(
             tooltip: l10n.zoom_out,

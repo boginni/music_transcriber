@@ -17,7 +17,7 @@ void main() {
     );
   }
 
-  group('FaviconImage Goldens', () {
+  group('FaviconWidget Goldens', () {
     testWidgets(
       'given a valid url '
       'when the widget renders '
@@ -29,7 +29,7 @@ void main() {
         await mockNetworkImagesFor(() async {
           await tester.pumpWidget(
             buildGoldenWrapper(
-              const FaviconImage(
+              const FaviconWidget(
                 proxyUrl: tProxyUrl,
                 url: tUrl,
                 size: 48.0,
@@ -41,7 +41,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await expectLater(
-          find.byType(FaviconImage),
+          find.byType(FaviconWidget),
           matchesGoldenFile('goldens/favicon_image_success.png'),
         );
       },
@@ -57,7 +57,7 @@ void main() {
 
         await tester.pumpWidget(
           buildGoldenWrapper(
-            const FaviconImage(
+            const FaviconWidget(
               proxyUrl: tProxyUrl,
               url: tUrl,
               size: 48.0,
@@ -67,7 +67,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await expectLater(
-          find.byType(FaviconImage),
+          find.byType(FaviconWidget),
           matchesGoldenFile('goldens/favicon_image_failure.png'),
         );
       },

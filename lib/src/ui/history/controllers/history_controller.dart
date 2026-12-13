@@ -1,17 +1,20 @@
 import 'dart:async';
 
+import '../../../domain/environment_settings.dart';
 import '../../../domain/repositories/device_runtime_repository.dart';
 import '../../../domain/repositories/shorten_url_repository.dart';
-import '../../home/controllers/shorten_history_store.dart';
+import 'shorten_history_store.dart';
 
 class HistoryController {
   final ShortenHistoryStore shortenHistoryStore;
   final ShortenUrlRepository repository;
   final DeviceRuntimeRepository runtimeRepository;
+  final EnvironmentSettings environment;
 
   const HistoryController(
     this.repository,
-    this.runtimeRepository, {
+    this.runtimeRepository,
+    this.environment, {
     required this.shortenHistoryStore,
   });
 

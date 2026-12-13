@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:app_l10n/app_l10n.dart';
-import 'package:music_transcriber/src/ui/app/material_theme.dart';
+import 'package:music_transcriber/src/ui/app/extensions/theme_data_extensions.dart';
 
 class MaterialAppTesting extends StatefulWidget {
   const MaterialAppTesting({
@@ -15,23 +15,19 @@ class MaterialAppTesting extends StatefulWidget {
 }
 
 class _MaterialAppTestingState extends State<MaterialAppTesting> {
-  final theme = const MaterialTheme();
+  ThemeData get lightTheme => ThemeData.light(
+    useMaterial3: true,
+  ).withAppTheme(usesCustomFont: false);
 
-  ThemeData get lightTheme => theme.getTheme(
-    ThemeData.light(useMaterial3: true),
-    usesCustomFont: false,
-  );
-
-  ThemeData get darkTheme => theme.getTheme(
-    ThemeData.dark(useMaterial3: true),
-    usesCustomFont: false,
-  );
+  ThemeData get darkTheme => ThemeData.dark(
+    useMaterial3: true,
+  ).withAppTheme(usesCustomFont: false);
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      localizationsDelegates: AppL10n.localizationsDelegates,
-      supportedLocales: AppL10n.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: lightTheme,
       darkTheme: darkTheme,
       home: Scaffold(

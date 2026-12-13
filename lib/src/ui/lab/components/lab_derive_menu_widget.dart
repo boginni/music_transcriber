@@ -23,29 +23,32 @@ class LabDeriveMenuWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return PopupMenuButton<LabDeriveEnum>(
       enabled: enabled,
       tooltip: l10n.make_more_cuts_from_this_one,
       icon: const Icon(Icons.call_split),
       onSelected: onDerive,
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          key: const ValueKey('derive-sam'),
-          value: LabDeriveEnum.sam,
-          child: ListTile(
-            leading: const Icon(Icons.content_cut),
-            title: Text(l10n.sam_descriptions_from_this),
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem(
+            key: const ValueKey('derive-sam'),
+            value: LabDeriveEnum.sam,
+            child: ListTile(
+              leading: const Icon(Icons.content_cut),
+              title: Text(l10n.sam_descriptions_from_this),
+            ),
           ),
-        ),
-        PopupMenuItem(
-          key: const ValueKey('derive-drums'),
-          value: LabDeriveEnum.removeDrums,
-          child: ListTile(
-            leading: const Icon(Icons.filter_alt_outlined),
-            title: Text(l10n.remove_drums),
+          PopupMenuItem(
+            key: const ValueKey('derive-drums'),
+            value: LabDeriveEnum.removeDrums,
+            child: ListTile(
+              leading: const Icon(Icons.filter_alt_outlined),
+              title: Text(l10n.remove_drums),
+            ),
           ),
-        ),
-      ],
+        ];
+      },
     );
   }
 }

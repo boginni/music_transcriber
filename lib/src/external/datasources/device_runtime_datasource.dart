@@ -1,12 +1,15 @@
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
+import 'package:feature_file_picker/feature_file_picker.dart'
+    hide PickedFileEntity;
 import 'package:flutter/services.dart';
 
 import '../../domain/dto/entities/picked_file_entity.dart';
 
 class DeviceRuntimeDatasource {
-  const DeviceRuntimeDatasource();
+  const DeviceRuntimeDatasource(this.picker);
+
+  final FilePicker picker;
 
   Future<void> copyToClipboard(String text) async {
     await Clipboard.setData(
@@ -16,6 +19,7 @@ class DeviceRuntimeDatasource {
 
   Future<String?> getClipboardData() async {
     final data = await Clipboard.getData('text/plain');
+
     return data?.text;
   }
 
@@ -23,14 +27,16 @@ class DeviceRuntimeDatasource {
     required String label,
     required List<String> extensions,
   }) async {
-    final file = await openFile(
-      acceptedTypeGroups: [
-        XTypeGroup(label: label, extensions: extensions),
+    final file = await picker.pickFile(
+      types: [
+        FileTypeGroupEntity(label: label, extensions: extensions),
       ],
     );
+
     if (file == null) {
       return null;
     }
+
     return PickedFileEntity(path: file.path, name: file.name);
   }
 
@@ -40,6 +46,7 @@ class DeviceRuntimeDatasource {
         : Platform.isWindows
         ? 'explorer'
         : 'xdg-open';
+
     await Process.run(opener, [url]);
   }
 }

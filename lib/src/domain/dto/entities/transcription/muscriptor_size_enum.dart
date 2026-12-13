@@ -1,4 +1,4 @@
-// MuScriptor's sizes (it has no "base").
+/// MuScriptor's sizes (it has no "base").
 enum MuscriptorSizeEnum {
   large,
   medium,

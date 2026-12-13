@@ -25,6 +25,7 @@ class ProjectListTile extends StatelessWidget {
       'd MMM, HH:mm',
       context.locale.toLanguageTag(),
     ).format(project.created);
+
     return ListTile(
       key: ValueKey('project-${project.id}'),
       leading: const Icon(Icons.folder_outlined),

@@ -36,6 +36,7 @@ class LabController {
   Future<void> init() async {
     statusController.connect();
     await load();
+
     if (experimentId case final id?) {
       await open(id);
     }
@@ -53,86 +54,101 @@ class LabController {
   void startAddingDescriptions() => store.addDescriptions.clear();
 
   Future<void> load() async {
-    if (store.state is! LabStoreReadyState) {
+    if (store.state is! LabStoreSuccessState) {
       store.state = LabStoreState.loading();
     }
-    final (experiments, projects) = await (
-      repository.getExperiments(),
-      transcriptionRepository.getProjects(),
-    ).wait;
 
-    if (experiments.isFailure) {
-      store.state = LabStoreState.failure(experiments.failure);
-      experiments.failure.throwError();
+    final experimentsLoading = repository.getExperiments();
+    final projectsLoading = transcriptionRepository.getProjects();
+    final experimentsResult = await experimentsLoading;
+    final projectsResult = await projectsLoading;
+
+    if (experimentsResult.isFailure) {
+      store.state = LabStoreState.failure(experimentsResult.failure);
+      experimentsResult.failure.throwError();
     }
-    if (projects.isFailure) {
-      store.state = LabStoreState.failure(projects.failure);
-      projects.failure.throwError();
+
+    if (projectsResult.isFailure) {
+      store.state = LabStoreState.failure(projectsResult.failure);
+      projectsResult.failure.throwError();
     }
 
     final state = store.state;
-    store.state = state is LabStoreReadyState
+
+    store.state = state is LabStoreSuccessState
         ? state.copyWith(
-            experiments: experiments.success,
-            projects: projects.success,
+            experiments: experimentsResult.success,
+            projects: projectsResult.success,
           )
-        : LabStoreState.ready(
-            experiments: experiments.success,
-            projects: projects.success,
+        : LabStoreState.success(
+            experiments: experimentsResult.success,
+            projects: projectsResult.success,
           );
   }
 
   Future<void> open(String id) async {
     final state = store.state;
-    if (state is LabStoreReadyState && state.open?.id == id) {
+
+    if (state is LabStoreSuccessState && state.openExperiment?.id == id) {
       return;
     }
-    await _show(await repository.getExperiment(id));
+
+    await _showExperiment(await repository.getExperiment(id));
   }
 
   Future<void> create(CreateLabExperimentParamsEntity params) async {
-    await _show(await repository.createExperiment(params));
+    await _showExperiment(await repository.createExperiment(params));
     await load();
   }
 
   Future<void> rename(String name) async {
-    final open = _ready?.open;
-    if (open != null && name.trim().isNotEmpty) {
-      await _show(await repository.renameExperiment(open.id, name));
+    final openExperiment = _ready?.openExperiment;
+
+    if (openExperiment != null && name.trim().isNotEmpty) {
+      await _showExperiment(
+        await repository.renameExperiment(openExperiment.id, name),
+      );
       await load();
     }
   }
 
   Future<void> deleteOpen() async {
-    final open = _ready?.open;
-    if (open == null) {
+    final openExperiment = _ready?.openExperiment;
+
+    if (openExperiment == null) {
       return;
     }
-    final result = await repository.deleteExperiment(open.id);
+
+    final result = await repository.deleteExperiment(openExperiment.id);
+
     _throwIfFailed(result);
     playerController.unload();
-    _update((s) => s.copyWith(open: () => null));
+    _updateState((s) => s.copyWith(openExperiment: () => null));
     await load();
   }
 
   Future<void> addCuts(List<String> descriptions, {String? parent}) async {
-    final open = _ready?.open;
+    final openExperiment = _ready?.openExperiment;
     final clean = [
-      for (final d in descriptions)
-        if (d.trim().isNotEmpty) d.trim(),
+      for (final description in descriptions)
+        if (description.trim().isNotEmpty) description.trim(),
     ];
-    if (open != null && clean.isNotEmpty) {
-      await _show(await repository.addCuts(open.id, clean, parent: parent));
+
+    if (openExperiment != null && clean.isNotEmpty) {
+      await _showExperiment(
+        await repository.addCuts(openExperiment.id, clean, parent: parent),
+      );
       await load();
     }
   }
 
   Future<void> removeDrums({String? parent}) async {
-    final open = _ready?.open;
-    if (open != null) {
-      await _show(
+    final openExperiment = _ready?.openExperiment;
+
+    if (openExperiment != null) {
+      await _showExperiment(
         await repository.addCuts(
-          open.id,
+          openExperiment.id,
           const [],
           parent: parent,
           op: LabCutOpEnum.removeDrums,
@@ -142,83 +158,99 @@ class LabController {
     }
   }
 
-  // A cancelled run keeps what it finished, so the experiment is fetched
-  // again whatever the outcome.
+  /// A cancelled run keeps what it finished, so the experiment is fetched
+  /// again whatever the outcome.
   Future<void> run() async {
     final state = _ready;
-    final open = state?.open;
+    final openExperiment = state?.openExperiment;
+
     if (state == null ||
-        open == null ||
+        openExperiment == null ||
         state.running ||
-        open.pending.isEmpty) {
+        openExperiment.pending.isEmpty) {
       return;
     }
+
     playerController.pause();
     store.state = state.copyWith(running: true, failure: () => null);
 
-    final result = await repository.run(open.id);
+    final result = await repository.run(openExperiment.id);
 
     final cancelled = _ready?.cancelling ?? false;
-    _update((s) => s.copyWith(running: false, cancelling: false));
+
+    _updateState((s) => s.copyWith(running: false, cancelling: false));
+
     if (result.isSuccess) {
       await _setOpen(result.success);
     } else {
-      final again = await repository.getExperiment(open.id);
-      if (again.isSuccess) {
-        await _setOpen(again.success);
+      final refreshedResult = await repository.getExperiment(openExperiment.id);
+
+      if (refreshedResult.isSuccess) {
+        await _setOpen(refreshedResult.success);
       }
     }
+
     await load();
+
     if (result.isFailure && !cancelled) {
-      _update((s) => s.copyWith(failure: () => result.failure));
+      _updateState((s) => s.copyWith(failure: () => result.failure));
+
       if (result.failure is! ServerBusyFailure) {
         result.failure.throwError();
       }
     }
   }
 
-  // Cancels the GPU task that kept this run from starting.
+  /// Cancels the GPU task that kept this run from starting.
   Future<void> cancelRunning() async {
     if (_ready?.failure is! ServerBusyFailure) {
       return;
     }
+
     final result = await serverRepository.cancelTask();
+
     if (result.isFailure) {
       result.failure.throwError();
     }
-    _update((s) => s.copyWith(failure: () => null));
+
+    _updateState((s) => s.copyWith(failure: () => null));
   }
 
   Future<void> cancel() async {
     final state = _ready;
+
     if (state == null || !state.running || state.cancelling) {
       return;
     }
+
     store.state = state.copyWith(cancelling: true);
 
     final result = await serverRepository.cancelTask();
 
     if (result.isFailure) {
-      _update((s) => s.copyWith(cancelling: false));
+      _updateState((s) => s.copyWith(cancelling: false));
     }
   }
 
   void hear(String id) {
-    _update((s) => s.copyWith(heard: id));
+    _updateState((s) => s.copyWith(heardId: id));
     playerController.solo(id);
   }
 
   void hearNext({bool back = false}) {
     final state = _ready;
-    if (state == null || state.open == null) {
+
+    if (state == null || state.openExperiment == null) {
       return;
     }
+
     final ids = state.audibleIds;
-    final i = ids.indexOf(state.heard);
+    final i = ids.indexOf(state.heardId);
+
     hear(ids[(i + (back ? -1 : 1)) % ids.length]);
   }
 
-  Future<void> rate(LabCutEntity cut, int rating) => _rate(
+  Future<void> rate(LabCutEntity cut, int rating) => _rateCut(
     cut,
     rating: rating == cut.rating ? 0 : rating,
   );
@@ -231,73 +263,90 @@ class LabController {
 
   Future<void> note(LabCutEntity cut, String notes) async {
     if (notes != cut.notes) {
-      await _rate(cut, notes: notes);
+      await _rateCut(cut, notes: notes);
     }
   }
 
   Future<void> deleteCut(LabCutEntity cut) async {
-    final open = _ready?.open;
-    if (open != null) {
-      await _show(await repository.deleteCut(open.id, cut.id));
+    final openExperiment = _ready?.openExperiment;
+
+    if (openExperiment != null) {
+      await _showExperiment(
+        await repository.deleteCut(openExperiment.id, cut.id),
+      );
       await load();
     }
   }
 
-  Future<void> _rate(LabCutEntity cut, {int? rating, String? notes}) async {
-    final open = _ready?.open;
-    if (open == null) {
+  Future<void> _rateCut(LabCutEntity cut, {int? rating, String? notes}) async {
+    final openExperiment = _ready?.openExperiment;
+
+    if (openExperiment == null) {
       return;
     }
+
     final result = await repository.rateCut(
-      open.id,
+      openExperiment.id,
       cut.id,
       rating: rating,
       notes: notes,
     );
+
     _throwIfFailed(result);
-    _update((s) => s.copyWith(open: () => result.success));
+    _updateState((s) => s.copyWith(openExperiment: () => result.success));
     unawaited(load());
   }
 
-  Future<void> _show(Result<LabExperimentEntity> result) async {
+  Future<void> _showExperiment(Result<LabExperimentEntity> result) async {
     _throwIfFailed(result);
-    _update((s) => s.copyWith(failure: () => null));
+    _updateState((s) => s.copyWith(failure: () => null));
     await _setOpen(result.success);
   }
 
   Future<void> _setOpen(LabExperimentEntity experiment) async {
     final state = _ready;
+
     if (state == null) {
       return;
     }
+
     final ids = {
-      LabStoreReadyState.clipId,
-      for (final c in experiment.cuts)
-        if (c.url != null) c.id,
+      LabStoreSuccessState.clipId,
+      for (final cut in experiment.cuts)
+        if (cut.url != null) cut.id,
     };
-    final heard = state.open?.id != experiment.id || !ids.contains(state.heard)
-        ? LabStoreReadyState.clipId
-        : state.heard;
-    store.state = state.copyWith(open: () => experiment, heard: heard);
+
+    final heardId =
+        state.openExperiment?.id != experiment.id ||
+            !ids.contains(state.heardId)
+        ? LabStoreSuccessState.clipId
+        : state.heardId;
+
+    store.state = state.copyWith(
+      openExperiment: () => experiment,
+      heardId: heardId,
+    );
     await playerController.loadRecordings({
-      LabStoreReadyState.clipId: experiment.clipUrl,
-      for (final c in experiment.cuts) c.id: ?c.url,
-    }, audible: heard);
+      LabStoreSuccessState.clipId: experiment.clipUrl,
+      for (final cut in experiment.cuts) cut.id: ?cut.url,
+    }, audible: heardId);
   }
 
   void _throwIfFailed(Result<Object?> result) {
     if (result.isFailure) {
-      _update((s) => s.copyWith(failure: () => result.failure));
+      _updateState((s) => s.copyWith(failure: () => result.failure));
       result.failure.throwError();
     }
   }
 
-  LabStoreReadyState? get _ready => switch (store.state) {
-    final LabStoreReadyState state => state,
+  LabStoreSuccessState? get _ready => switch (store.state) {
+    final LabStoreSuccessState state => state,
     _ => null,
   };
 
-  void _update(LabStoreReadyState Function(LabStoreReadyState state) change) {
+  void _updateState(
+    LabStoreSuccessState Function(LabStoreSuccessState state) change,
+  ) {
     if (_ready case final state?) {
       store.state = change(state);
     }

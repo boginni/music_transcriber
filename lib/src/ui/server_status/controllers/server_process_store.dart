@@ -36,23 +36,27 @@ class ServerProcessStoreInitialState extends ServerProcessStoreState {
   const ServerProcessStoreInitialState();
 }
 
-class ServerProcessStoreStoppedState extends ServerProcessStoreState {
+sealed class ServerProcessStoreSuccessState extends ServerProcessStoreState {
+  const ServerProcessStoreSuccessState();
+}
+
+class ServerProcessStoreStoppedState extends ServerProcessStoreSuccessState {
   const ServerProcessStoreStoppedState();
 }
 
-class ServerProcessStoreStartingState extends ServerProcessStoreState {
+class ServerProcessStoreStartingState extends ServerProcessStoreSuccessState {
   const ServerProcessStoreStartingState();
 }
 
-class ServerProcessStoreRunningState extends ServerProcessStoreState {
+class ServerProcessStoreRunningState extends ServerProcessStoreSuccessState {
   const ServerProcessStoreRunningState();
 }
 
-class ServerProcessStoreStoppingState extends ServerProcessStoreState {
+class ServerProcessStoreStoppingState extends ServerProcessStoreSuccessState {
   const ServerProcessStoreStoppingState();
 }
 
-class ServerProcessStoreExitedState extends ServerProcessStoreState {
+class ServerProcessStoreExitedState extends ServerProcessStoreSuccessState {
   const ServerProcessStoreExitedState(this.code, this.log);
 
   final int code;

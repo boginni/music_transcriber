@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:golden_toolkit/golden_toolkit.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/shortened_url_entity.dart';
+import 'package:music_transcriber/src/domain/environment_settings.dart';
 import 'package:music_transcriber/src/domain/repositories/device_runtime_repository.dart';
 import 'package:music_transcriber/src/domain/repositories/shorten_url_repository.dart';
 import 'package:music_transcriber/src/ui/home/controllers/home_controller.dart';
@@ -118,6 +119,7 @@ void main() async {
               controller: HomeController(
                 shortenUrlRepositoryMock,
                 MockDeviceRuntimeRepository(),
+                const EnvironmentSettings(),
                 store: homeStore,
                 shortenHistoryStore: shortenHistoryStore,
               ),

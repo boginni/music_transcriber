@@ -7,9 +7,9 @@ import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode_enum.dart';
 import '../../entities/transcription/transcription_engine_enum.dart';
 
-// Whether instrument hints mean anything for these options: MuScriptor
-// hearing the raw recording looks for them, and instrument separation cuts
-// them out. Demucs stems are fixed.
+/// Whether instrument hints mean anything for these options: MuScriptor
+/// hearing the raw recording looks for them, and instrument separation cuts
+/// them out. Demucs stems are fixed.
 bool optionsUseHints(
   TranscriptionEngineEnum engine,
   SeparationModeEnum separation,
@@ -27,23 +27,23 @@ class TranscriptionOptionsEntity {
   final SeparationModeEnum separation;
   final bool simplify;
 
-  // MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk edges.
+  /// MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk edges.
   final bool fast;
 
-  // Instrument ids the song contains (empty = detect them): MuScriptor on
-  // the raw recording is told to look for them, and with
-  // SeparationModeEnum.instruments they are the ones cut out.
+  /// Instrument ids the song contains (empty = detect them): MuScriptor on
+  /// the raw recording is told to look for them, and with
+  /// SeparationModeEnum.instruments they are the ones cut out.
   final List<String> hints;
 
   final ModelSizeEnum isolator;
 
-  // SeparationModeEnum.instruments: how each instrument's cut is labelled
-  // to MuScriptor (missing: LabelModeEnum.all).
+  /// SeparationModeEnum.instruments: how each instrument's cut is labelled
+  /// to MuScriptor (missing: LabelModeEnum.all).
   final Map<String, LabelModeEnum> labels;
 
   final MuscriptorSizeEnum muscriptor;
 
-  // SeparationModeEnum.instruments: the user's own parts among `hints`.
+  /// SeparationModeEnum.instruments: the user's own parts among `hints`.
   final List<PartRequestEntity> parts;
 
   const TranscriptionOptionsEntity({

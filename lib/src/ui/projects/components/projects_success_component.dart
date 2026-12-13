@@ -24,6 +24,7 @@ class ProjectsSuccessComponent extends StatelessWidget {
         itemCount: projects.length,
         itemBuilder: (context, index) {
           final project = projects[index];
+
           return ProjectListTile(
             project: project,
             onTap: () => onOpen(project),

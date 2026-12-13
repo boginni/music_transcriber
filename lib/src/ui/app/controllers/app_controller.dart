@@ -17,9 +17,13 @@ class AppController {
 
   Future<void> init() async {}
 
-  // The app is closing: nothing is left to show a failure.
+  /// The app is closing: nothing is left to show a failure.
   Future<void> close() async {
-    await serverProcessRepository.stop();
+    final stopResult = await serverProcessRepository.stop();
+
+    if (stopResult.isFailure) {
+      debugPrint('The server was not stopped: ${stopResult.failure}');
+    }
   }
 
   Future<void> setThemeMode(ThemeMode? themeMode) async {

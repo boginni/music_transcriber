@@ -30,7 +30,7 @@ class ProjectEntity {
   final DateTime created;
   final Duration duration;
 
-  // The waveform: loudest sample per slice, 0..1, evenly over duration.
+  /// The waveform: loudest sample per slice, 0..1, evenly over duration.
   final List<double> peaks;
 
   final String url;
@@ -62,24 +62,28 @@ class ProjectEntity {
   );
 
   ProjectClipEntity? clip(String? id) {
-    for (final c in clips) {
-      if (c.id == id) {
-        return c;
+    for (final candidate in clips) {
+      if (candidate.id == id) {
+        return candidate;
       }
     }
+
     return null;
   }
 
   List<AnalysisSummaryEntity> analysesOf(String clipId) => [
-    for (final a in analyses)
-      if (a.clipId == clipId) a,
+    for (final analysis in analyses)
+      if (analysis.clipId == clipId) analysis,
   ];
 
-  // The analyses already made of range (the server keeps one clip per
-  // range, to 50 ms), newest first.
+  /// The analyses already made of range (the server keeps one clip per
+  /// range, to 50 ms), newest first.
   List<AnalysisSummaryEntity> analysesOfRange(ClipEntity range) {
     const near = Duration(milliseconds: 50);
-    bool close(Duration a, Duration b) => (a - b).abs() <= near;
+
+    bool close(Duration firstTime, Duration secondTime) =>
+        (firstTime - secondTime).abs() <= near;
+
     return [
       for (final clip in clips)
         if (close(clip.start, range.start) && close(clip.end, range.end))
@@ -88,14 +92,14 @@ class ProjectEntity {
   }
 
   List<TranscriptionJobEntity> transcriptionsOf(String clipId) => [
-    for (final t in transcriptions)
-      if (t.clipId == clipId) t,
+    for (final transcription in transcriptions)
+      if (transcription.clipId == clipId) transcription,
   ];
 
-  // Transcriptions whose clip is gone (from before clips existed).
+  /// Transcriptions whose clip is gone (from before clips existed).
   List<TranscriptionJobEntity> get unclipped => [
-    for (final t in transcriptions)
-      if (clip(t.clipId) == null) t,
+    for (final transcription in transcriptions)
+      if (clip(transcription.clipId) == null) transcription,
   ];
 }
 

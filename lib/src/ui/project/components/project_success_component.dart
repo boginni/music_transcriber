@@ -6,7 +6,7 @@ import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 import 'clip_card_component.dart';
-import 'project_actions.dart';
+import 'project_actions_params.dart';
 import 'transcription_tile.dart';
 
 class ProjectSuccessComponent extends StatelessWidget {
@@ -21,9 +21,9 @@ class ProjectSuccessComponent extends StatelessWidget {
   final ProjectEntity project;
   final ClipEntity selection;
   final Widget waveform;
-  final ProjectActions actions;
+  final ProjectActionsParams actions;
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _renameProject(BuildContext context) async {
     final title = await NameDialog.show(
       context,
       title: context.l10n.rename,
@@ -33,12 +33,13 @@ class ProjectSuccessComponent extends StatelessWidget {
       cancelLabel: context.l10n.cancel,
       isRequired: true,
     );
+
     if (title != null) {
       actions.onRename(title);
     }
   }
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> _deleteProject(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_project,
@@ -49,6 +50,7 @@ class ProjectSuccessComponent extends StatelessWidget {
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
+
     if (confirmed) {
       actions.onDelete();
     }
@@ -58,6 +60,7 @@ class ProjectSuccessComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final unclipped = project.unclipped;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
@@ -74,13 +77,13 @@ class ProjectSuccessComponent extends StatelessWidget {
                 ),
                 IconButton(
                   tooltip: l10n.rename,
-                  onPressed: () => _rename(context),
+                  onPressed: () => _renameProject(context),
                   icon: const Icon(Icons.edit_outlined),
                 ),
                 IconButton(
                   key: const ValueKey('delete-project'),
                   tooltip: l10n.delete_project,
-                  onPressed: () => _delete(context),
+                  onPressed: () => _deleteProject(context),
                   icon: const Icon(Icons.delete_outline),
                 ),
               ],

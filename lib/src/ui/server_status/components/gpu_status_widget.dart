@@ -11,12 +11,13 @@ class GpuStatusWidget extends StatelessWidget {
 
   final VoidCallback? onFree;
 
-  static String _gb(int mb) => (mb / 1024).toStringAsFixed(1);
+  static String _gigabytesText(int mb) => (mb / 1024).toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final gpu = status?.gpu;
+
     if (status == null) {
       return Tooltip(
         message: l10n.the_transcription_server_is_not_running,
@@ -33,16 +34,19 @@ class GpuStatusWidget extends StatelessWidget {
         ),
       );
     }
+
     if (gpu == null) {
       return const SizedBox.shrink();
     }
+
     final full = gpu.memoryFraction > 0.9;
+
     return Tooltip(
       message: l10n.x_y_of_z_gb_in_use(
         gpu.name,
-        _gb(gpu.usedMb),
-        _gb(gpu.totalMb),
-        _gb(gpu.serverMb),
+        _gigabytesText(gpu.usedMb),
+        _gigabytesText(gpu.totalMb),
+        _gigabytesText(gpu.serverMb),
         gpu.utilization,
         gpu.models.isEmpty ? l10n.none : gpu.models.join(', '),
       ),
@@ -61,7 +65,10 @@ class GpuStatusWidget extends StatelessWidget {
             ),
           ),
           Text(
-            l10n.x_of_y_gb(_gb(gpu.usedMb), _gb(gpu.totalMb)),
+            l10n.x_of_y_gb(
+              _gigabytesText(gpu.usedMb),
+              _gigabytesText(gpu.totalMb),
+            ),
             style: context.textTheme.bodySmall,
           ),
           SizedBox(

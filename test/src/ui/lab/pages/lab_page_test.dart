@@ -224,7 +224,7 @@ void main() {
     controller = controllerFor();
   });
 
-  String heard() => (controller.store.state as LabStoreReadyState).heard;
+  String heard() => (controller.store.state as LabStoreSuccessState).heardId;
 
   Future<void> pump(WidgetTester tester) async {
     tester.view.physicalSize = const Size(1600, 1200);
@@ -279,7 +279,7 @@ void main() {
           .where((t) => t.source == TrackSourceEnum.original)
           .single
           .id;
-      expect(playing(), LabStoreReadyState.clipId);
+      expect(playing(), LabStoreSuccessState.clipId);
       await tester.tap(find.byKey(const ValueKey('hear-c1')));
       await tester.pump();
       expect(playing(), 'c1');
@@ -387,7 +387,7 @@ void main() {
       final guitar = lab.experiment!.cuts.last;
       expect((guitar.description, guitar.parent), ('metal guitar', 'n1'));
       expect(
-        lab.experiment!.tree.map((e) => (e.$1.id, e.$2)),
+        lab.experiment!.tree.map((e) => (e.cut.id, e.depth)),
         [('c0', 0), ('n1', 0), ('n2', 1)],
       );
       final x = tester.getTopLeft(find.byKey(const ValueKey('hear-n2'))).dx;
@@ -396,7 +396,7 @@ void main() {
           .dx;
       expect(x, greaterThan(parentX));
 
-      for (final id in ['c0', 'n1', 'n2', LabStoreReadyState.clipId]) {
+      for (final id in ['c0', 'n1', 'n2', LabStoreSuccessState.clipId]) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pump();
         expect(heard(), id);

@@ -29,6 +29,7 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
 
   factory TranscriptionJobModel.fromJson(Map<String, dynamic> json) {
     final duration = json['duration'] as num?;
+
     return TranscriptionJobModel(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',

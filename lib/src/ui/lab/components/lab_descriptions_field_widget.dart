@@ -16,22 +16,24 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
 
   final TextEditingController controller;
 
-  void _add(LabPresetEnum preset) {
+  void _addPreset(LabPresetEnum preset) {
     final have = controller.text
         .split('\n')
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
+
     controller.text = [
       ...have,
-      for (final d in preset.descriptions)
-        if (!have.contains(d)) d,
+      for (final description in preset.descriptions)
+        if (!have.contains(description)) description,
     ].join('\n');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return Column(
       crossAxisAlignment: .stretch,
       spacing: 8,
@@ -42,12 +44,12 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
           crossAxisAlignment: .center,
           children: [
             Text(l10n.add),
-            for (final p in LabPresetEnum.values)
+            for (final preset in LabPresetEnum.values)
               ActionChip(
-                key: ValueKey('preset-${p.name}'),
+                key: ValueKey('preset-${preset.name}'),
                 avatar: const Icon(Icons.add, size: 16),
-                label: Text(labPresetName(context, p)),
-                onPressed: () => _add(p),
+                label: Text(labPresetName(context, preset)),
+                onPressed: () => _addPreset(preset),
               ),
           ],
         ),

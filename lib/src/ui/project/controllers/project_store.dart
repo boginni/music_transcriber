@@ -26,8 +26,6 @@ sealed class ProjectStoreState {
 
   factory ProjectStoreState.loading() = ProjectStoreLoadingState;
 
-  factory ProjectStoreState.invalidParams() = ProjectStoreInvalidParamsState;
-
   factory ProjectStoreState.failure(Failure failure) = ProjectStoreFailureState;
 
   factory ProjectStoreState.success(
@@ -42,10 +40,6 @@ class ProjectStoreInitialState extends ProjectStoreState {
 
 class ProjectStoreLoadingState extends ProjectStoreState {
   const ProjectStoreLoadingState();
-}
-
-class ProjectStoreInvalidParamsState extends ProjectStoreState {
-  const ProjectStoreInvalidParamsState();
 }
 
 class ProjectStoreFailureState extends ProjectStoreState {

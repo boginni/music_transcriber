@@ -2,7 +2,7 @@ import 'task_phase_enum.dart';
 import 'task_stage_enum.dart';
 
 class ServerStatusEntity {
-  // null: no NVIDIA driver to ask.
+  /// null: no NVIDIA driver to ask.
   final GpuStatusEntity? gpu;
 
   final TaskProgressEntity? task;
@@ -62,7 +62,7 @@ class TaskProgressEntity {
 
   final String? partName;
 
-  // 1-based.
+  /// 1-based.
   final int step;
   final int steps;
 
@@ -82,11 +82,12 @@ class TaskProgressEntity {
     this.phases = const [],
   });
 
-  // Extrapolated from the pace so far; null until there's enough of it.
+  /// Extrapolated from the pace so far; null until there's enough of it.
   Duration? get remaining {
     if (fraction < 0.03 || elapsed.inSeconds < 5) {
       return null;
     }
+
     return elapsed * ((1 - fraction) / fraction);
   }
 }
@@ -95,11 +96,11 @@ class ModelActivityEntity {
   final String name;
   final bool loading;
 
-  // Loading: its weights in VRAM so far. Working: the server's VRAM.
+  /// Loading: its weights in VRAM so far. Working: the server's VRAM.
   final double gb;
 
-  // What that came to last time (weights; the peak while working); null
-  // before it was ever measured.
+  /// What that came to last time (weights; the peak while working); null
+  /// before it was ever measured.
   final double? expectedGb;
 
   const ModelActivityEntity({
@@ -110,7 +111,8 @@ class ModelActivityEntity {
   });
 
   String get memory {
-    String g(double v) => '${v.toStringAsFixed(1)}G';
+    String g(double gigabytes) => '${gigabytes.toStringAsFixed(1)}G';
+
     return expectedGb == null ? g(gb) : '${g(gb)}/${g(expectedGb!)}';
   }
 }

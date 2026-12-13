@@ -2,6 +2,7 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/recording_entity.dart';
+import 'package:music_transcriber/src/domain/failures/route_failures.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_controller.dart';
 import 'package:music_transcriber/src/ui/player/controllers/player_store.dart';
 import 'package:music_transcriber/src/ui/project/controllers/project_controller.dart';
@@ -80,7 +81,14 @@ void main() {
 
       await controller.init();
 
-      expect(controller.store.state, isA<ProjectStoreInvalidParamsState>());
+      expect(
+        controller.store.state,
+        isA<ProjectStoreFailureState>().having(
+          (state) => state.failure,
+          'failure',
+          isA<InvalidRouteParamsFailure>(),
+        ),
+      );
       verifyNever(() => repository.getProject(any()));
     },
   );

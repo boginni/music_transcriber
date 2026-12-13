@@ -36,9 +36,6 @@ sealed class TranscriptionSetupStoreState {
   factory TranscriptionSetupStoreState.loading() =
       TranscriptionSetupStoreLoadingState;
 
-  factory TranscriptionSetupStoreState.invalidParams() =
-      TranscriptionSetupStoreInvalidParamsState;
-
   factory TranscriptionSetupStoreState.failure(Failure failure) =
       TranscriptionSetupStoreFailureState;
 
@@ -71,18 +68,19 @@ class TranscriptionSetupStoreLoadingState extends TranscriptionSetupStoreState {
   const TranscriptionSetupStoreLoadingState();
 }
 
-class TranscriptionSetupStoreInvalidParamsState
-    extends TranscriptionSetupStoreState {
-  const TranscriptionSetupStoreInvalidParamsState();
-}
-
 class TranscriptionSetupStoreFailureState extends TranscriptionSetupStoreState {
   const TranscriptionSetupStoreFailureState(this.failure);
 
   final Failure failure;
 }
 
-class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
+sealed class TranscriptionSetupStoreSuccessState
+    extends TranscriptionSetupStoreState {
+  const TranscriptionSetupStoreSuccessState();
+}
+
+class TranscriptionSetupStoreSetupState
+    extends TranscriptionSetupStoreSuccessState {
   const TranscriptionSetupStoreSetupState({
     required this.project,
     required this.range,
@@ -104,7 +102,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
   final List<DetectedInstrumentEntity> instruments;
   final String? analysisId;
 
-  // The user's own parts among `instruments`.
+  /// The user's own parts among `instruments`.
   final List<PartRequestEntity> ownParts;
   final TranscriptionEngineEnum engine;
   final MuscriptorSizeEnum muscriptor;
@@ -117,10 +115,10 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
 
   bool get usesMuscriptor => engine == TranscriptionEngineEnum.muscriptor;
 
-  // Only MuScriptor is told instruments; the piano model hears notes.
+  /// Only MuScriptor is told instruments; the piano model hears notes.
   bool get labelling => isolating && usesMuscriptor;
 
-  // Transcribed as any instrument: MuScriptor is told nothing about it.
+  /// Transcribed as any instrument: MuScriptor is told nothing about it.
   bool transcribedAsAny(String id) =>
       ownParts.any((p) => p.id == id && p.label == null);
 
@@ -138,9 +136,11 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
       isolator: isolator,
       muscriptor: muscriptor,
     );
+
     if (instruments.isEmpty) {
       return options;
     }
+
     return options.withHints(
       [for (final i in instruments) i.id],
       labels: isolating ? sentLabels : const {},
@@ -174,7 +174,7 @@ class TranscriptionSetupStoreSetupState extends TranscriptionSetupStoreState {
 }
 
 class TranscriptionSetupStoreTranscribingState
-    extends TranscriptionSetupStoreState {
+    extends TranscriptionSetupStoreSuccessState {
   const TranscriptionSetupStoreTranscribingState(
     this.setup, {
     this.cancelling = false,
@@ -184,8 +184,9 @@ class TranscriptionSetupStoreTranscribingState
   final bool cancelling;
 }
 
-// Another GPU task was running, so the server refused this one.
-class TranscriptionSetupStoreBusyState extends TranscriptionSetupStoreState {
+/// Another GPU task was running, so the server refused this one.
+class TranscriptionSetupStoreBusyState
+    extends TranscriptionSetupStoreSuccessState {
   const TranscriptionSetupStoreBusyState(
     this.setup, {
     required this.task,

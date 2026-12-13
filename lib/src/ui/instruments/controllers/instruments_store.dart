@@ -48,9 +48,6 @@ sealed class InstrumentsStoreState {
 
   factory InstrumentsStoreState.loading() = InstrumentsStoreLoadingState;
 
-  factory InstrumentsStoreState.invalidParams() =
-      InstrumentsStoreInvalidParamsState;
-
   factory InstrumentsStoreState.failure(Failure failure) =
       InstrumentsStoreFailureState;
 
@@ -70,10 +67,6 @@ class InstrumentsStoreInitialState extends InstrumentsStoreState {
 
 class InstrumentsStoreLoadingState extends InstrumentsStoreState {
   const InstrumentsStoreLoadingState();
-}
-
-class InstrumentsStoreInvalidParamsState extends InstrumentsStoreState {
-  const InstrumentsStoreInvalidParamsState();
 }
 
 class InstrumentsStoreFailureState extends InstrumentsStoreState {
@@ -100,18 +93,18 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
   final SeparationModeEnum separation;
   final Set<String> chosen;
 
-  // Every instrument MuScriptor knows (and drums): what an own part can be
-  // transcribed as.
+  /// Every instrument MuScriptor knows (and drums): what an own part can be
+  /// transcribed as.
   final List<InstrumentHintEntity> presets;
 
-  // Parts described by the user, isolated beside the chosen ones.
+  /// Parts described by the user, isolated beside the chosen ones.
   final List<PartRequestEntity> own;
   final String? draftLabel;
 
   bool get isolating => separation == SeparationModeEnum.instruments;
 
-  // Drums are isolated for playback only, so they matter only when
-  // isolating.
+  /// Drums are isolated for playback only, so they matter only when
+  /// isolating.
   Set<String> get sent =>
       isolating ? chosen : chosen.where((id) => id != 'drums').toSet();
 
@@ -121,8 +114,8 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
       !isolating || chosen.any((id) => id != 'drums') || own.isNotEmpty;
 
   List<InstrumentHintEntity> get labels => [
-    for (final p in presets)
-      if (p.id != 'drums') p,
+    for (final part in presets)
+      if (part.id != 'drums') part,
   ];
 
   List<String> get sentInDetectionOrder {
@@ -130,15 +123,17 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
       for (final i in detection.instruments)
         if (sent.contains(i.id)) i.id,
     ];
+
     return [
       ...detected,
       ...sent.where((id) => !detected.contains(id)),
-      for (final p in sentOwn) p.id,
+      for (final part in sentOwn) part.id,
     ];
   }
 
   List<DetectedInstrumentEntity> listedFor(String filter) {
     final query = filter.trim().toLowerCase();
+
     return [
       for (final i in detection.instruments)
         if (query.isEmpty ||
@@ -150,7 +145,7 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
 
   Duration get estimate => detection.estimate.forMode(separation, {
     ...sent,
-    for (final p in sentOwn) p.id,
+    for (final part in sentOwn) part.id,
   }, fast: false);
 
   InstrumentsStoreSuccessState copyWith({

@@ -5,7 +5,7 @@ class ServerProcessEntity {
 
   final int? exitCode;
 
-  // The last lines it printed, kept to explain an unexpected exit.
+  /// The last lines it printed, kept to explain an unexpected exit.
   final List<String> log;
 
   const ServerProcessEntity({

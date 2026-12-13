@@ -22,6 +22,7 @@ class LabRouteConfig extends AppRouteConfig {
   @override
   AppRoute getRouteFromParams(Map<String, String> params) {
     final experimentId = params['experiment'];
+
     return LabRoute(
       experimentId: experimentId == null || experimentId.isEmpty
           ? null

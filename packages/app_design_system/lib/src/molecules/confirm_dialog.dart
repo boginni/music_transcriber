@@ -26,14 +26,17 @@ class ConfirmDialog extends StatelessWidget {
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => ConfirmDialog(
-        title: title,
-        content: content,
-        confirmLabel: confirmLabel,
-        cancelLabel: cancelLabel,
-        confirmKey: confirmKey,
-      ),
+      builder: (context) {
+        return ConfirmDialog(
+          title: title,
+          content: content,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+          confirmKey: confirmKey,
+        );
+      },
     );
+
     return confirmed ?? false;
   }
 

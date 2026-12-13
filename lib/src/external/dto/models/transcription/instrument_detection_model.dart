@@ -27,8 +27,10 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
 
   factory InstrumentDetectionModel.fromJson(Map<String, dynamic> json) {
     final estimate = json['estimate'] as Map<String, dynamic>;
+
     Duration seconds(dynamic value) =>
         Duration(milliseconds: ((value as num) * 1000).round());
+
     return InstrumentDetectionModel(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',
@@ -56,23 +58,27 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
         stemsFast: seconds(estimate['stems_fast'] ?? 0),
       ),
       style: musicStyles[json['style']],
-      recommended: switch (json['recommended']) {
-        {
-          'separation': final String separation,
-          'instruments': final List<dynamic> instruments,
-          'reason': final String reason,
-        }
-            when RecommendationReasonEnum.values.asNameMap()[reason] != null =>
-          RecommendationEntity(
-            separation: SeparationModeEnum.fromJson(
-              separation,
-              separated: false,
-            ),
-            instruments: instruments.cast<String>(),
-            reason: RecommendationReasonEnum.values.byName(reason),
-          ),
-        _ => null,
-      },
+      recommended: _recommendationFromJson(json['recommended']),
     );
+  }
+
+  static RecommendationEntity? _recommendationFromJson(Object? json) {
+    if (json case {
+      'separation': final String separation,
+      'instruments': final List<dynamic> instruments,
+      'reason': final String reasonName,
+    }) {
+      final reason = RecommendationReasonEnum.values.asNameMap()[reasonName];
+
+      if (reason == null) return null;
+
+      return RecommendationEntity(
+        separation: SeparationModeEnum.fromJson(separation, separated: false),
+        instruments: instruments.cast<String>(),
+        reason: reason,
+      );
+    }
+
+    return null;
   }
 }

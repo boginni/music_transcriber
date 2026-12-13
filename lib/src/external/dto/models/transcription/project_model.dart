@@ -53,20 +53,26 @@ class ProjectModel extends ProjectEntity {
   }) {
     List<Map<String, dynamic>> list(String key) =>
         (json[key] as List? ?? const []).cast<Map<String, dynamic>>();
+
     return ProjectModel(
       id: json['id'] as String,
       title: json['title'] as String,
       created: _time(json['created']),
       duration: _seconds(json['duration']),
-      peaks: [for (final p in json['peaks'] as List) (p as num).toDouble()],
+      peaks: [
+        for (final peak in json['peaks'] as List) (peak as num).toDouble(),
+      ],
       url: '$baseUrl${json['url']}',
-      clips: [for (final c in list('clips')) ProjectClipModel.fromJson(c)],
+      clips: [
+        for (final clip in list('clips')) ProjectClipModel.fromJson(clip),
+      ],
       analyses: [
-        for (final a in list('analyses')) AnalysisSummaryModel.fromJson(a),
+        for (final analysis in list('analyses'))
+          AnalysisSummaryModel.fromJson(analysis),
       ],
       transcriptions: [
-        for (final t in list('transcriptions'))
-          TranscriptionJobModel.fromJson(t),
+        for (final transcription in list('transcriptions'))
+          TranscriptionJobModel.fromJson(transcription),
       ],
     );
   }
@@ -104,6 +110,7 @@ class AnalysisSummaryModel extends AnalysisSummaryEntity {
 
   factory AnalysisSummaryModel.fromJson(Map<String, dynamic> json) {
     final recommended = json['recommended'];
+
     return AnalysisSummaryModel(
       id: json['id'] as String,
       name: json['name'] as String? ?? '',

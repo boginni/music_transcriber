@@ -25,6 +25,7 @@ void main() {
         builder: (BuildContext context) {
           return ShortenedUrlListTile(
             entity: tEntity,
+            faviconProxyUrl: 'https://www.google.com/s2/favicons',
             onTap: () => onTapCalled = true,
           );
         },

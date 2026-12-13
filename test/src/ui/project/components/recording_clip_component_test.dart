@@ -63,11 +63,11 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  PlayerStoreState at(int seconds) => PlayerStoreState.loaded(
+  PlayerStoreState at(int seconds) => PlayerStoreState.success(
     positionFrame: PlayerStoreState.rate * seconds,
     tracks: [
       MixTrackEntity(
-        id: MixTrackIds.mix,
+        id: mixTrackId,
         name: '',
         originalUrl: _recording.url,
         source: TrackSourceEnum.original,

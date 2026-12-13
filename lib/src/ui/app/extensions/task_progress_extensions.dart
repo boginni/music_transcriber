@@ -8,6 +8,7 @@ extension TaskProgressL10n on TaskProgressEntity {
   String label(BuildContext context) {
     final l10n = context.l10n;
     final name = partName;
+
     return switch (stage) {
       TaskStageEnum.decode => l10n.reading_the_recording,
       TaskStageEnum.beats => l10n.finding_the_beat,

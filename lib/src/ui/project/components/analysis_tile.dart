@@ -8,7 +8,7 @@ import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/model_size_extensions.dart';
 import '../../app/extensions/music_style_extensions.dart';
 import '../../app/extensions/separation_mode_extensions.dart';
-import 'project_actions.dart';
+import 'project_actions_params.dart';
 import 'rename_delete_menu_widget.dart';
 
 class AnalysisTile extends StatelessWidget {
@@ -19,16 +19,16 @@ class AnalysisTile extends StatelessWidget {
   });
 
   final AnalysisSummaryEntity analysis;
-  final ProjectActions actions;
+  final ProjectActionsParams actions;
 
-  String _described(BuildContext context) => [
+  String _describedText(BuildContext context) => [
     analysis.style?.label(context) ?? context.l10n.style_unclear,
     if (analysis.recommended case final mode?)
       context.l10n.recommends_x(mode.shortLabel(context)),
     analysis.detector.detectorName(context),
   ].join(' · ');
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _renameAnalysis(BuildContext context) async {
     final name = await NameDialog.show(
       context,
       title: context.l10n.rename,
@@ -37,12 +37,13 @@ class AnalysisTile extends StatelessWidget {
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
+
     if (name != null) {
       actions.onRenameAnalysis(analysis, name);
     }
   }
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> _deleteAnalysis(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_detection,
@@ -50,6 +51,7 @@ class AnalysisTile extends StatelessWidget {
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
+
     if (confirmed) {
       actions.onDeleteAnalysis(analysis);
     }
@@ -57,11 +59,12 @@ class AnalysisTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final described = _described(context);
+    final described = _describedText(context);
     final created = DateFormat(
       'd MMM, HH:mm',
       context.locale.toLanguageTag(),
     ).format(analysis.created);
+
     return ListTile(
       key: ValueKey('analysis-${analysis.id}'),
       dense: true,
@@ -77,8 +80,8 @@ class AnalysisTile extends StatelessWidget {
       ),
       onTap: () => actions.onOpenAnalysis(analysis),
       trailing: RenameDeleteMenuWidget(
-        onRename: () => _rename(context),
-        onDelete: () => _delete(context),
+        onRename: () => _renameAnalysis(context),
+        onDelete: () => _deleteAnalysis(context),
       ),
     );
   }

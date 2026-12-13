@@ -8,6 +8,7 @@ class ServerStatusModel extends ServerStatusEntity {
   factory ServerStatusModel.fromJson(Map<String, dynamic> json) {
     final gpu = json['gpu'] as Map<String, dynamic>?;
     final task = json['task'] as Map<String, dynamic>?;
+
     return ServerStatusModel(
       gpu: gpu == null
           ? null
@@ -27,25 +28,25 @@ class ServerStatusModel extends ServerStatusEntity {
               partName: task['part_name'] as String?,
               loadingModel: task['loading'] as String?,
               model: switch (task['model']) {
-                final Map<String, dynamic> m => ModelActivityEntity(
-                  name: m['name'] as String,
-                  loading: m['loading'] as bool? ?? false,
-                  gb: (m['gb'] as num? ?? 0).toDouble(),
-                  expectedGb: (m['expected_gb'] as num?)?.toDouble(),
+                final Map<String, dynamic> model => ModelActivityEntity(
+                  name: model['name'] as String,
+                  loading: model['loading'] as bool? ?? false,
+                  gb: (model['gb'] as num? ?? 0).toDouble(),
+                  expectedGb: (model['expected_gb'] as num?)?.toDouble(),
                 ),
                 _ => null,
               },
               phases: [
-                for (final p
+                for (final phaseJson
                     in (task['phases'] as List? ?? const [])
                         .cast<Map<String, dynamic>>())
-                  if (TaskPhaseEnum.values.asNameMap()[p['phase']]
+                  if (TaskPhaseEnum.values.asNameMap()[phaseJson['phase']]
                       case final phase?)
                     TaskPhaseEntity(
                       phase: phase,
-                      done: p['done'] as int,
-                      total: p['total'] as int,
-                      fraction: (p['fraction'] as num).toDouble(),
+                      done: phaseJson['done'] as int,
+                      total: phaseJson['total'] as int,
+                      fraction: (phaseJson['fraction'] as num).toDouble(),
                     ),
               ],
               step: task['step'] as int,

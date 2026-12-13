@@ -12,6 +12,7 @@ import 'package:music_transcriber/src/domain/dto/entities/transcription/separati
 import 'package:music_transcriber/src/domain/dto/entities/transcription/sheet_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/transcription_engine_enum.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/domain/failures/route_failures.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_store.dart';
 import 'package:music_transcriber/src/ui/transcription_setup/controllers/transcription_setup_controller.dart';
@@ -206,7 +207,11 @@ void main() {
 
       expect(
         controller.store.state,
-        isA<TranscriptionSetupStoreInvalidParamsState>(),
+        isA<TranscriptionSetupStoreFailureState>().having(
+          (state) => state.failure,
+          'failure',
+          isA<InvalidRouteParamsFailure>(),
+        ),
       );
     },
   );

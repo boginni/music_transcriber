@@ -40,6 +40,7 @@ class SheetModel extends SheetEntity {
   }) {
     String url(Object? path) => '$baseUrl$path';
     String? optionalUrl(Object? path) => path == null ? null : url(path);
+
     return SheetModel(
       id: json['id'] as String,
       title: json['title'] as String,
@@ -53,13 +54,13 @@ class SheetModel extends SheetEntity {
         separated: json['separated'] as bool,
       ),
       detected: [
-        for (final d
+        for (final instrument
             in (json['detected'] as List? ?? const [])
                 .cast<Map<String, dynamic>>())
           DetectedInstrumentEntity(
-            id: d['id'] as String,
-            name: d['name'] as String,
-            share: (d['share'] as num).toDouble(),
+            id: instrument['id'] as String,
+            name: instrument['name'] as String,
+            share: (instrument['share'] as num).toDouble(),
           ),
       ],
       simplify: json['simplify'] as bool,
@@ -67,16 +68,20 @@ class SheetModel extends SheetEntity {
       timing: TimingModel.fromJson(json['timing'] as Map<String, dynamic>),
       key: json['key'] as String,
       parts: [
-        for (final p in (json['parts'] as List).cast<Map<String, dynamic>>())
-          SheetPartModel.fromJson(p, originalUrl: optionalUrl(p['original'])),
+        for (final part in (json['parts'] as List).cast<Map<String, dynamic>>())
+          SheetPartModel.fromJson(
+            part,
+            originalUrl: optionalUrl(part['original']),
+          ),
       ],
       skipped: [
-        for (final s in (json['skipped'] as List).cast<Map<String, dynamic>>())
+        for (final skipped
+            in (json['skipped'] as List).cast<Map<String, dynamic>>())
           SkippedPartEntity(
-            id: s['id'] as String,
-            name: s['name'] as String,
-            reason: s['reason'] as String,
-            originalUrl: optionalUrl(s['original']),
+            id: skipped['id'] as String,
+            name: skipped['name'] as String,
+            reason: skipped['reason'] as String,
+            originalUrl: optionalUrl(skipped['original']),
           ),
       ],
       mixUrl: url(json['mix']),
@@ -106,6 +111,7 @@ class SheetPartModel extends SheetPartEntity {
     required String? originalUrl,
   }) {
     final play = (json['play'] as List?)?.cast<List<dynamic>>() ?? const [];
+
     return SheetPartModel(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -115,8 +121,8 @@ class SheetPartModel extends SheetPartEntity {
       program: json['program'] as int,
       percussion: json['percussion'] as bool? ?? false,
       playNotes: Float64List.fromList([
-        for (final n in play)
-          for (final v in n) (v as num).toDouble(),
+        for (final note in play)
+          for (final value in note) (value as num).toDouble(),
       ]),
     );
   }

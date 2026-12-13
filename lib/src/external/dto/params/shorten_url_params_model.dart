@@ -5,11 +5,10 @@ class ShortenUrlParamsModel extends ShortenUrlParamsEntity {
     required super.url,
   });
 
-  factory ShortenUrlParamsModel.fromJson(Map<String, dynamic> json) {
-    return ShortenUrlParamsModel(
-      url: json['url'] as String? ?? '',
-    );
-  }
+  factory ShortenUrlParamsModel.fromJson(Map<String, dynamic> json) =>
+      ShortenUrlParamsModel(
+        url: json['url'] as String? ?? '',
+      );
 
   Map<String, dynamic> toJson() {
     return {
@@ -17,11 +16,10 @@ class ShortenUrlParamsModel extends ShortenUrlParamsEntity {
     };
   }
 
-  factory ShortenUrlParamsModel.fromEntity(ShortenUrlParamsEntity entity) {
-    return ShortenUrlParamsModel(
-      url: entity.url,
-    );
-  }
+  factory ShortenUrlParamsModel.fromEntity(ShortenUrlParamsEntity entity) =>
+      ShortenUrlParamsModel(
+        url: entity.url,
+      );
 
   ShortenUrlParamsEntity toEntity() {
     return ShortenUrlParamsEntity(

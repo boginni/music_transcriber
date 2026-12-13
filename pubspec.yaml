@@ -17,7 +17,7 @@ dependencies:
   intl: any
 
   custom_go_router:
-    path: packages/custom_go_router
+    path: ../feature_support_lib/packages/custom_go_router
 
   app_assets:
     path: packages/app_assets
@@ -26,7 +26,7 @@ dependencies:
     path: packages/app_l10n
 
   error_handler_with_result:
-    path: packages/error_handler_with_result
+    path: ../feature_support_lib/packages/error_handler_with_result
 
   app_design_system:
     path: packages/app_design_system
@@ -37,11 +37,23 @@ dependencies:
   music_synth:
     path: ../music_lib/packages/music_synth
 
+  media_playback_components:
+    path: ../music_lib/packages/media_playback_components
+
+  media_file_picker:
+    path: ../music_lib/packages/media_file_picker
+
+  feature_file_picker:
+    path: ../feature_support_lib/packages/feature_file_picker
+
+  feature_custom_file_picker:
+    path: ../feature_support_lib/packages/feature_custom_file_picker
+
+  flutter_soloud: ^5.1.6
   cupertino_icons: ^1.0.8
   dio: ^5.4.1
   google_fonts: ^8.0.2
   get_it: ^9.2.1
-  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

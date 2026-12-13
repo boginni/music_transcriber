@@ -361,7 +361,7 @@ void main() {
       expect(bpm(), 72);
 
       await controller.setTypedTempo('1000');
-      expect(bpm(), SheetController.maxBpm);
+      expect(bpm(), maxPlaybackBpm);
 
       await controller.resetTempo();
       expect(controller.playerController.store.state.speed, 1);

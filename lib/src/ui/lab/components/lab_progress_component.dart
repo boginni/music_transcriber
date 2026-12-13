@@ -24,6 +24,7 @@ class LabProgressComponent extends StatelessWidget {
         ? null
         : ((task.step + task.fraction) / steps).clamp(0.0, 1.0);
     final partName = task?.partName;
+
     return Row(
       spacing: 12,
       children: [

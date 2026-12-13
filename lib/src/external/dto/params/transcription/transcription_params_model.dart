@@ -20,19 +20,17 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
 
   factory TranscriptionOptionsModel.fromEntity(
     TranscriptionOptionsEntity entity,
-  ) {
-    return TranscriptionOptionsModel(
-      engine: entity.engine,
-      separation: entity.separation,
-      simplify: entity.simplify,
-      fast: entity.fast,
-      hints: entity.hints,
-      isolator: entity.isolator,
-      labels: entity.labels,
-      muscriptor: entity.muscriptor,
-      parts: entity.parts,
-    );
-  }
+  ) => TranscriptionOptionsModel(
+    engine: entity.engine,
+    separation: entity.separation,
+    simplify: entity.simplify,
+    fast: entity.fast,
+    hints: entity.hints,
+    isolator: entity.isolator,
+    labels: entity.labels,
+    muscriptor: entity.muscriptor,
+    parts: entity.parts,
+  );
 
   Map<String, dynamic> toJson() {
     return {
@@ -51,12 +49,12 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
         ].join(','),
         if (parts.isNotEmpty)
           'parts': jsonEncode([
-            for (final p in parts)
+            for (final part in parts)
               {
-                'id': p.id,
-                'name': p.name,
-                'prompt': p.prompt,
-                'label': p.label,
+                'id': part.id,
+                'name': part.name,
+                'prompt': part.prompt,
+                'label': part.label,
               },
           ]),
       },
@@ -71,13 +69,12 @@ class RescoreParamsModel extends RescoreParamsEntity {
     required super.simplify,
   });
 
-  factory RescoreParamsModel.fromEntity(RescoreParamsEntity entity) {
-    return RescoreParamsModel(
-      jobId: entity.jobId,
-      partIds: entity.partIds,
-      simplify: entity.simplify,
-    );
-  }
+  factory RescoreParamsModel.fromEntity(RescoreParamsEntity entity) =>
+      RescoreParamsModel(
+        jobId: entity.jobId,
+        partIds: entity.partIds,
+        simplify: entity.simplify,
+      );
 
   Map<String, dynamic> toJson() {
     return {'parts': partIds.join(','), 'simplify': simplify.toString()};
@@ -93,13 +90,11 @@ class SetInstrumentParamsModel extends SetInstrumentParamsEntity {
 
   factory SetInstrumentParamsModel.fromEntity(
     SetInstrumentParamsEntity entity,
-  ) {
-    return SetInstrumentParamsModel(
-      jobId: entity.jobId,
-      partId: entity.partId,
-      program: entity.program,
-    );
-  }
+  ) => SetInstrumentParamsModel(
+    jobId: entity.jobId,
+    partId: entity.partId,
+    program: entity.program,
+  );
 
   Map<String, dynamic> toJson() {
     return {'part': partId, 'program': program};

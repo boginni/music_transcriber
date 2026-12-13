@@ -57,21 +57,24 @@ class LabExperimentEntity {
   Iterable<LabCutEntity> get pending =>
       cuts.where((c) => c.status != LabCutStatusEnum.done);
 
-  List<(LabCutEntity, int)> get tree {
-    final out = <(LabCutEntity, int)>[];
-    final ids = {for (final c in cuts) c.id};
+  List<LabCutBranchEntity> get tree {
+    final branches = <LabCutBranchEntity>[];
+    final ids = {for (final cut in cuts) cut.id};
+
     void add(String? parent, int depth) {
-      for (final c in cuts) {
-        final root = c.parent == null || !ids.contains(c.parent);
-        if (parent == null ? root : c.parent == parent) {
-          out.add((c, depth));
-          add(c.id, depth + 1);
+      for (final cut in cuts) {
+        final root = cut.parent == null || !ids.contains(cut.parent);
+
+        if (parent == null ? root : cut.parent == parent) {
+          branches.add(LabCutBranchEntity(cut: cut, depth: depth));
+          add(cut.id, depth + 1);
         }
       }
     }
 
     add(null, 0);
-    return out;
+
+    return branches;
   }
 
   LabCutEntity? cut(String? id) => cuts.where((c) => c.id == id).firstOrNull;
@@ -86,7 +89,7 @@ class LabCutEntity {
   final LabCutOpEnum op;
   final String error;
 
-  // 1..5; 0: not rated.
+  /// 1..5; 0: not rated.
   final int rating;
   final String notes;
 
@@ -111,10 +114,10 @@ class LabCutEntity {
 }
 
 class LabCutMetricsEntity {
-  // Loudness against the clip (0: as loud).
+  /// Loudness against the clip (0: as loud).
   final double levelDb;
 
-  // % of the clip's energy in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz, 4–10 kHz.
+  /// % of the clip's energy in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz, 4–10 kHz.
   final List<double> bands;
 
   final String? closestId;
@@ -129,6 +132,14 @@ class LabCutMetricsEntity {
     this.closestCorrelation,
   });
 
-  // Nearly the same audio as another cut.
+  /// Nearly the same audio as another cut.
   bool get isCopy => (closestCorrelation ?? 0) >= 0.9;
+}
+
+/// A cut in the tree of cuts made from one another.
+class LabCutBranchEntity {
+  final LabCutEntity cut;
+  final int depth;
+
+  const LabCutBranchEntity({required this.cut, required this.depth});
 }

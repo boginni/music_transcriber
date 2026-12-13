@@ -7,6 +7,7 @@ import 'package:sheet_music/sheet_music.dart';
 import '../../../domain/dto/entities/transcription/history_entity.dart';
 import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/dto/params/transcription/transcription_params_entity.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../../domain/failures/server_busy_failure.dart';
 import '../../../domain/repositories/device_runtime_repository.dart';
 import '../../../domain/repositories/transcription_repository.dart';
@@ -17,6 +18,10 @@ import 'sheet_panel_enum.dart';
 import 'sheet_store.dart';
 import 'sheet_view_store.dart';
 import 'sheet_width_enum.dart';
+
+const minPlaybackBpm = 20;
+
+const maxPlaybackBpm = 300;
 
 class SheetController {
   final TranscriptionRepository repository;
@@ -39,7 +44,7 @@ class SheetController {
     required this.jobId,
   });
 
-  // The note names come in the app's language, from the page.
+  /// The note names come in the app's language, from the page.
   Future<void> init({
     List<String>? letterNames,
     List<String>? solfegeNames,
@@ -59,25 +64,31 @@ class SheetController {
 
   Future<void> load() async {
     final jobId = this.jobId;
+
     if (jobId == null) {
-      store.state = SheetStoreState.invalidParams();
+      store.state = SheetStoreState.failure(const InvalidRouteParamsFailure());
       return;
     }
+
     store.state = SheetStoreState.loading();
 
-    final (sheet, steps) = await (
-      repository.openJob(jobId),
-      repository.getSteps(),
-    ).wait;
+    final sheetLoading = repository.openJob(jobId);
+    final stepsLoading = repository.getSteps();
+    final sheetResult = await sheetLoading;
+    final stepsResult = await stepsLoading;
 
-    if (sheet.isFailure) {
-      store.state = SheetStoreState.failure(sheet.failure);
-      sheet.failure.throwError();
+    if (sheetResult.isFailure) {
+      store.state = SheetStoreState.failure(sheetResult.failure);
+      sheetResult.failure.throwError();
     }
 
-    await _show(sheet.success, steps: steps.isSuccess ? steps.success : []);
-    if (steps.isFailure) {
-      steps.failure.throwError();
+    await _showSheet(
+      sheetResult.success,
+      steps: stepsResult.isSuccess ? stepsResult.success : [],
+    );
+
+    if (stepsResult.isFailure) {
+      stepsResult.failure.throwError();
     }
   }
 
@@ -97,10 +108,12 @@ class SheetController {
 
   Future<void> rescore() async {
     final state = store.state;
+
     if (state is! SheetStoreReadyState || !state.canRescore) {
       return;
     }
-    await _edit(
+
+    await _editSheet(
       state,
       () => repository.rescore(
         RescoreParamsEntity(
@@ -114,8 +127,9 @@ class SheetController {
 
   Future<void> runStep(String stepId, {double? value}) async {
     final state = store.state;
+
     if (state is SheetStoreReadyState) {
-      await _edit(
+      await _editSheet(
         state,
         () => repository.runStep(state.sheet.id, stepId, value: value),
       );
@@ -124,9 +138,10 @@ class SheetController {
 
   Future<void> restoreVersion(int versionId) async {
     final state = store.state;
+
     if (state is SheetStoreReadyState &&
         state.sheet.history?.current != versionId) {
-      await _edit(
+      await _editSheet(
         state,
         () => repository.restoreVersion(state.sheet.id, versionId),
       );
@@ -139,21 +154,25 @@ class SheetController {
       SheetStoreBusyState(:final ready) => ready,
       _ => null,
     };
+
     if (state != null) {
-      await _edit(state, () => repository.transcribeDrums(state.sheet.id));
+      await _editSheet(state, () => repository.transcribeDrums(state.sheet.id));
     }
   }
 
   Future<void> cancelRunning() async {
     final state = store.state;
+
     if (state is! SheetStoreBusyState || state.cancelling) {
       return;
     }
+
     store.state = SheetStoreState.busy(
       state.ready,
       task: state.task,
       cancelling: true,
     );
+
     try {
       await statusController.cancelTask();
     } finally {
@@ -169,46 +188,53 @@ class SheetController {
     }
   }
 
-  void skipBars(int by) {
+  void skipBars(int barCount) {
     final state = switch (store.state) {
       final SheetStoreReadyState ready => ready,
       _ => null,
     };
+
     if (state == null) {
       return;
     }
-    final at = playerController.store.state.position.inMicroseconds / 1e6;
-    final to = state.sheet.timing.barStartFrom(at, by);
+
+    final seconds = playerController.store.state.position.inMicroseconds / 1e6;
+    final targetSeconds = state.sheet.timing.barStartFrom(seconds, barCount);
+
     playerController.seek(
-      Duration(microseconds: (to.clamp(0, double.infinity) * 1e6).round()),
+      Duration(
+        microseconds: (targetSeconds.clamp(0, double.infinity) * 1e6).round(),
+      ),
     );
   }
 
-  static const minBpm = 20;
-  static const maxBpm = 300;
-
-  // Plays the parts at `bpm`, within minBpm..maxBpm.
+  /// Plays the parts at `bpm`, within minPlaybackBpm..maxBpm.
   Future<void> setTempo(int bpm) async {
     final timing = _timing;
+
     if (timing == null) {
       return;
     }
+
     await playerController.setSpeed(
-      timing.speedFor(bpm.clamp(minBpm, maxBpm)),
+      timing.speedFor(bpm.clamp(minPlaybackBpm, maxPlaybackBpm)),
     );
   }
 
-  // A tempo as typed; anything but a whole number is ignored.
+  /// A tempo as typed; anything but a whole number is ignored.
   Future<void> setTypedTempo(String typed) async {
     if (int.tryParse(typed.trim()) case final bpm?) {
       await setTempo(bpm);
     }
   }
 
-  Future<void> nudgeTempo(int by) async {
+  Future<void> nudgeTempo(int bpmChange) async {
     final timing = _timing;
+
     if (timing != null) {
-      await setTempo(timing.bpmAt(playerController.store.state.speed) + by);
+      await setTempo(
+        timing.bpmAt(playerController.store.state.speed) + bpmChange,
+      );
     }
   }
 
@@ -222,9 +248,11 @@ class SheetController {
 
   Future<void> undo() async {
     final state = store.state;
+
     if (state is! SheetStoreReadyState) {
       return;
     }
+
     if (state.sheet.history?.parentOfCurrent case final parent?) {
       await restoreVersion(parent);
     }
@@ -232,18 +260,22 @@ class SheetController {
 
   Future<void> setInstrument(String partId, int program) async {
     final state = store.state;
+
     if (state is! SheetStoreReadyState) {
       return;
     }
-    final saved = repository.setInstrument(
+
+    final saving = repository.setInstrument(
       SetInstrumentParamsEntity(
         jobId: state.sheet.id,
         partId: partId,
         program: program,
       ),
     );
+
     await playerController.setProgram(partId, program);
-    final result = await saved;
+    final result = await saving;
+
     if (result.isFailure) {
       result.failure.throwError();
     }
@@ -251,12 +283,14 @@ class SheetController {
 
   Future<void> setSource(String trackId, TrackSourceEnum source) async {
     final change = playerController.setSource(trackId, source);
+
     _syncMuted();
     await change;
   }
 
   Future<void> listenExternally(String url) async {
     final result = await runtimeRepository.openExternally(url);
+
     if (result.isFailure) {
       result.failure.throwError();
     }
@@ -299,11 +333,12 @@ class SheetController {
     ),
   );
 
-  Future<void> _edit(
+  Future<void> _editSheet(
     SheetStoreReadyState state,
     Future<Result<SheetEntity>> Function() run,
   ) async {
     final position = playerController.store.state.position;
+
     playerController.pause();
     store.state = SheetStoreState.loading();
 
@@ -314,14 +349,15 @@ class SheetController {
         store.state = SheetStoreState.busy(state, task: busy.task);
         return;
       }
+
       store.state = SheetStoreState.failure(result.failure);
       result.failure.throwError();
     }
 
-    await _show(result.success, steps: state.steps, position: position);
+    await _showSheet(result.success, steps: state.steps, position: position);
   }
 
-  Future<void> _show(
+  Future<void> _showSheet(
     SheetEntity sheet, {
     required List<StepEntity> steps,
     Duration? position,
@@ -329,7 +365,7 @@ class SheetController {
     store.state = SheetStoreState.ready(
       sheet,
       steps: steps,
-      selection: {for (final p in sheet.includedParts) p.id},
+      selection: {for (final part in sheet.includedParts) part.id},
       simplify: sheet.simplify,
     );
     scoreController.load(
@@ -338,22 +374,25 @@ class SheetController {
       options: _scoreOptions(viewStore.state),
     );
     final loading = playerController.loadSheet(sheet, position: position);
+
     _syncMuted();
     await loading;
   }
 
   void _syncMuted() {
-    final muted = {
-      for (final t in playerController.store.state.tracks)
-        if (t.source == TrackSourceEnum.off && t.hasSynth) t.id,
+    final mutedParts = {
+      for (final track in playerController.store.state.tracks)
+        if (track.source == TrackSourceEnum.off && track.hasSynth) track.id,
     };
-    _updateView((s) => s.copyWith(mutedParts: muted));
+
+    _updateView((s) => s.copyWith(mutedParts: mutedParts));
   }
 
   void _updateReady(
     SheetStoreReadyState Function(SheetStoreReadyState state) change,
   ) {
     final state = store.state;
+
     if (state is SheetStoreReadyState) {
       store.state = change(state);
     }

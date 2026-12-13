@@ -9,7 +9,7 @@ import '../../app/extensions/label_mode_extensions.dart';
 import '../../app/extensions/model_size_extensions.dart';
 import '../../app/extensions/separation_mode_extensions.dart';
 import '../../app/extensions/transcription_engine_extensions.dart';
-import 'project_actions.dart';
+import 'project_actions_params.dart';
 import 'rename_delete_menu_widget.dart';
 
 class TranscriptionTile extends StatelessWidget {
@@ -20,16 +20,16 @@ class TranscriptionTile extends StatelessWidget {
   });
 
   final TranscriptionJobEntity job;
-  final ProjectActions actions;
+  final ProjectActionsParams actions;
 
-  String _settings(BuildContext context) => [
+  String _settingsText(BuildContext context) => [
     job.engine.transcriberName(context, job.muscriptor),
     job.separation.shortLabel(context),
     if (job.isolator case final size?) size.isolatorName(context),
     if (job.fast) context.l10n.fast,
   ].join(', ');
 
-  Future<void> _rename(BuildContext context) async {
+  Future<void> _renameTranscription(BuildContext context) async {
     final name = await NameDialog.show(
       context,
       title: context.l10n.rename,
@@ -39,12 +39,13 @@ class TranscriptionTile extends StatelessWidget {
       saveLabel: context.l10n.save,
       cancelLabel: context.l10n.cancel,
     );
+
     if (name != null) {
       actions.onRenameTranscription(job, name);
     }
   }
 
-  Future<void> _delete(BuildContext context) async {
+  Future<void> _deleteTranscription(BuildContext context) async {
     final confirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_transcription,
@@ -53,6 +54,7 @@ class TranscriptionTile extends StatelessWidget {
       confirmLabel: context.l10n.delete,
       cancelLabel: context.l10n.cancel,
     );
+
     if (confirmed) {
       actions.onDeleteTranscription(job);
     }
@@ -61,11 +63,12 @@ class TranscriptionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final settings = _settings(context);
+    final settings = _settingsText(context);
     final created = DateFormat(
       'd MMM, HH:mm',
       context.locale.toLanguageTag(),
     ).format(job.created);
+
     return ListTile(
       key: ValueKey('transcription-${job.id}'),
       dense: true,
@@ -89,8 +92,8 @@ class TranscriptionTile extends StatelessWidget {
       isThreeLine: true,
       onTap: () => actions.onOpenTranscription(job),
       trailing: RenameDeleteMenuWidget(
-        onRename: () => _rename(context),
-        onDelete: () => _delete(context),
+        onRename: () => _renameTranscription(context),
+        onDelete: () => _deleteTranscription(context),
       ),
     );
   }

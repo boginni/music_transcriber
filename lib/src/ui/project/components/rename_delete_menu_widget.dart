@@ -15,10 +15,12 @@ class RenameDeleteMenuWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<VoidCallback>(
       onSelected: (action) => action(),
-      itemBuilder: (context) => [
-        PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
-        PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
-      ],
+      itemBuilder: (context) {
+        return [
+          PopupMenuItem(value: onRename, child: Text(context.l10n.rename)),
+          PopupMenuItem(value: onDelete, child: Text(context.l10n.delete)),
+        ];
+      },
     );
   }
 }

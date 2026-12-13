@@ -26,6 +26,7 @@ class ServerDatasource {
       path: '/ws/status',
     );
     final socket = await WebSocket.connect(url.toString());
+
     try {
       await for (final message in socket) {
         yield ServerStatusModel.fromJson(

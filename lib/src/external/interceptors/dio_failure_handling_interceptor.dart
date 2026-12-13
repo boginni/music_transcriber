@@ -1,11 +1,10 @@
 import 'package:dio/dio.dart';
 
-import '../../domain/environment.dart';
 import '../architecture/data_failures.dart';
 
 class DioFailureHandlingInterceptor extends Interceptor {
   DioFailureHandlingInterceptor({
-    this.baseUrl = Environment.baseUrl,
+    required this.baseUrl,
     this.receiveTimeout = const Duration(seconds: 7),
   });
 

@@ -4,10 +4,14 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../../domain/repositories/transcription_repository.dart';
 import '../../player/controllers/player_controller.dart';
 import '../../server_status/controllers/server_status_controller.dart';
 import 'project_store.dart';
+
+/// The server refuses shorter clips.
+const _minClipLength = Duration(seconds: 2);
 
 class ProjectController {
   final TranscriptionRepository repository;
@@ -26,9 +30,6 @@ class ProjectController {
     required this.initialSelection,
   });
 
-  // The server refuses shorter clips.
-  static const minClipLength = Duration(seconds: 2);
-
   Future<void> init() async {
     statusController.connect();
     await load();
@@ -41,12 +42,17 @@ class ProjectController {
 
   Future<void> load() async {
     final id = projectId;
+
     if (id == null) {
-      store.state = ProjectStoreState.invalidParams();
+      store.state = ProjectStoreState.failure(
+        const InvalidRouteParamsFailure(),
+      );
       return;
     }
-    final previous = store.state;
-    if (previous is! ProjectStoreSuccessState) {
+
+    final previousState = store.state;
+
+    if (previousState is! ProjectStoreSuccessState) {
       store.state = ProjectStoreState.loading();
     }
 
@@ -58,38 +64,45 @@ class ProjectController {
     }
 
     final project = result.success;
+
     store.state = ProjectStoreState.success(
       project,
-      switch (previous) {
+      switch (previousState) {
         ProjectStoreSuccessState(:final selection) => selection,
-        _ => _within(initialSelection, project) ?? project.recording.whole,
+        _ => _clipWithin(initialSelection, project) ?? project.recording.whole,
       },
     );
-    if (previous is! ProjectStoreSuccessState) {
+
+    if (previousState is! ProjectStoreSuccessState) {
       await playerController.loadRecording(project.url);
     }
   }
 
   void select(ClipEntity clip) {
     final state = store.state;
+
     if (state is ProjectStoreSuccessState) {
       playerController.pause();
       store.state = ProjectStoreState.success(state.project, clip);
     }
   }
 
-  void selectBetween(Duration a, Duration b) {
+  void selectBetween(Duration dragStart, Duration dragEnd) {
     final state = store.state;
+
     if (state is! ProjectStoreSuccessState) {
       return;
     }
+
     final total = state.project.duration;
-    var start = _max(Duration.zero, _min(a, b));
-    var end = _min(total, _max(a, b));
-    if (end - start < minClipLength) {
-      end = _min(total, start + minClipLength);
-      start = _max(Duration.zero, end - minClipLength);
+    var start = _longerOf(Duration.zero, _shorterOf(dragStart, dragEnd));
+    var end = _shorterOf(total, _longerOf(dragStart, dragEnd));
+
+    if (end - start < _minClipLength) {
+      end = _shorterOf(total, start + _minClipLength);
+      start = _longerOf(Duration.zero, end - _minClipLength);
     }
+
     store.state = ProjectStoreState.success(
       state.project,
       ClipEntity(start: start, end: end),
@@ -100,15 +113,17 @@ class ProjectController {
 
   Future<void> rename(String title) async {
     if (title.trim().isNotEmpty) {
-      await _change((id) => repository.renameProject(id, title));
+      await _changeProject((id) => repository.renameProject(id, title));
     }
   }
 
   Future<bool> delete() async {
     final id = projectId;
+
     if (id == null) {
       return false;
     }
+
     playerController.unload();
     final result = await repository.deleteProject(id);
 
@@ -121,30 +136,32 @@ class ProjectController {
   }
 
   Future<void> renameClip(String clipId, String name) =>
-      _change((id) => repository.renameClip(id, clipId, name));
+      _changeProject((id) => repository.renameClip(id, clipId, name));
 
   Future<void> deleteClip(String clipId) =>
-      _change((id) => repository.deleteClip(id, clipId));
+      _changeProject((id) => repository.deleteClip(id, clipId));
 
   Future<void> renameAnalysis(String analysisId, String name) =>
-      _change((id) => repository.renameAnalysis(id, analysisId, name));
+      _changeProject((id) => repository.renameAnalysis(id, analysisId, name));
 
   Future<void> deleteAnalysis(String analysisId) =>
-      _change((id) => repository.deleteAnalysis(id, analysisId));
+      _changeProject((id) => repository.deleteAnalysis(id, analysisId));
 
   Future<void> renameTranscription(String jobId, String name) =>
-      _change((_) => repository.renameJob(jobId, name));
+      _changeProject((_) => repository.renameJob(jobId, name));
 
   Future<void> deleteTranscription(String jobId) =>
-      _change((_) => repository.deleteJob(jobId));
+      _changeProject((_) => repository.deleteJob(jobId));
 
-  Future<void> _change(
+  Future<void> _changeProject(
     Future<Result<Object?>> Function(String projectId) run,
   ) async {
     final id = projectId;
+
     if (id == null) {
       return;
     }
+
     final result = await run(id);
 
     if (result.isFailure) {
@@ -155,19 +172,30 @@ class ProjectController {
     await load();
   }
 
-  static ClipEntity? _within(ClipEntity? clip, ProjectEntity project) {
+  static ClipEntity? _clipWithin(ClipEntity? clip, ProjectEntity project) {
     if (clip == null || clip.start >= project.duration) {
       return null;
     }
+
     return ClipEntity(
       start: clip.start,
-      end: _min(clip.end, project.duration),
+      end: _shorterOf(clip.end, project.duration),
     );
   }
 
-  static Duration _min(Duration a, Duration b) =>
-      Duration(microseconds: math.min(a.inMicroseconds, b.inMicroseconds));
+  static Duration _shorterOf(Duration firstTime, Duration secondTime) =>
+      Duration(
+        microseconds: math.min(
+          firstTime.inMicroseconds,
+          secondTime.inMicroseconds,
+        ),
+      );
 
-  static Duration _max(Duration a, Duration b) =>
-      Duration(microseconds: math.max(a.inMicroseconds, b.inMicroseconds));
+  static Duration _longerOf(Duration firstTime, Duration secondTime) =>
+      Duration(
+        microseconds: math.max(
+          firstTime.inMicroseconds,
+          secondTime.inMicroseconds,
+        ),
+      );
 }

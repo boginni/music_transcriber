@@ -26,6 +26,7 @@ class ProjectRouteConfig extends AppRouteConfig {
   AppRoute getRouteFromParams(Map<String, String> params) {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
+
     return ProjectRoute(
       projectId: params['projectId'],
       selection: start == null || end == null || end <= start

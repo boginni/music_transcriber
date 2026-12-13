@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-import 'place_holder_image.dart';
+import 'place_holder_image_widget.dart';
 
-class FaviconImage extends StatelessWidget {
+class FaviconWidget extends StatelessWidget {
   final String? url;
   final double size;
   final String proxyUrl;
 
-  const FaviconImage({
+  const FaviconWidget({
     super.key,
     this.url,
     this.size = 48.0,
@@ -54,7 +54,7 @@ class FaviconImage extends StatelessWidget {
     );
 
     if (favicon == null) {
-      return PlaceHolderImage(
+      return PlaceHolderImageWidget(
         size: size,
       );
     }
@@ -67,7 +67,7 @@ class FaviconImage extends StatelessWidget {
         height: size,
         fit: BoxFit.contain,
         errorBuilder: (context, error, stackTrace) {
-          return PlaceHolderImage(
+          return PlaceHolderImageWidget(
             size: size,
           );
         },
@@ -76,7 +76,7 @@ class FaviconImage extends StatelessWidget {
             return child;
           }
 
-          return PlaceHolderImage(
+          return PlaceHolderImageWidget(
             size: size,
           );
         },

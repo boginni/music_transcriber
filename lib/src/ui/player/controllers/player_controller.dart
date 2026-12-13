@@ -8,31 +8,31 @@ import '../../../domain/dto/entities/transcription/sheet_entity.dart';
 import '../../../domain/repositories/audio_repository.dart';
 import 'player_store.dart';
 
+const playerSkip = Duration(seconds: 5);
+
 class PlayerController {
   final AudioRepository repository;
   final PlayerStore store;
 
   const PlayerController(this.repository, {required this.store});
 
-  static const skipBy = Duration(seconds: 5);
-
   Future<void> loadSheet(SheetEntity sheet, {Duration? position}) async {
     pause();
-    store.state = PlayerStoreState.loaded(
+    store.state = PlayerStoreState.success(
       instruments: store.state.instruments,
       sound: store.state.sound,
       tracks: [
-        for (final p in sheet.includedParts)
+        for (final part in sheet.includedParts)
           MixTrackEntity(
-            id: p.id,
-            name: p.name,
-            originalUrl: p.originalUrl,
-            notes: p.playNotes,
-            program: p.program,
-            percussion: p.percussion,
+            id: part.id,
+            name: part.name,
+            originalUrl: part.originalUrl,
+            notes: part.playNotes,
+            program: part.program,
+            percussion: part.percussion,
           ),
         MixTrackEntity(
-          id: MixTrackIds.mix,
+          id: mixTrackId,
           name: '',
           originalUrl: sheet.mixUrl,
           source: TrackSourceEnum.off,
@@ -40,7 +40,7 @@ class PlayerController {
         if (sheet.drumsUrl case final drums?
             when !sheet.includedParts.any((p) => p.percussion))
           MixTrackEntity(
-            id: MixTrackIds.drums,
+            id: drumsTrackId,
             name: '',
             originalUrl: drums,
             source: TrackSourceEnum.off,
@@ -49,8 +49,9 @@ class PlayerController {
     );
     await Future.wait([
       _loadInstruments(),
-      for (final t in store.state.tracks) _ensure(t.id),
+      for (final track in store.state.tracks) _ensurePcm(track.id),
     ]);
+
     if (position != null) {
       seek(position);
     }
@@ -60,38 +61,45 @@ class PlayerController {
     if (store.state.instruments.isNotEmpty) {
       return;
     }
+
     final sound = store.state.sound;
     final result = await repository.getInstruments(sound);
 
     if (result.isFailure) {
-      _update((s) => s.copyWith(failure: () => result.failure));
+      _updateState((s) => s.copyWith(failure: () => result.failure));
       result.failure.throwError();
     }
 
-    _update(
+    _updateState(
       (s) => s.sound == sound ? s.copyWith(instruments: result.success) : s,
     );
   }
 
-  // The parts are rendered again with the other engine, from the same spot.
+  /// The parts are rendered again with the other engine, from the same spot.
   Future<void> setSound(SynthSoundEnum sound) async {
     final state = store.state;
-    if (state is! PlayerStoreLoadedState || sound == state.sound) {
+
+    if (state is! PlayerStoreSuccessState || sound == state.sound) {
       return;
     }
+
     final wasPlaying = state.playing;
+
     pause();
-    _update(
+    _updateState(
       (s) => s.copyWith(
         sound: sound,
         instruments: const [],
-        tracks: [for (final t in s.tracks) t.withoutPcm(TrackSourceEnum.synth)],
+        tracks: [
+          for (final track in s.tracks) track.withoutPcm(TrackSourceEnum.synth),
+        ],
       ),
     );
     await Future.wait([
       _loadInstruments(),
-      for (final t in store.state.tracks) _ensure(t.id),
+      for (final track in store.state.tracks) _ensurePcm(track.id),
     ]);
+
     if (wasPlaying && store.state.sound == sound) {
       await play();
     }
@@ -99,35 +107,40 @@ class PlayerController {
 
   Future<void> loadRecording(String url) async {
     pause();
-    store.state = PlayerStoreState.loaded(
+    store.state = PlayerStoreState.success(
       tracks: [
         MixTrackEntity(
-          id: MixTrackIds.mix,
+          id: mixTrackId,
           name: '',
           originalUrl: url,
           source: TrackSourceEnum.original,
         ),
       ],
     );
-    await _ensure(MixTrackIds.mix);
+    await _ensurePcm(mixTrackId);
   }
 
-  // Recordings of one length played together, only `audible` heard: solo()
-  // switches between them at the same spot, for A/B listening.
+  /// Recordings of one length played together, only `audible` heard: solo()
+  /// switches between them at the same spot, for A/B listening.
   Future<void> loadRecordings(
     Map<String, String> recordings, {
     String? audible,
   }) async {
-    final before = {for (final t in store.state.tracks) t.id: t};
+    final previousTracks = {
+      for (final track in store.state.tracks) track.id: track,
+    };
+
     final position = store.state.positionFrame;
+
     pause();
-    final on = audible ?? recordings.keys.firstOrNull;
+    final audibleId = audible ?? recordings.keys.firstOrNull;
+
     TrackSourceEnum sourceOf(String id) =>
-        id == on ? TrackSourceEnum.original : TrackSourceEnum.off;
+        id == audibleId ? TrackSourceEnum.original : TrackSourceEnum.off;
     final tracks = [
       for (final MapEntry(key: id, value: url) in recordings.entries)
-        if (before[id] case final t? when t.originalUrl == url)
-          t.copyWith(source: sourceOf(id))
+        if (previousTracks[id] case final track? when track.originalUrl == url)
+          track.copyWith(source: sourceOf(id))
         else
           MixTrackEntity(
             id: id,
@@ -136,15 +149,17 @@ class PlayerController {
             source: sourceOf(id),
           ),
     ];
-    final keepsPosition = tracks.any((t) => before.containsKey(t.id));
-    store.state = PlayerStoreState.loaded(
+    final keepsPosition = tracks.any((t) => previousTracks.containsKey(t.id));
+
+    store.state = PlayerStoreState.success(
       tracks: tracks,
       positionFrame: keepsPosition ? position : 0,
     );
     await Future.wait([
-      for (final t in tracks) _ensure(t.id, source: TrackSourceEnum.original),
+      for (final track in tracks)
+        _ensurePcm(track.id, source: TrackSourceEnum.original),
     ]);
-    _update(
+    _updateState(
       (s) => s.copyWith(
         positionFrame: math.min(s.positionFrame, s.lengthFrames),
       ),
@@ -152,12 +167,12 @@ class PlayerController {
   }
 
   void solo(String id) {
-    _update(
+    _updateState(
       (s) => s.copyWith(
         tracks: [
-          for (final t in s.tracks)
-            t.copyWith(
-              source: t.id == id
+          for (final track in s.tracks)
+            track.copyWith(
+              source: track.id == id
                   ? TrackSourceEnum.original
                   : TrackSourceEnum.off,
             ),
@@ -168,42 +183,52 @@ class PlayerController {
 
   void unload() {
     pause();
-    store.state = PlayerStoreState.empty();
+    store.state = PlayerStoreState.initial();
   }
 
   Future<void> setSource(String id, TrackSourceEnum source) async {
     _updateTrack(id, (t) => t.copyWith(source: source));
-    await _ensure(id);
+    await _ensurePcm(id);
   }
 
   void setVolume(String id, double volume) {
     _updateTrack(id, (t) => t.copyWith(volume: volume));
   }
 
-  // The parts are synthesized again with their notes stretched, so they
-  // sound as clean as at full speed; recordings go silent meanwhile.
+  /// The parts are synthesized again with their notes stretched, so they
+  /// sound as clean as at full speed; recordings go silent meanwhile.
   Future<void> setSpeed(double speed) async {
     final state = store.state;
-    if (state is! PlayerStoreLoadedState || speed == state.speed) {
+
+    if (state is! PlayerStoreSuccessState || speed == state.speed) {
       return;
     }
-    final at = state.position;
+
+    final position = state.position;
     final wasPlaying = state.playing;
+
     pause();
-    _update(
+    _updateState(
       (s) => s.copyWith(
         speed: speed,
         tracks: [
-          for (final t in s.tracks)
-            t.synthSpeed == speed ? t : t.withoutPcm(TrackSourceEnum.synth),
+          for (final track in s.tracks)
+            track.synthSpeed == speed
+                ? track
+                : track.withoutPcm(TrackSourceEnum.synth),
         ],
       ),
     );
-    await Future.wait([for (final t in store.state.tracks) _ensure(t.id)]);
+    await Future.wait([
+      for (final track in store.state.tracks) _ensurePcm(track.id),
+    ]);
+
     if (store.state.speed != speed) {
       return;
     }
-    seek(at);
+
+    seek(position);
+
     if (wasPlaying) {
       await play();
     }
@@ -214,35 +239,40 @@ class PlayerController {
       id,
       (t) => t.copyWith(program: program).withoutPcm(TrackSourceEnum.synth),
     );
-    await _ensure(id);
+    await _ensurePcm(id);
   }
 
   Future<void> play({Duration? until}) async {
     final state = store.state;
-    if (state is! PlayerStoreLoadedState || state.playing || state.isEmpty) {
+
+    if (state is! PlayerStoreSuccessState || state.playing || state.isEmpty) {
       return;
     }
-    final from = state.positionFrame >= state.lengthFrames
+
+    final startFrame = state.positionFrame >= state.lengthFrames
         ? 0
         : state.positionFrame;
     final stopFrame = until == null ? null : state.frameAt(until);
+
     int endFrame() {
       final length = store.state.lengthFrames;
+
       return stopFrame == null ? length : math.min(stopFrame, length);
     }
 
     store.state = state.copyWith(
       playing: true,
-      positionFrame: from,
+      positionFrame: startFrame,
       failure: () => null,
     );
     final result = await repository.play(
       PlaybackParamsEntity(
-        fromFrame: from,
+        fromFrame: startFrame,
         endFrame: endFrame,
-        render: _render,
-        onFrame: (frame) => _update((s) => s.copyWith(positionFrame: frame)),
-        onEnd: () => _update(
+        render: _renderFrames,
+        onFrame: (frame) =>
+            _updateState((s) => s.copyWith(positionFrame: frame)),
+        onEnd: () => _updateState(
           (s) => s.copyWith(
             playing: false,
             positionFrame: stopFrame == null ? 0 : endFrame(),
@@ -250,23 +280,27 @@ class PlayerController {
         ),
       ),
     );
+
     if (result.isFailure) {
-      _update(
+      _updateState(
         (s) => s.copyWith(playing: false, failure: () => result.failure),
       );
       result.failure.throwError();
     }
+
     if (!store.state.playing) {
       repository.stop();
       return;
     }
-    _update((s) => s.copyWith(outputLatency: result.success));
+
+    _updateState((s) => s.copyWith(outputLatency: result.success));
   }
 
   void pause() {
     repository.stop();
+
     if (store.state.playing) {
-      _update((s) => s.copyWith(playing: false));
+      _updateState((s) => s.copyWith(playing: false));
     }
   }
 
@@ -274,24 +308,26 @@ class PlayerController {
 
   void stop() {
     pause();
-    _update((s) => s.copyWith(positionFrame: 0));
+    _updateState((s) => s.copyWith(positionFrame: 0));
   }
 
-  void skip(Duration by) => seek(store.state.position + by);
+  void skip(Duration jump) => seek(store.state.position + jump);
 
   Future<void> playRange(Duration start, Duration end) async {
     seek(start);
     await play(until: end);
   }
 
-  void seek(Duration to) {
+  void seek(Duration target) {
     final wasPlaying = store.state.playing;
+
     pause();
-    _update(
+    _updateState(
       (s) => s.copyWith(
-        positionFrame: s.frameAt(to).clamp(0, s.lengthFrames),
+        positionFrame: s.frameAt(target).clamp(0, s.lengthFrames),
       ),
     );
+
     if (wasPlaying) {
       unawaited(play());
     }
@@ -299,25 +335,28 @@ class PlayerController {
 
   void dispose() => pause();
 
-  Int16List _render(int from, int to) {
+  Int16List _renderFrames(int startFrame, int endFrame) {
     final state = store.state;
-    if (state is! PlayerStoreLoadedState) {
-      return Int16List((to - from) * 2);
+
+    if (state is! PlayerStoreSuccessState) {
+      return Int16List((endFrame - startFrame) * 2);
     }
-    return PcmMixer.mix(
+
+    return mixPcm(
       state.tracks,
-      from,
-      to,
+      startFrame,
+      endFrame,
       master: state.master,
       speed: state.speed,
     );
   }
 
-  void _update(
-    PlayerStoreLoadedState Function(PlayerStoreLoadedState state) change,
+  void _updateState(
+    PlayerStoreSuccessState Function(PlayerStoreSuccessState state) change,
   ) {
     final state = store.state;
-    if (state is PlayerStoreLoadedState) {
+
+    if (state is PlayerStoreSuccessState) {
       store.state = change(state);
     }
   }
@@ -326,73 +365,92 @@ class PlayerController {
     String id,
     MixTrackEntity Function(MixTrackEntity track) change,
   ) {
-    _update(
+    _updateState(
       (s) => s.copyWith(
-        tracks: [for (final t in s.tracks) t.id == id ? change(t) : t],
+        tracks: [
+          for (final track in s.tracks) track.id == id ? change(track) : track,
+        ],
       ),
     );
   }
 
-  Future<void> _ensure(String id, {TrackSourceEnum? source}) async {
+  Future<void> _ensurePcm(String id, {TrackSourceEnum? source}) async {
     final track = store.state.tracks.where((t) => t.id == id).firstOrNull;
+
     if (track == null) {
       return;
     }
-    final wanted = source ?? track.source;
+
+    final wantedSource = source ?? track.source;
     final notes = track.notes;
     final url = track.originalUrl;
-    if (wanted == TrackSourceEnum.off ||
-        track.pcm.containsKey(wanted) ||
-        (wanted == TrackSourceEnum.synth ? notes == null : url == null)) {
+
+    if (wantedSource == TrackSourceEnum.off ||
+        track.pcm.containsKey(wantedSource) ||
+        (wantedSource == TrackSourceEnum.synth ? notes == null : url == null)) {
       return;
     }
+
     final speed = store.state.speed;
     final sound = store.state.sound;
     final program = track.program ?? 0;
+
     _updateTrack(id, (t) => t.copyWith(loading: true));
-    final result = wanted == TrackSourceEnum.synth
+    final result = wantedSource == TrackSourceEnum.synth
         ? await repository.synthesize(
             SynthesizeParamsEntity(
-              notes: _stretched(notes!, speed),
+              notes: _stretchNotes(notes!, speed),
               program: program,
               sound: sound,
               percussion: track.percussion,
             ),
           )
         : await repository.loadRecording(url!);
+
     if (result.isFailure) {
       _updateTrack(id, (t) => t.copyWith(loading: false));
-      _update((s) => s.copyWith(failure: () => result.failure));
+      _updateState((s) => s.copyWith(failure: () => result.failure));
       result.failure.throwError();
     }
-    _updateTrack(id, (t) {
-      final done = t.copyWith(loading: false);
-      final sameTrack = identical(t.notes, notes) && t.originalUrl == url;
+
+    _updateTrack(id, (track) {
+      final done = track.copyWith(loading: false);
+      final sameTrack =
+          identical(track.notes, notes) && track.originalUrl == url;
+
       if (!sameTrack) {
         return done;
       }
-      if (wanted != TrackSourceEnum.synth) {
-        return done.withPcm(wanted, result.success);
+
+      if (wantedSource != TrackSourceEnum.synth) {
+        return done.withPcm(wantedSource, result.success);
       }
+
       final latest =
-          (t.program ?? 0) == program &&
+          (track.program ?? 0) == program &&
           store.state.speed == speed &&
           store.state.sound == sound;
+
       return latest
-          ? done.withPcm(wanted, result.success).copyWith(synthSpeed: speed)
+          ? done
+                .withPcm(wantedSource, result.success)
+                .copyWith(synthSpeed: speed)
           : done;
     });
   }
 
-  static Float64List _stretched(Float64List notes, double speed) {
+  static Float64List _stretchNotes(Float64List notes, double speed) {
     if (speed == 1) {
       return notes;
     }
-    final out = Float64List.fromList(notes);
-    for (var i = 0; i + 2 < out.length; i += 3) {
-      out[i] /= speed;
-      out[i + 1] /= speed;
+
+    final stretchedNotes = Float64List.fromList(notes);
+
+    for (var i = 0; i + 2 < stretchedNotes.length; i += 3) {
+      stretchedNotes[i] /= speed;
+      stretchedNotes[i + 1] /= speed;
     }
-    return out;
+
+    return stretchedNotes;
   }
 }

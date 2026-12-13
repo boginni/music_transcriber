@@ -4,12 +4,12 @@ import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/shortened_url_entity.dart';
 import 'package:music_transcriber/src/domain/dto/params/shorten_url_params_entity.dart';
 import 'package:music_transcriber/src/external/datasources/shorten_url_datasource.dart';
-import 'package:music_transcriber/src/external/provider/shorten_url_history_provider.dart';
+import 'package:music_transcriber/src/external/stores/shorten_url_history_store.dart';
 
 class MockDio extends Mock implements Dio {}
 
-class MockShortenUrlHistoryProvider extends Mock
-    implements ShortenUrlHistoryProvider {}
+class MockShortenUrlHistoryStore extends Mock
+    implements ShortenUrlHistoryStore {}
 
 class FakeShortenedUrlEntity extends Fake implements ShortenedUrlEntity {}
 
@@ -18,13 +18,13 @@ class FakeGetShortenedUrlHistoryParamsEntity extends Fake
 
 void main() {
   late MockDio mockDio;
-  late MockShortenUrlHistoryProvider mockStorageProvider;
+  late MockShortenUrlHistoryStore mockHistoryStore;
   late ShortenUrlDatasource datasource;
 
   setUp(() {
     mockDio = MockDio();
-    mockStorageProvider = MockShortenUrlHistoryProvider();
-    datasource = ShortenUrlDatasource(mockDio, mockStorageProvider);
+    mockHistoryStore = MockShortenUrlHistoryStore();
+    datasource = ShortenUrlDatasource(mockDio, mockHistoryStore);
   });
 
   setUpAll(() {
@@ -54,7 +54,7 @@ void main() {
         when(
           () => mockDio.post(any(), data: any(named: 'data')),
         ).thenAnswer((_) async => tResponse);
-        when(() => mockStorageProvider.save(any())).thenAnswer((_) async {});
+        when(() => mockHistoryStore.save(any())).thenAnswer((_) async {});
 
         final result = await datasource.shortenUrl(tParams);
 
@@ -62,9 +62,9 @@ void main() {
         verify(
           () => mockDio.post('/alias', data: any(named: 'data')),
         ).called(1);
-        verify(() => mockStorageProvider.save(any())).called(1);
+        verify(() => mockHistoryStore.save(any())).called(1);
         verifyNoMoreInteractions(mockDio);
-        verifyNoMoreInteractions(mockStorageProvider);
+        verifyNoMoreInteractions(mockHistoryStore);
       },
     );
 
@@ -88,7 +88,7 @@ void main() {
         verify(
           () => mockDio.post('/alias', data: any(named: 'data')),
         ).called(1);
-        verifyZeroInteractions(mockStorageProvider);
+        verifyZeroInteractions(mockHistoryStore);
       },
     );
   });
@@ -140,14 +140,14 @@ void main() {
         ];
 
         when(
-          () => mockStorageProvider.getHistory(any()),
+          () => mockHistoryStore.getHistory(any()),
         ).thenAnswer((_) async => tList);
 
         final result = await datasource.getShortenedUrlHistory(tParams);
 
         expect(result, tList);
-        verify(() => mockStorageProvider.getHistory(tParams)).called(1);
-        verifyNoMoreInteractions(mockStorageProvider);
+        verify(() => mockHistoryStore.getHistory(tParams)).called(1);
+        verifyNoMoreInteractions(mockHistoryStore);
       },
     );
 
@@ -165,14 +165,14 @@ void main() {
         ];
 
         when(
-          () => mockStorageProvider.getHistory(any()),
+          () => mockHistoryStore.getHistory(any()),
         ).thenAnswer((_) async => tList);
 
         final result = await datasource.getShortenedUrlHistory();
 
         expect(result, tList);
-        verify(() => mockStorageProvider.getHistory(any())).called(1);
-        verifyNoMoreInteractions(mockStorageProvider);
+        verify(() => mockHistoryStore.getHistory(any())).called(1);
+        verifyNoMoreInteractions(mockHistoryStore);
       },
     );
   });

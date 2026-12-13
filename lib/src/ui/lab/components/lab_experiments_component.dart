@@ -22,26 +22,28 @@ class LabExperimentsComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     if (experiments.isEmpty) {
       return Padding(
         padding: const .all(16),
         child: Text(l10n.no_experiments_yet),
       );
     }
+
     return ListView(
       children: [
-        for (final e in experiments)
+        for (final experiment in experiments)
           ListTile(
-            key: ValueKey('experiment-${e.id}'),
-            selected: openId == e.id,
-            title: Text(e.name),
+            key: ValueKey('experiment-${experiment.id}'),
+            selected: openId == experiment.id,
+            title: Text(experiment.name),
             subtitle: Text(
-              '${e.projectTitle} · ${e.start.clipTime}–${e.end.clipTime} · '
-              '${e.isolator.isolatorName(context)}'
-              '\n${l10n.x_y_extracted_z_rated(e.done, e.cuts, e.rated)}',
+              '${experiment.projectTitle} · ${experiment.start.clipTime}–${experiment.end.clipTime} · '
+              '${experiment.isolator.isolatorName(context)}'
+              '\n${l10n.x_y_extracted_z_rated(experiment.done, experiment.cuts, experiment.rated)}',
             ),
             isThreeLine: true,
-            onTap: enabled ? () => onOpen(e.id) : null,
+            onTap: enabled ? () => onOpen(experiment.id) : null,
           ),
       ],
     );

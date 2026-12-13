@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
@@ -11,6 +9,7 @@ import '../server_status/controllers/server_status_controller.dart';
 import '../server_status/controllers/server_status_store.dart';
 import 'controllers/transcription_setup_controller.dart';
 import 'controllers/transcription_setup_store.dart';
+import 'formats/own_parts_format.dart';
 import 'pages/transcription_setup_page.dart';
 
 class TranscriptionSetupRouteConfig extends AppRouteConfig {
@@ -30,6 +29,7 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
     final analysisId = params['analysis'];
+
     return TranscriptionSetupRoute(
       projectId: params['projectId'],
       range: start == null || end == null || end <= start
@@ -43,37 +43,9 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
         for (final id in (params['instruments'] ?? '').split(','))
           if (id.trim().isNotEmpty) id.trim(),
       ],
-      ownParts: _ownParts(params['parts']),
+      ownParts: const OwnPartsFormat().read(params['parts']),
       analysisId: analysisId == null || analysisId.isEmpty ? null : analysisId,
     );
-  }
-
-  // `[{"id", "name", "prompt", "label"}]`; whatever doesn't parse is left out.
-  static List<PartRequestEntity> _ownParts(String? text) {
-    if (text == null || text.isEmpty) {
-      return const [];
-    }
-    final Object? parsed;
-    try {
-      parsed = jsonDecode(text);
-    } on FormatException {
-      return const [];
-    }
-    return [
-      if (parsed is List)
-        for (final p in parsed)
-          if (p case {
-            'id': final String id,
-            'name': final String name,
-            'prompt': final String prompt,
-          })
-            PartRequestEntity(
-              id: id,
-              name: name,
-              prompt: prompt,
-              label: p['label'] is String ? p['label'] as String : null,
-            ),
-    ];
   }
 }
 
@@ -107,11 +79,7 @@ class TranscriptionSetupRoute extends AppRoute {
       },
       'separation': ?separation?.name,
       if (instrumentIds.isNotEmpty) 'instruments': instrumentIds.join(','),
-      if (ownParts.isNotEmpty)
-        'parts': jsonEncode([
-          for (final p in ownParts)
-            {'id': p.id, 'name': p.name, 'prompt': p.prompt, 'label': p.label},
-        ]),
+      if (ownParts.isNotEmpty) 'parts': const OwnPartsFormat().write(ownParts),
       'analysis': ?analysisId,
     },
   ).toString();

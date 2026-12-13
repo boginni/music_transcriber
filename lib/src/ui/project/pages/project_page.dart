@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../domain/dto/entities/transcription/project_entity.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../../domain/dto/entities/transcription/separation_mode_enum.dart';
+import '../../../domain/failures/route_failures.dart';
 import '../../analysis/analysis_route.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../instruments/instruments_route.dart';
@@ -14,7 +15,7 @@ import '../../projects/projects_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
 import '../../sheet/sheet_route.dart';
 import '../../transcription_setup/transcription_setup_route.dart';
-import '../components/project_actions.dart';
+import '../components/project_actions_params.dart';
 import '../components/project_failure_component.dart';
 import '../components/project_loading_component.dart';
 import '../components/project_success_component.dart';
@@ -56,7 +57,7 @@ class _ProjectPageState extends State<ProjectPage> {
     super.dispose();
   }
 
-  late final actions = ProjectActions(
+  late final actions = ProjectActionsParams(
     onRename: controller.rename,
     onDelete: onDelete,
     onSelectClip: controller.select,
@@ -81,6 +82,7 @@ class _ProjectPageState extends State<ProjectPage> {
   Future<void> push(AppRoute route) async {
     controller.pause();
     await context.pushRoute(route);
+
     if (mounted) {
       await controller.load();
     }
@@ -88,9 +90,11 @@ class _ProjectPageState extends State<ProjectPage> {
 
   void onOpenAnalysis(AnalysisSummaryEntity analysis) {
     final state = store.state;
+
     if (state is! ProjectStoreSuccessState) {
       return;
     }
+
     push(
       InstrumentsRoute(
         projectId: state.project.id,
@@ -139,68 +143,71 @@ class _ProjectPageState extends State<ProjectPage> {
       const SingleActivator(LogicalKeyboardKey.space): () =>
           whenLoaded(player.togglePlay),
       const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-          whenLoaded(() => player.skip(-PlayerController.skipBy)),
+          whenLoaded(() => player.skip(-playerSkip)),
       const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-          whenLoaded(() => player.skip(PlayerController.skipBy)),
+          whenLoaded(() => player.skip(playerSkip)),
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return CallbackShortcuts(
       bindings: shortcuts,
       child: Focus(
         autofocus: true,
         child: ValueListenableBuilder(
           valueListenable: store,
-          builder: (context, state, child) => Scaffold(
-            appBar: AppBar(
-              leading: IconButton(
-                key: const ValueKey('to-projects'),
-                tooltip: l10n.projects,
-                onPressed: () => context.goToRoute(ProjectsRoute()),
-                icon: const Icon(Icons.close),
-              ),
-              title: Text(switch (state) {
-                ProjectStoreSuccessState(:final project) => project.title,
-                _ => l10n.projects,
-              }),
-              actions: [
-                ValueListenableBuilder(
-                  valueListenable: controller.statusController.store,
-                  builder: (context, status, child) => GpuStatusWidget(
-                    status: status.status,
-                    onFree: controller.statusController.freeGpu,
+          builder: (context, state, child) {
+            return Scaffold(
+              appBar: AppBar(
+                leading: IconButton(
+                  key: const ValueKey('to-projects'),
+                  tooltip: l10n.projects,
+                  onPressed: () => context.goToRoute(ProjectsRoute()),
+                  icon: const Icon(Icons.close),
+                ),
+                title: Text(switch (state) {
+                  ProjectStoreSuccessState(:final project) => project.title,
+                  _ => l10n.projects,
+                }),
+                actions: [
+                  ValueListenableBuilder(
+                    valueListenable: controller.statusController.store,
+                    builder: (context, status, child) {
+                      return GpuStatusWidget(
+                        status: status.status,
+                        onFree: controller.statusController.freeGpu,
+                      );
+                    },
                   ),
-                ),
-                const SizedBox(width: 16),
-              ],
-            ),
-            body: switch (state) {
-              ProjectStoreInitialState() => const Offstage(),
-              ProjectStoreLoadingState() => const ProjectLoadingComponent(),
-              ProjectStoreInvalidParamsState() => ProjectFailureComponent(
-                message: l10n.this_link_is_not_valid,
+                  const SizedBox(width: 16),
+                ],
               ),
-              ProjectStoreFailureState(:final failure) =>
-                ProjectFailureComponent(
-                  message: failure.message(context),
-                  onRetry: controller.load,
-                ),
-              ProjectStoreSuccessState(:final project, :final selection) =>
-                ProjectSuccessComponent(
-                  project: project,
-                  selection: selection,
-                  actions: actions,
-                  waveform: ValueListenableBuilder(
-                    valueListenable: player.store,
-                    builder: (context, playback, child) =>
-                        RecordingClipComponent(
+              body: switch (state) {
+                ProjectStoreInitialState() => const Offstage(),
+                ProjectStoreLoadingState() => const ProjectLoadingComponent(),
+                ProjectStoreFailureState(:final failure) =>
+                  ProjectFailureComponent(
+                    message: failure.message(context),
+                    onRetry: failure is InvalidRouteParamsFailure
+                        ? null
+                        : controller.load,
+                  ),
+                ProjectStoreSuccessState(:final project, :final selection) =>
+                  ProjectSuccessComponent(
+                    project: project,
+                    selection: selection,
+                    actions: actions,
+                    waveform: ValueListenableBuilder(
+                      valueListenable: player.store,
+                      builder: (context, playback, child) {
+                        return RecordingClipComponent(
                           recording: project.recording,
                           selection: selection,
                           player: playback,
-                          skipBy: PlayerController.skipBy,
+                          skipBy: playerSkip,
                           onSelect: controller.selectBetween,
                           onTogglePlay: player.togglePlay,
                           onStop: player.stop,
@@ -215,11 +222,13 @@ class _ProjectPageState extends State<ProjectPage> {
                               onTranscribeStems(project, selection),
                           onChooseInstruments: () =>
                               onChooseInstruments(project, selection),
-                        ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-            },
-          ),
+              },
+            );
+          },
         ),
       ),
     );

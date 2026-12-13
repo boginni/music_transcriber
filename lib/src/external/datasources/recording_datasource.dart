@@ -15,8 +15,7 @@ class RecordingDatasource {
       url,
       options: Options(responseType: ResponseType.bytes),
     );
-    return compute(_decode, Uint8List.fromList(response.data!));
-  }
 
-  static Int16List _decode(Uint8List bytes) => decodeWav(bytes);
+    return compute(decodeWav, Uint8List.fromList(response.data!));
+  }
 }

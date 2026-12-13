@@ -23,7 +23,7 @@ DioException _answer(int status, Object data) {
 void main() {
   DioException handled(DioException err) {
     final handler = _Handler();
-    DioFailureHandlingInterceptor().onError(err, handler);
+    DioFailureHandlingInterceptor(baseUrl: '').onError(err, handler);
     return handler.passed!;
   }
 

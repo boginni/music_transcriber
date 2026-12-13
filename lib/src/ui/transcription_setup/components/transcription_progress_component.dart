@@ -23,8 +23,9 @@ class TranscriptionProgressComponent extends StatelessWidget {
   final bool cancelling;
   final VoidCallback onCancel;
 
-  String _outline(BuildContext context) {
+  String _outlineText(BuildContext context) {
     final l10n = context.l10n;
+
     return [
       ...switch (options.separation) {
         SeparationModeEnum.none => const <String>[],
@@ -45,7 +46,7 @@ class TranscriptionProgressComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     return ServerTaskProgressWidget(
       title: context.l10n.transcribing_x_title(title),
-      outline: _outline(context),
+      outline: _outlineText(context),
       status: status,
       cancelling: cancelling,
       onCancel: onCancel,

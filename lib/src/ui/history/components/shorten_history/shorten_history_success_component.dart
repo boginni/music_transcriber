@@ -9,10 +9,12 @@ class ShortenHistoryComponent extends StatelessWidget {
   const ShortenHistoryComponent({
     super.key,
     required this.entities,
+    required this.faviconProxyUrl,
     required this.onTap,
   });
 
   final List<ShortenedUrlEntity> entities;
+  final String faviconProxyUrl;
   final ValueSetter<ShortenedUrlEntity> onTap;
 
   @override
@@ -56,6 +58,7 @@ class ShortenHistoryComponent extends StatelessWidget {
 
               return ShortenedUrlListTile(
                 entity: entity,
+                faviconProxyUrl: faviconProxyUrl,
                 onTap: () => onTap(entity),
               );
             },

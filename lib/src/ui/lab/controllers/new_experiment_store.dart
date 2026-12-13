@@ -47,6 +47,7 @@ class NewExperimentStore extends ChangeNotifier {
     final start = double.tryParse(this.start.text.replaceAll(',', '.'));
     final length = double.tryParse(this.length.text.replaceAll(',', '.'));
     final lines = labLines(descriptions.text);
+
     if (project == null ||
         start == null ||
         length == null ||
@@ -55,8 +56,11 @@ class NewExperimentStore extends ChangeNotifier {
         lines.isEmpty) {
       return null;
     }
-    Duration s(double v) => Duration(microseconds: (v * 1e6).round());
+
+    Duration s(double seconds) =>
+        Duration(microseconds: (seconds * 1e6).round());
     final end = s(start + length);
+
     return CreateLabExperimentParamsEntity(
       projectId: project.id,
       start: s(start),

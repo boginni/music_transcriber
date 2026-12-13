@@ -33,6 +33,7 @@ class AnalysisSetupComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
@@ -50,7 +51,7 @@ class AnalysisSetupComponent extends StatelessWidget {
             const SizedBox(height: 16),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: LabeledDropdown<ModelSizeEnum>(
+              child: LabeledDropdownField<ModelSizeEnum>(
                 key: const ValueKey('detector'),
                 label: l10n.detector,
                 tooltip: l10n.which_pe_a_frame_listens,

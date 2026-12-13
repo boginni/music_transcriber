@@ -1,10 +1,11 @@
 import 'package:sheet_music/sheet_music.dart';
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:media_playback_components/media_playback_components.dart';
 
 import '../../app/extensions/context_extensions.dart';
 import '../../app/extensions/duration_extensions.dart';
-import '../../player/components/transport_widget.dart';
+import '../../app/extensions/transport_extensions.dart';
 import '../../player/controllers/player_store.dart';
 import 'tempo_widget.dart';
 
@@ -42,6 +43,7 @@ class PlayerBarComponent extends StatelessWidget {
     final length = player.length;
     final position = player.position;
     final failure = player.failure;
+
     return Padding(
       padding: const .fromLTRB(16, 8, 16, 8),
       child: Column(
@@ -52,16 +54,17 @@ class PlayerBarComponent extends StatelessWidget {
               TransportWidget(
                 playing: player.playing,
                 enabled: !player.isEmpty,
-                back: (
+                back: TransportJumpEntity(
                   tooltip: l10n.back_one_bar,
                   icon: Icons.skip_previous,
                   onPressed: onBarBack,
                 ),
-                forward: (
+                forward: TransportJumpEntity(
                   tooltip: l10n.forward_one_bar,
                   icon: Icons.skip_next,
                   onPressed: onBarForward,
                 ),
+                texts: context.transportTexts,
                 onTogglePlay: onTogglePlay,
                 onStop: onStop,
               ),

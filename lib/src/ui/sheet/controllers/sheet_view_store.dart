@@ -6,7 +6,7 @@ import 'sheet_width_enum.dart';
 
 class SheetViewStore extends ChangeNotifier
     implements ValueListenable<SheetViewStoreState> {
-  SheetViewStoreState _state = const SheetViewStoreState();
+  SheetViewStoreState _state = const SheetViewStoreState.initial();
 
   SheetViewStoreState get state => _state;
 
@@ -36,8 +36,10 @@ final class SheetViewStoreState {
     this.solfegeNames = const ['Do', 'Re', 'Mi', 'Fa', 'Sol', 'La', 'Si'],
   });
 
-  // Pixels between staff lines at 100%: big enough for crisp heads and
-  // symbols on a 1x screen.
+  const SheetViewStoreState.initial() : this();
+
+  /// Pixels between staff lines at 100%: big enough for crisp heads and
+  /// symbols on a 1x screen.
   static const baseStaffSpace = 10.0;
 
   static const zooms = [0.6, 0.75, 0.9, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
@@ -55,7 +57,7 @@ final class SheetViewStoreState {
   final Set<String> hiddenParts;
   final Set<String> mutedParts;
 
-  // The seven note names, C to B, in the app's language.
+  /// The seven note names, C to B, in the app's language.
   final List<String> letterNames;
   final List<String> solfegeNames;
 

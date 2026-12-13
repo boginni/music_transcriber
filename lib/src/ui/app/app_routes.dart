@@ -9,7 +9,7 @@ import '../lab/lab_route.dart';
 import '../project/project_route.dart';
 import '../projects/projects_route.dart';
 import '../sheet/sheet_route.dart';
-import '../shell/shell_routes.dart';
+import '../shell/shell_route.dart';
 import '../splash/splash_route.dart';
 import '../transcription_setup/transcription_setup_route.dart';
 

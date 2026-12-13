@@ -17,6 +17,17 @@ import '../dto/models/transcription/transcription_job_model.dart';
 import '../dto/params/transcription/transcription_params_model.dart';
 import '../interceptors/dio_failure_handling_interceptor.dart';
 
+/// The AI models can take an hour on a long song with many instruments;
+/// progress comes over the status socket meanwhile.
+/// Uploading and decoding a long file is slow too.
+final _longTaskOptions = Options(
+  extra: {
+    DioFailureHandlingInterceptor.receiveTimeoutKey: const Duration(
+      hours: 6,
+    ),
+  },
+);
+
 class TranscriptionDatasource {
   final Dio dio;
 
@@ -24,41 +35,33 @@ class TranscriptionDatasource {
 
   const TranscriptionDatasource(this.dio, {required this.baseUrl});
 
-  // The AI models can take an hour on a long song with many instruments;
-  // progress comes over the status socket meanwhile.
-  static final _transcribing = Options(
-    extra: {
-      DioFailureHandlingInterceptor.receiveTimeoutKey: const Duration(
-        hours: 6,
-      ),
-    },
-  );
-
-  SheetEntity _sheet(Response<dynamic> response) => SheetModel.fromJson(
+  SheetEntity _sheetFrom(Response<dynamic> response) => SheetModel.fromJson(
     response.data as Map<String, dynamic>,
     baseUrl: baseUrl,
   );
 
   Future<List<InstrumentHintEntity>> getInstrumentHints() async {
     final response = await dio.get('/instruments');
+
     return [
       for (final i in (response.data as List).cast<Map<String, dynamic>>())
         InstrumentHintModel.fromJson(i),
     ];
   }
 
-  // ------------------------------------------------------------- projects
-
-  ProjectEntity _project(Response<dynamic> response) => ProjectModel.fromJson(
-    response.data as Map<String, dynamic>,
-    baseUrl: baseUrl,
-  );
+  ProjectEntity _projectFrom(Response<dynamic> response) =>
+      ProjectModel.fromJson(
+        response.data as Map<String, dynamic>,
+        baseUrl: baseUrl,
+      );
 
   Future<List<ProjectSummaryEntity>> getProjects() async {
     final response = await dio.get('/projects');
+
     return [
-      for (final p in (response.data as List).cast<Map<String, dynamic>>())
-        ProjectSummaryModel.fromJson(p),
+      for (final project
+          in (response.data as List).cast<Map<String, dynamic>>())
+        ProjectSummaryModel.fromJson(project),
     ];
   }
 
@@ -71,13 +74,14 @@ class TranscriptionDatasource {
           filename: params.file.name,
         ),
       }),
-      options: _transcribing, // uploading and decoding a long file
+      options: _longTaskOptions,
     );
-    return _project(response);
+
+    return _projectFrom(response);
   }
 
   Future<ProjectEntity> getProject(String projectId) async {
-    return _project(await dio.get('/projects/$projectId'));
+    return _projectFrom(await dio.get('/projects/$projectId'));
   }
 
   Future<void> renameProject(String projectId, String title) async {
@@ -96,6 +100,7 @@ class TranscriptionDatasource {
       '/projects/${params.projectId}/clips',
       data: FormData.fromMap(ClipModel.toForm(params.clip)),
     );
+
     return ProjectClipModel.fromJson(response.data as Map<String, dynamic>);
   }
 
@@ -110,16 +115,15 @@ class TranscriptionDatasource {
     await dio.delete('/projects/$projectId/clips/$clipId');
   }
 
-  // ---------------------------------------------------- analyses and jobs
-
   Future<InstrumentDetectionEntity> analyzeClip(
     AnalyzeClipParamsEntity params,
   ) async {
     final response = await dio.post(
       '/projects/${params.projectId}/clips/${params.clipId}/analyze',
       data: FormData.fromMap({'detector': params.detector.name}),
-      options: _transcribing,
+      options: _longTaskOptions,
     );
+
     return InstrumentDetectionModel.fromJson(
       response.data as Map<String, dynamic>,
     );
@@ -130,6 +134,7 @@ class TranscriptionDatasource {
     String analysisId,
   ) async {
     final response = await dio.get('/projects/$projectId/analyses/$analysisId');
+
     return InstrumentDetectionModel.fromJson(
       response.data as Map<String, dynamic>,
     );
@@ -157,13 +162,14 @@ class TranscriptionDatasource {
         ...TranscriptionOptionsModel.fromEntity(params.options).toJson(),
         'analysis': ?params.analysisId,
       }),
-      options: _transcribing,
+      options: _longTaskOptions,
     );
-    return _sheet(response);
+
+    return _sheetFrom(response);
   }
 
   Future<SheetEntity> openJob(String jobId) async {
-    return _sheet(await dio.get('/jobs/$jobId'));
+    return _sheetFrom(await dio.get('/jobs/$jobId'));
   }
 
   Future<TranscriptionJobEntity> renameJob(String jobId, String name) async {
@@ -171,6 +177,7 @@ class TranscriptionDatasource {
       '/jobs/$jobId',
       data: FormData.fromMap({'name': name}),
     );
+
     return TranscriptionJobModel.fromJson(
       response.data as Map<String, dynamic>,
     );
@@ -180,13 +187,12 @@ class TranscriptionDatasource {
     await dio.delete('/jobs/$jobId');
   }
 
-  // ------------------------------------------------------------- the sheet
-
   Future<List<StepEntity>> getSteps() async {
     final response = await dio.get('/steps');
+
     return [
-      for (final s in (response.data as List).cast<Map<String, dynamic>>())
-        StepModel.fromJson(s),
+      for (final step in (response.data as List).cast<Map<String, dynamic>>())
+        StepModel.fromJson(step),
     ];
   }
 
@@ -195,23 +201,25 @@ class TranscriptionDatasource {
     String stepId, {
     double? value,
   }) async {
-    return _sheet(
+    return _sheetFrom(
       await dio.post(
         '/jobs/$jobId/steps/$stepId',
         data: value == null ? null : FormData.fromMap({'value': '$value'}),
-        options: _transcribing,
+        options: _longTaskOptions,
       ),
     );
   }
 
   Future<SheetEntity> transcribeDrums(String jobId) async {
-    return _sheet(
-      await dio.post('/jobs/$jobId/drums', options: _transcribing),
+    return _sheetFrom(
+      await dio.post('/jobs/$jobId/drums', options: _longTaskOptions),
     );
   }
 
   Future<SheetEntity> restoreVersion(String jobId, int versionId) async {
-    return _sheet(await dio.post('/jobs/$jobId/versions/$versionId/restore'));
+    return _sheetFrom(
+      await dio.post('/jobs/$jobId/versions/$versionId/restore'),
+    );
   }
 
   Future<SheetEntity> rescore(RescoreParamsEntity params) async {
@@ -219,7 +227,8 @@ class TranscriptionDatasource {
       '/jobs/${params.jobId}/score',
       data: FormData.fromMap(RescoreParamsModel.fromEntity(params).toJson()),
     );
-    return _sheet(response);
+
+    return _sheetFrom(response);
   }
 
   Future<void> setInstrument(SetInstrumentParamsEntity params) async {

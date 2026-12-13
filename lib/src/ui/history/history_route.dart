@@ -2,7 +2,7 @@ import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
 import '../app/app_dependencies.dart';
-import '../home/controllers/shorten_history_store.dart';
+import 'controllers/shorten_history_store.dart';
 import 'controllers/history_controller.dart';
 import 'pages/history_page.dart';
 
@@ -37,6 +37,7 @@ class HistoryRoute extends AppRoute {
   Widget toScreen({Object? extra}) {
     return HistoryPage(
       controller: HistoryController(
+        AppDependencies.get(),
         AppDependencies.get(),
         AppDependencies.get(),
         shortenHistoryStore: store,

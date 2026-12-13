@@ -55,6 +55,7 @@ void main() async {
             buildGoldenWrapper(
               ShortenedUrlListTile(
                 entity: tEntity,
+                faviconProxyUrl: 'https://www.google.com/s2/favicons',
                 onTap: () {},
               ),
             ),
@@ -86,6 +87,7 @@ void main() async {
             buildGoldenWrapper(
               ShortenedUrlListTile(
                 entity: tEntity,
+                faviconProxyUrl: 'https://www.google.com/s2/favicons',
                 onTap: () {},
               ),
             ),

@@ -42,14 +42,17 @@ class MixerComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final shown = {
+    final shownTracks = {
       for (final id in notes.keys) id: !view.hiddenParts.contains(id),
     };
+
     final listed = [
-      for (final t in tracks)
-        if (!view.hideDisabled || t.isOn(shown: shown[t.id])) t,
+      for (final track in tracks)
+        if (!view.hideDisabled || track.isOn(shown: shownTracks[track.id]))
+          track,
     ];
     final hidden = tracks.length - listed.length;
+
     return SynthMixerComponent(
       tracks: listed,
       sound: sound,
@@ -71,23 +74,23 @@ class MixerComponent extends StatelessWidget {
         xNotes: l10n.x_notes,
       ),
       names: {
-        for (final t in tracks)
-          if (!t.hasSynth && t.id == MixTrackIds.mix)
-            t.id: l10n.full_recording
-          else if (!t.hasSynth && t.id == MixTrackIds.drums)
-            t.id: l10n.drums,
+        for (final track in tracks)
+          if (!track.hasSynth && track.id == mixTrackId)
+            track.id: l10n.full_recording
+          else if (!track.hasSynth && track.id == drumsTrackId)
+            track.id: l10n.drums,
       },
       colors: partColors,
       notes: notes,
-      shown: shown,
+      shown: shownTracks,
       onShow: onShow,
       actions: {
-        for (final t in tracks)
-          if (t.id == MixTrackIds.drums && !t.hasSynth)
-            t.id: Tooltip(
+        for (final track in tracks)
+          if (track.id == drumsTrackId && !track.hasSynth)
+            track.id: Tooltip(
               message: l10n.transcribe_the_separated_drums_into_notes,
               child: TextButton.icon(
-                key: ValueKey('transcribe-${t.id}'),
+                key: ValueKey('transcribe-${track.id}'),
                 onPressed: onTranscribeDrums,
                 icon: const Icon(Icons.music_note_outlined),
                 label: Text(l10n.write_the_drums),

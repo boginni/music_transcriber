@@ -33,7 +33,7 @@ cd server && uv run pytest -q -p no:warnings   # no GPU needed
 cd server && uvx ruff check transcriber tests  # --fix for import order
 ```
 
-Verify with `flutter analyze` and the tests; say when a change isn't exercised by tests. Run the Python tests and ruff for every server change.
+Verify with `dart analyze` (`flutter analyze` leaves out `architecture_lints`) and the tests; say when a change isn't exercised by tests. Run the Python tests and ruff for every server change.
 
 ## Layer rules (non-negotiable)
 
@@ -52,11 +52,11 @@ Each package is built to be **exported to another project as is**.
 
 | Package | Holds | Depends on |
 | --- | --- | --- |
-| `error_handler_with_result` | `Result<T>`, `Failure` hierarchy | — |
-| `custom_go_router` | Typed routes over `go_router` | — |
 | `app_l10n` | Strings (`.arb`) and `context.l10n` | — |
 | `app_assets` | Images, fonts and other assets | — |
 | `app_design_system` | Design-system widgets | `app_assets` |
+
+`error_handler_with_result` (`Result<T>`, the `Failure` hierarchy) and `custom_go_router` (typed routes over `go_router`) come from `../feature_support_lib/packages/`, by path, shared with other projects. Don't change them from here: that repository has its own `CLAUDE.md`.
 
 - A package never imports the app (`package:music_transcriber/...`) or another package's `lib/src`. Edges only along the table; keep the graph shallow and acyclic and justify new edges.
 - Each package is complete: own `pubspec.yaml` (`resolution: workspace`), `README.md`, `CHANGELOG.md`, barrel file `lib/<package>.dart`, and code generation run from inside it. Several packages still lack a `CHANGELOG.md`; add one when touching them.
@@ -71,7 +71,8 @@ Each package is built to be **exported to another project as is**.
 
 ### Shared library (`../music_lib`)
 
-`sheet_music` (the score model, engraving and `ScoreView`) and `music_synth` (SoundFont and simple synths, the instrument list, `MixTrackEntity` and `PcmMixer`, the mixer widgets, `PcmPlayer`) live in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and are path dependencies here. The app supplies the SoundFont (`app_assets`) to `SoundFontSynth`.
+`sheet_music` (the score model, engraving and `ScoreView`) and `music_synth` (SoundFont and simple synths, the instrument list, `MixTrackEntity` and `mixPcm`, the mixer widgets, `PcmPlayer`) live in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and are path dependencies here. The app supplies the SoundFont (`app_assets`) to `SoundFontSynth`. `media_playback_components` (`TransportWidget`, `WaveformPainter`, the preview player) and `media_file_picker` come from there too.
+- The audio file dialog is `CustomFilePicker` from `../feature_support_lib`, with a play button under each recording (`MediaFilePickerPlugin`). `.m4a` files can be picked but not previewed: SoLoud doesn't decode them.
 - **Change it there, never by copying it into this repo.** Follow `../music_lib/CLAUDE.md`; it says how to check the other apps after an API change.
 - Music code that another app will use (note naming next) moves there when a second app needs it. Suggest it; don't move it unasked.
 
@@ -92,7 +93,7 @@ external/repositories/x_repository_impl.dart  try { return Result.success(await 
 ### UI feature
 Layout per feature: `ui/<feature>/<feature>_route.dart`, `controllers/`, `pages/`, `components/` (reference: `ui/history`, `ui/home`).
 - A page with several screens has `XStore extends ChangeNotifier implements ValueListenable<XStoreState>`, with a **sealed** `XStoreState` and a factory constructor per state (`ShortenHistoryStore`, `ProjectsStore`).
-- **A state is a screen, not a variant** (the Cubit pattern, without the package). Each state is one distinct thing the page shows, paired with its own component (`shorten_history_<state>_component.dart`): `initial`, `loading`, `empty`, `success`, `failure`, plus a domain state only when the page truly looks different (`invalidParams`; `detecting` and `busy` in `AnalysisStore`, which show the task progress and the server-busy screen). Data lives only in the state where it exists (`success(List<X> items)`), so nothing is `late` or nullable waiting for a load: "project is null" can't happen. Never split one screen into several states that build the same component with small changes (`successSaving`, `editing`, `loadingMore`): that difference is data inside the state (`cancelling`, a mode enum) or a nested store. Two states that build the same component are one state.
+- **A state is a screen, not a variant** (the Cubit pattern, without the package). Each state is one distinct thing the page shows, paired with its own component (`shorten_history_<state>_component.dart`): `initial`, `loading`, `empty`, `success`, `failure`. A route opened without a valid id is a `failure` (`InvalidRouteParamsFailure`), and what a page shows in several ways once loaded is a nested sealed class under `success` (`detecting` and `busy` in `AnalysisStore`, which show the task progress and the server-busy screen). Data lives only in the state where it exists (`success(List<X> items)`), so nothing is `late` or nullable waiting for a load: "project is null" can't happen. Never split one screen into several states that build the same component with small changes (`successSaving`, `editing`, `loadingMore`): that difference is data inside the state (`cancelling`, a mode enum) or a nested store. Two states that build the same component are one state.
 - **A store with states always starts in `initial`** (`XStoreState _state = XStoreState.initial();`), the page before the controller has acted: an idle form, or a blank frame (`const Offstage()`) on a page that loads on open. Only the controller moves it on (`init()` → `loading` → `success` / `empty` / `failure`).
 - **Plain fields sit next to the states** (MobX-style observable fields with `notifyListeners`, without the package) for what exists whatever the state is: the selected tab, a filter, form controllers (`InstrumentsStore.filter`). A value that only exists once loaded goes in its state instead. A page or widget with a single screen has fields only, no sealed state, and notifies once per change (`ServerStatusStore`, `AppStore`; `ScoreViewStore` and `ScorePlaybackStore` in `sheet_music`): don't invent `initial` / `success` just to have a pair, and don't wrap one set of fields in a single-state class; add the sealed state when a second screen appears. A page with nothing to keep has no store (`SplashPage`).
 - **Constructors run no logic**, in any class (stores, controllers, routes, repositories, datasources, widgets, states): they only assign fields and create the objects the class owns in field initializers (a store's `TextEditingController`). No loading, I/O, subscriptions, listeners, `init()` calls, computation or branching (not even a `??` default computed from another argument); that starts in an explicit method (`controller.init()`, called by the page after the first frame). To rebuild on a store's text controller, listen to it where it's shown (`Listenable.merge([store, store.filter])`), not from the store's constructor. JSON parsing factories (`XModel.fromJson`) are parsing, not construction, and stay.
@@ -110,19 +111,19 @@ Layout per feature: `ui/<feature>/<feature>_route.dart`, `controllers/`, `pages/
 Every screen must open from a URL alone, like a web app.
 - Inputs are primitives in path/query params. Never feed a screen objects via `extra`, constructors or globals. Detail screens take an **id** and load in their controller.
 - `getRouteFromParams` rebuilds the full route from params only. Params are nullable and parsed leniently (`int.tryParse(params['id'] ?? '')`).
-- **Expect missing or invalid params.** `hasValidParams` is never called by the router, so every screen that takes params must cope: the controller sets a failure state and throws, or (better, when it fits) a dedicated invalid-params state.
+- **Expect missing or invalid params.** `hasValidParams` is never called by the router, so every screen that takes params must cope: the controller sets a failure state with `InvalidRouteParamsFailure`, and the page gives it its own text.
 - Each feature has `XRouteConfig extends AppRouteConfig` (static `basePath`, `hasValidParams`, `getRouteFromParams`) and `XRoute extends AppRoute` (`toPath`, `toScreen`), registered in `ui/app/app_routes.dart`. The route builds the stores and controllers (`ShellRoute`, `HistoryRoute`).
 - Navigate with typed routes (`context.goToRoute(XRoute(...))`, `context.pushRoute(...)`), never raw paths.
 
 ### Dependency injection
-- Register datasources and repositories in `AppDependencies._init` as `registerFactory<Interface>(() => Impl(i.get(), ...))`, grouped with `// --` separators. Never controllers or stores (except app-wide `AppStore`); routes build those.
-- Debug/mock variants are chosen at registration by an `Environment` flag, never `if (mock)` inside production classes.
+- Register datasources and repositories in `AppDependencies._registerAll` as `registerFactory<Interface>(() => Impl(i.get(), ...))`. Never controllers or stores (except app-wide `AppStore`); routes build those.
+- Debug/mock variants are chosen at registration by an `EnvironmentSettings` flag, never `if (mock)` inside production classes.
 - **Scoped containers:** a route group can own a `GetIt.asNewInstance()` container (`ui/shell/shell_dependencies.dart`) for things shared only within it. New contexts with shared state get `<context>_dependencies.dart` next to their routes file.
 - **Locator-resolved dependencies are positional, interface-typed params** in every layer: `ShortenUrlRepositoryImpl(i.get())`, `HomeController(AppDependencies.get(), AppDependencies.get(), store: store, ...)`. Everything the caller builds or chooses (stores, child controllers, `appController`, route params) is `required` named.
 - **Only routes use a service locator.** Exceptions: the containers' own registration and bootstrap in `main.dart`. Deeper dependencies are passed through constructors from the route.
 
 ### Configuration
-- Compile-time only, via `Environment` (`String/bool.fromEnvironment`) fed by `--dart-define-from-file=.env`. New keys go in `.env` and `example.env`. The server URL is `TRANSCRIBER_URL`.
+- Compile-time only, via `EnvironmentSettings` (`String/bool.fromEnvironment`) fed by `--dart-define-from-file=.env`. New keys go in `.env` and `example.env`. The server URL is `TRANSCRIBER_URL`.
 
 ### Tests
 - Mirror `lib/` under `test/src/`. Name tests `given ... when ... then ...` (Dart) and `test_given_..._then_...` (Python).
@@ -143,7 +144,8 @@ Layers, outside in; each calls only the ones below it (`server/README.md` has th
 ## Code style
 
 - Follow `analysis_options.yaml` (relative imports, single quotes, trailing commas, `prefer_final_locals`, `unawaited_futures`, no `print`).
-- **No `///` doc comments, Python docstrings or explanatory comments**, except for something truly non-obvious (a model quirk, a measured threshold, a workaround).
+- **No comments**, except `// BUG:`, `// TODO:` and `// REFACTOR:`, nor Python docstrings, and `///` before a declaration for something truly non-obvious (a model quirk, a measured threshold, a workaround).
+- `dart analyze` also runs `architecture_lints` (`../feature_support_lib`, its README lists every rule): new code follows them.
 - Enum types end with `Enum` and live in a file named after them: `NoteNamingEnum` in `note_naming_enum.dart`. Generated code is exempt.
 - Small single-purpose classes; split rather than grow. Prefer `const` constructors and immutable state.
 
@@ -152,7 +154,7 @@ Layers, outside in; each calls only the ones below it (`server/README.md` has th
 A guide, not a rule: don't duplicate or extract by reflex. Validated code (a page, a datasource, a feature folder) should be liftable and copyable with little untangling.
 - **Duplicate rather than tie together.** When two segments need the same few lines, copying is often better than a shared helper both now depend on.
 - **Extract only with a real purpose:** a meaningful named operation, hidden complexity, or a true single point of change.
-- **No webs of calls:** no features reaching into each other's controllers, stores or components. Dependencies flow one way, through constructors. Existing code breaks this (`ui/history` imports `ui/home/controllers/shorten_history_store.dart`); don't repeat it: copy, or point out that it belongs in a shared place.
+- **No webs of calls:** no features reaching into each other's controllers, stores or components. Dependencies flow one way, through constructors. Copy, or point out that it belongs in a shared place.
 - **Share what must have one source of truth** (domain contracts, `Result`/`Failure`, routing, design system, the server's JSON formats) in a domain contract or a package, never via a helper borrowed from another feature.
 
 ## Music, models and measurements

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
-import '../shell/shell_routes.dart';
+import '../shell/shell_route.dart';
 import 'splash_controller.dart';
 
 class SplashPage extends StatefulWidget {

@@ -3,8 +3,8 @@ import '../../../../domain/dto/entities/lab/lab_cut_status_enum.dart';
 import '../../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../../../domain/dto/entities/transcription/model_size_enum.dart';
 
-Duration _seconds(Object? v) =>
-    Duration(microseconds: ((v! as num) * 1e6).round());
+Duration _seconds(Object? value) =>
+    Duration(microseconds: ((value! as num) * 1e6).round());
 
 class LabExperimentSummaryModel extends LabExperimentSummaryEntity {
   const LabExperimentSummaryModel({
@@ -64,34 +64,36 @@ class LabExperimentModel extends LabExperimentEntity {
     isolator: ModelSizeEnum.fromJson(json['isolator']) ?? ModelSizeEnum.large,
     clipUrl: '$baseUrl${json['clip_url']}',
     cuts: [
-      for (final c in (json['cuts'] as List).cast<Map<String, dynamic>>())
-        _cut(c, baseUrl),
+      for (final cut in (json['cuts'] as List).cast<Map<String, dynamic>>())
+        _cutFromJson(cut, baseUrl),
     ],
   );
 
-  static LabCutEntity _cut(Map<String, dynamic> c, String baseUrl) {
-    final m = c['metrics'] as Map<String, dynamic>?;
-    final closest = m?['closest'] as Map<String, dynamic>?;
+  static LabCutEntity _cutFromJson(Map<String, dynamic> cut, String baseUrl) {
+    final metrics = cut['metrics'] as Map<String, dynamic>?;
+    final closest = metrics?['closest'] as Map<String, dynamic>?;
+
     return LabCutEntity(
-      id: c['id'] as String,
-      description: c['description'] as String,
-      status: LabCutStatusEnum.fromJson(c['status']),
-      parent: c['parent'] as String?,
-      op: LabCutOpEnum.fromJson(c['op']),
-      error: c['error'] as String? ?? '',
-      rating: c['rating'] as int? ?? 0,
-      notes: c['notes'] as String? ?? '',
-      took: _seconds(c['seconds'] ?? 0),
-      url: switch (c['url']) {
+      id: cut['id'] as String,
+      description: cut['description'] as String,
+      status: LabCutStatusEnum.fromJson(cut['status']),
+      parent: cut['parent'] as String?,
+      op: LabCutOpEnum.fromJson(cut['op']),
+      error: cut['error'] as String? ?? '',
+      rating: cut['rating'] as int? ?? 0,
+      notes: cut['notes'] as String? ?? '',
+      took: _seconds(cut['seconds'] ?? 0),
+      url: switch (cut['url']) {
         final String url => '$baseUrl$url',
         _ => null,
       },
-      metrics: m == null
+      metrics: metrics == null
           ? null
           : LabCutMetricsEntity(
-              levelDb: (m['level_db'] as num).toDouble(),
+              levelDb: (metrics['level_db'] as num).toDouble(),
               bands: [
-                for (final b in m['bands'] as List) (b as num).toDouble(),
+                for (final band in metrics['bands'] as List)
+                  (band as num).toDouble(),
               ],
               closestId: closest?['id'] as String?,
               closestDescription: closest?['description'] as String?,

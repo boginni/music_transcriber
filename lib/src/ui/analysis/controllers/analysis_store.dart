@@ -27,8 +27,6 @@ sealed class AnalysisStoreState {
 
   factory AnalysisStoreState.loading() = AnalysisStoreLoadingState;
 
-  factory AnalysisStoreState.invalidParams() = AnalysisStoreInvalidParamsState;
-
   factory AnalysisStoreState.failure(Failure failure) =
       AnalysisStoreFailureState;
 
@@ -58,17 +56,17 @@ class AnalysisStoreLoadingState extends AnalysisStoreState {
   const AnalysisStoreLoadingState();
 }
 
-class AnalysisStoreInvalidParamsState extends AnalysisStoreState {
-  const AnalysisStoreInvalidParamsState();
-}
-
 class AnalysisStoreFailureState extends AnalysisStoreState {
   const AnalysisStoreFailureState(this.failure);
 
   final Failure failure;
 }
 
-class AnalysisStoreSetupState extends AnalysisStoreState {
+sealed class AnalysisStoreSuccessState extends AnalysisStoreState {
+  const AnalysisStoreSuccessState();
+}
+
+class AnalysisStoreSetupState extends AnalysisStoreSuccessState {
   const AnalysisStoreSetupState({
     required this.project,
     required this.range,
@@ -82,15 +80,15 @@ class AnalysisStoreSetupState extends AnalysisStoreState {
   List<AnalysisSummaryEntity> get previous => project.analysesOfRange(range);
 }
 
-class AnalysisStoreDetectingState extends AnalysisStoreState {
+class AnalysisStoreDetectingState extends AnalysisStoreSuccessState {
   const AnalysisStoreDetectingState(this.setup, {this.cancelling = false});
 
   final AnalysisStoreSetupState setup;
   final bool cancelling;
 }
 
-// Another GPU task was running, so the server refused this one.
-class AnalysisStoreBusyState extends AnalysisStoreState {
+/// Another GPU task was running, so the server refused this one.
+class AnalysisStoreBusyState extends AnalysisStoreSuccessState {
   const AnalysisStoreBusyState(
     this.setup, {
     required this.task,

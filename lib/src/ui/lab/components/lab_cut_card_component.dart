@@ -8,6 +8,9 @@ import '../../app/extensions/context_extensions.dart';
 import '../controllers/lab_cut_notes_store.dart';
 import 'lab_derive_enum.dart';
 import 'lab_derive_menu_widget.dart';
+import 'lab_metrics_widget.dart';
+import 'lab_notes_field.dart';
+import 'lab_stars_widget.dart';
 
 class LabCutCardComponent extends StatelessWidget {
   const LabCutCardComponent({
@@ -87,7 +90,7 @@ class LabCutCardComponent extends StatelessWidget {
                         style: context.textTheme.titleMedium,
                       ),
                     ),
-                    if (done) _Stars(cut: cut, onRate: onRate),
+                    if (done) LabStarsWidget(cut: cut, onRate: onRate),
                     if (done)
                       LabDeriveMenuWidget(
                         key: ValueKey('derive-${cut.id}'),
@@ -121,10 +124,10 @@ class LabCutCardComponent extends StatelessWidget {
                     l10n.failed_x(cut.error),
                     style: TextStyle(color: scheme.error),
                   ),
-                  LabCutStatusEnum.done => _Metrics(cut: cut),
+                  LabCutStatusEnum.done => LabMetricsWidget(cut: cut),
                 },
                 if (done)
-                  _NotesField(
+                  LabNotesField(
                     key: ValueKey('notes-${cut.id}'),
                     notes: notes,
                     onNote: onNote,
@@ -135,135 +138,10 @@ class LabCutCardComponent extends StatelessWidget {
         ],
       ),
     );
+
     return Padding(
       padding: EdgeInsets.only(left: 32.0 * depth),
       child: card,
-    );
-  }
-}
-
-class _Stars extends StatelessWidget {
-  const _Stars({required this.cut, required this.onRate});
-
-  final LabCutEntity cut;
-  final ValueChanged<int> onRate;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: .min,
-      children: [
-        for (var i = 1; i <= 5; i++)
-          IconButton(
-            key: ValueKey('star-${cut.id}-$i'),
-            visualDensity: VisualDensity.compact,
-            onPressed: () => onRate(i),
-            icon: Icon(
-              i <= cut.rating ? Icons.star_rounded : Icons.star_outline_rounded,
-              color: i <= cut.rating ? Colors.amber : null,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _Metrics extends StatelessWidget {
-  const _Metrics({required this.cut});
-
-  final LabCutEntity cut;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final m = cut.metrics;
-    final small = context.textTheme.bodySmall?.copyWith(
-      color: context.colorScheme.onSurfaceVariant,
-    );
-    if (m == null) {
-      return const SizedBox.shrink();
-    }
-    final names = [
-      l10n.low,
-      l10n.body,
-      l10n.crunch,
-      l10n.air,
-    ];
-    return Wrap(
-      spacing: 16,
-      runSpacing: 6,
-      crossAxisAlignment: .center,
-      children: [
-        Text(
-          l10n.x_db_vs_the_clip(m.levelDb.toStringAsFixed(1)),
-          style: small,
-        ),
-        for (final (i, share) in m.bands.indexed)
-          Tooltip(
-            message: l10n.share_of_the_clips_energy_in_this_band,
-            child: Row(
-              mainAxisSize: .min,
-              spacing: 4,
-              children: [
-                Text(names[i], style: small),
-                SizedBox(
-                  width: 48,
-                  child: LinearProgressIndicator(
-                    value: (share / 100).clamp(0, 1),
-                    minHeight: 6,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                Text('${share.round()}%', style: small),
-              ],
-            ),
-          ),
-        if (m.closestDescription case final other?)
-          Tooltip(
-            message: l10n.the_most_similar_other_cut,
-            child: Text(
-              l10n.approximately_x_y(
-                other,
-                (m.closestCorrelation ?? 0).toStringAsFixed(2),
-              ),
-              style: m.isCopy
-                  ? small?.copyWith(
-                      color: context.colorScheme.error,
-                      fontWeight: FontWeight.w600,
-                    )
-                  : small,
-            ),
-          ),
-        Text(l10n.x_s(cut.took.inSeconds), style: small),
-      ],
-    );
-  }
-}
-
-class _NotesField extends StatelessWidget {
-  const _NotesField({super.key, required this.notes, required this.onNote});
-
-  final LabCutNotesStore notes;
-  final ValueChanged<String> onNote;
-
-  @override
-  Widget build(BuildContext context) {
-    return Focus(
-      canRequestFocus: false,
-      skipTraversal: true,
-      onFocusChange: (focused) => focused ? null : onNote(notes.text.text),
-      child: TextField(
-        controller: notes.text,
-        focusNode: notes.focus,
-        minLines: 1,
-        maxLines: 4,
-        decoration: InputDecoration(
-          hintText: context.l10n.notes_what_you_hear_in_it,
-          isDense: true,
-        ),
-        onSubmitted: onNote,
-        onTapOutside: (_) => notes.focus.unfocus(),
-      ),
     );
   }
 }

@@ -34,8 +34,6 @@ sealed class SheetStoreState {
 
   factory SheetStoreState.loading() = SheetStoreLoadingState;
 
-  factory SheetStoreState.invalidParams() = SheetStoreInvalidParamsState;
-
   factory SheetStoreState.failure(Failure failure) = SheetStoreFailureState;
 
   factory SheetStoreState.ready(
@@ -60,17 +58,17 @@ class SheetStoreLoadingState extends SheetStoreState {
   const SheetStoreLoadingState();
 }
 
-class SheetStoreInvalidParamsState extends SheetStoreState {
-  const SheetStoreInvalidParamsState();
-}
-
 class SheetStoreFailureState extends SheetStoreState {
   const SheetStoreFailureState(this.failure);
 
   final Failure failure;
 }
 
-class SheetStoreReadyState extends SheetStoreState {
+sealed class SheetStoreSuccessState extends SheetStoreState {
+  const SheetStoreSuccessState();
+}
+
+class SheetStoreReadyState extends SheetStoreSuccessState {
   const SheetStoreReadyState(
     this.sheet, {
     required this.steps,
@@ -84,15 +82,16 @@ class SheetStoreReadyState extends SheetStoreState {
   final bool simplify;
 
   bool get changed {
-    final included = {for (final p in sheet.includedParts) p.id};
+    final included = {for (final part in sheet.includedParts) part.id};
+
     return simplify != sheet.simplify || !setEquals(included, selection);
   }
 
   bool get canRescore => changed && selection.isNotEmpty;
 
   List<String> get orderedSelection => [
-    for (final p in sheet.parts)
-      if (selection.contains(p.id)) p.id,
+    for (final part in sheet.parts)
+      if (selection.contains(part.id)) part.id,
   ];
 
   SheetStoreReadyState copyWith({Set<String>? selection, bool? simplify}) {
@@ -105,8 +104,8 @@ class SheetStoreReadyState extends SheetStoreState {
   }
 }
 
-// Another GPU task was running, so the server refused this one.
-class SheetStoreBusyState extends SheetStoreState {
+/// Another GPU task was running, so the server refused this one.
+class SheetStoreBusyState extends SheetStoreSuccessState {
   const SheetStoreBusyState(
     this.ready, {
     required this.task,

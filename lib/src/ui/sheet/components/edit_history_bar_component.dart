@@ -1,9 +1,10 @@
 import 'package:app_l10n/app_l10n.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../../../domain/dto/entities/transcription/history_entity.dart';
-import '../../app/extensions/context_extensions.dart';
+import 'history_dialog.dart';
+import 'step_names.dart';
+import 'step_setting_dialog.dart';
 
 class EditHistoryBarComponent extends StatelessWidget {
   const EditHistoryBarComponent({
@@ -28,20 +29,25 @@ class EditHistoryBarComponent extends StatelessWidget {
   final ValueChanged<int> onRestore;
   final VoidCallback onUndo;
 
-  Future<void> _run(BuildContext context, StepEntity step) async {
+  Future<void> _runStep(BuildContext context, StepEntity step) async {
     final setting = step.setting;
+
     if (setting == null) {
       return onStep(step.id, null);
     }
+
     settingValue.value = setting.defaultValue;
     final value = await showDialog<double>(
       context: context,
-      builder: (context) => StepSettingDialog(
-        step: step,
-        setting: setting,
-        value: settingValue,
-      ),
+      builder: (context) {
+        return StepSettingDialog(
+          step: step,
+          setting: setting,
+          value: settingValue,
+        );
+      },
     );
+
     if (value != null) {
       onStep(step.id, value);
     }
@@ -51,6 +57,7 @@ class EditHistoryBarComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final parent = history.parentOfCurrent;
+
     return Padding(
       padding: const .symmetric(horizontal: 16, vertical: 8),
       child: Wrap(
@@ -62,7 +69,7 @@ class EditHistoryBarComponent extends StatelessWidget {
           for (final step in steps)
             FilledButton.tonal(
               key: ValueKey('step-${step.id}'),
-              onPressed: enabled ? () => _run(context, step) : null,
+              onPressed: enabled ? () => _runStep(context, step) : null,
               child: Tooltip(
                 message: stepDescription(context, step),
                 child: Text(stepName(context, step.id, step.name)),
@@ -80,12 +87,14 @@ class EditHistoryBarComponent extends StatelessWidget {
             onPressed: enabled
                 ? () => showDialog<void>(
                     context: context,
-                    builder: (context) => HistoryDialog(
-                      title: title,
-                      history: history,
-                      steps: steps,
-                      onRestore: onRestore,
-                    ),
+                    builder: (context) {
+                      return HistoryDialog(
+                        title: title,
+                        history: history,
+                        steps: steps,
+                        onRestore: onRestore,
+                      );
+                    },
                   )
                 : null,
             icon: const Icon(Icons.history),
@@ -93,202 +102,6 @@ class EditHistoryBarComponent extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-String stepName(BuildContext context, String id, [String? fallback]) =>
-    switch (id) {
-      VersionEntity.transcription => context.l10n.transcription,
-      'merge_restrikes' => context.l10n.merge_re_struck_notes,
-      'remove_doubled' => context.l10n.remove_doubled_notes,
-      'remove_quiet' => context.l10n.remove_quiet_notes,
-      'remove_strays' => context.l10n.remove_stray_octaves,
-      'transcribe_drums' => context.l10n.write_the_drums,
-      _ => fallback ?? id,
-    };
-
-String stepDescription(
-  BuildContext context,
-  StepEntity step,
-) => switch (step.id) {
-  'merge_restrikes' => context.l10n.a_note_that_ends_and_starts_again_at_once,
-  'remove_doubled' => context.l10n.a_note_two_parts_play_at_the_same_moment,
-  'remove_quiet' => context.l10n.removes_notes_much_quieter_than_the_loud_notes,
-  'remove_strays' => context.l10n.removes_notes_far_above_or_below,
-  _ => step.description,
-};
-
-String stepSettingValue(BuildContext context, StepEntity step, double value) {
-  final text = value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1);
-  return switch (step.id) {
-    'remove_quiet' => context.l10n.notes_x_db_or_more_quieter(text),
-    'remove_strays' => context.l10n.notes_more_than_x_octaves_away(text),
-    _ => '$text ${step.setting?.unit ?? ''}',
-  };
-}
-
-class StepSettingDialog extends StatelessWidget {
-  const StepSettingDialog({
-    super.key,
-    required this.step,
-    required this.setting,
-    required this.value,
-  });
-
-  final StepEntity step;
-  final StepSettingEntity setting;
-  final ValueNotifier<double> value;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final s = setting;
-    return ValueListenableBuilder(
-      valueListenable: value,
-      builder: (context, current, child) => AlertDialog(
-        title: Text(stepName(context, step.id, step.name)),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: .min,
-            crossAxisAlignment: .start,
-            children: [
-              Text(stepDescription(context, step)),
-              const SizedBox(height: 16),
-              Text(
-                stepSettingValue(context, step, current),
-                key: const ValueKey('step-setting-value'),
-                style: context.textTheme.titleMedium,
-              ),
-              Slider(
-                key: const ValueKey('step-setting'),
-                value: current,
-                min: s.min,
-                max: s.max,
-                divisions: s.divisions,
-                onChanged: (v) => value.value = v,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            key: const ValueKey('step-run'),
-            onPressed: () => Navigator.of(context).pop(current),
-            child: Text(l10n.run),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class HistoryDialog extends StatelessWidget {
-  const HistoryDialog({
-    super.key,
-    required this.title,
-    required this.history,
-    required this.steps,
-    required this.onRestore,
-  });
-
-  final String title;
-  final HistoryEntity history;
-  final List<StepEntity> steps;
-  final ValueChanged<int> onRestore;
-
-  String _changes(BuildContext context, VersionEntity v) {
-    if (v.parent == null) {
-      return context.l10n.x_notes(
-        v.notes.values.fold(0, (a, b) => a + b),
-      );
-    }
-    if (v.changed.isEmpty) {
-      return context.l10n.no_notes_changed;
-    }
-    String signed(int n) => n > 0 ? '+$n' : '−${-n}';
-    final parts = [
-      for (final e in v.changed.entries) '${e.key} ${signed(e.value)}',
-    ];
-    return '${context.l10n.x_notes_changed(signed(v.totalChange))} '
-        '(${parts.join(', ')})';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final locale = Localizations.localeOf(context).toLanguageTag();
-    final names = {for (final s in steps) s.id: s.name};
-    return AlertDialog(
-      title: Text(l10n.versions_of_x(title)),
-      content: SizedBox(
-        width: 560,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
-          children: [
-            Text(
-              l10n.each_clean_up_step_saves_a_new_version,
-              style: context.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: [
-                  for (final v in history.versions.reversed)
-                    ListTile(
-                      key: ValueKey('version-${v.id}'),
-                      selected: v.id == history.current,
-                      leading: Icon(
-                        v.id == history.current
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                      ),
-                      title: Text(
-                        l10n.v_x_y(
-                          v.id,
-                          stepName(context, v.step, names[v.step]),
-                        ),
-                      ),
-                      subtitle: Text(
-                        [
-                          _changes(context, v),
-                          DateFormat('d MMM, HH:mm', locale).format(v.created),
-                          if (v.parent case final p? when p != v.id - 1)
-                            l10n.from_v_x(p),
-                          if (v.id == history.current) l10n.current,
-                        ].join(' · '),
-                      ),
-                      trailing: v.id == history.current
-                          ? null
-                          : TextButton(
-                              onPressed: () {
-                                Navigator.of(context).pop();
-                                onRestore(v.id);
-                              },
-                              child: Text(l10n.restore),
-                            ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.close),
-        ),
-      ],
     );
   }
 }

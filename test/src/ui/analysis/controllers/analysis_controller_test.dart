@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/instrument_detection_entity.dart';
 import 'package:music_transcriber/src/domain/dto/entities/transcription/model_size_enum.dart';
 import 'package:music_transcriber/src/domain/dto/params/transcription/transcription_params_entity.dart';
+import 'package:music_transcriber/src/domain/failures/route_failures.dart';
 import 'package:music_transcriber/src/ui/analysis/controllers/analysis_controller.dart';
 import 'package:music_transcriber/src/ui/analysis/controllers/analysis_store.dart';
 import 'package:music_transcriber/src/ui/server_status/controllers/server_status_controller.dart';
@@ -116,7 +117,14 @@ void main() {
 
       await invalid.init();
 
-      expect(invalid.store.state, isA<AnalysisStoreInvalidParamsState>());
+      expect(
+        invalid.store.state,
+        isA<AnalysisStoreFailureState>().having(
+          (state) => state.failure,
+          'failure',
+          isA<InvalidRouteParamsFailure>(),
+        ),
+      );
     },
   );
 }

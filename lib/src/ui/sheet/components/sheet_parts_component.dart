@@ -20,19 +20,20 @@ class SheetPartsComponent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       crossAxisAlignment: .center,
       children: [
         Text(l10n.on_the_sheet),
-        for (final p in state.sheet.parts)
+        for (final part in state.sheet.parts)
           FilterChip(
-            key: ValueKey('part-${p.id}'),
-            label: Text('${p.name} · ${p.noteCount}'),
-            tooltip: l10n.x_notes_detected(p.noteCount),
-            selected: state.selection.contains(p.id),
-            onSelected: (on) => onPart(p.id, on),
+            key: ValueKey('part-${part.id}'),
+            label: Text('${part.name} · ${part.noteCount}'),
+            tooltip: l10n.x_notes_detected(part.noteCount),
+            selected: state.selection.contains(part.id),
+            onSelected: (on) => onPart(part.id, on),
           ),
         Row(
           mainAxisSize: .min,

@@ -2,6 +2,7 @@ import 'package:app_l10n/app_l10n.dart';
 import 'package:custom_go_router/custom_go_router.dart';
 import 'package:flutter/material.dart';
 
+import '../../../domain/failures/route_failures.dart';
 import '../../app/extensions/failure_extensions.dart';
 import '../../project/project_route.dart';
 import '../../server_status/components/gpu_status_widget.dart';
@@ -59,6 +60,7 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
 
   Future<void> onStart() async {
     final jobId = await controller.start();
+
     if (jobId != null && mounted) {
       context.goToRoute(SheetRoute(jobId: jobId));
     }
@@ -68,90 +70,97 @@ class _TranscriptionSetupPageState extends State<TranscriptionSetupPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final status = controller.statusController.store;
+
     return ValueListenableBuilder(
       valueListenable: store,
-      builder: (context, state, child) => Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            key: const ValueKey('to-project'),
-            tooltip: l10n.project,
-            onPressed: state is TranscriptionSetupStoreTranscribingState
-                ? null
-                : onBack,
-            icon: const Icon(Icons.arrow_back),
-          ),
-          title: Text(switch (state) {
-            TranscriptionSetupStoreSetupState(:final project) => project.title,
-            TranscriptionSetupStoreTranscribingState(:final setup) ||
-            TranscriptionSetupStoreBusyState(
-              :final setup,
-            ) => setup.project.title,
-            _ => l10n.transcribe,
-          }),
-          actions: [
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) => GpuStatusWidget(
-                status: value.status,
-                onFree: controller.statusController.freeGpu,
+      builder: (context, state, child) {
+        return Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              key: const ValueKey('to-project'),
+              tooltip: l10n.project,
+              onPressed: state is TranscriptionSetupStoreTranscribingState
+                  ? null
+                  : onBack,
+              icon: const Icon(Icons.arrow_back),
+            ),
+            title: Text(switch (state) {
+              TranscriptionSetupStoreSetupState(:final project) =>
+                project.title,
+              TranscriptionSetupStoreTranscribingState(:final setup) ||
+              TranscriptionSetupStoreBusyState(
+                :final setup,
+              ) => setup.project.title,
+              _ => l10n.transcribe,
+            }),
+            actions: [
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return GpuStatusWidget(
+                    status: value.status,
+                    onFree: controller.statusController.freeGpu,
+                  );
+                },
               ),
-            ),
-            const SizedBox(width: 16),
-          ],
-        ),
-        body: switch (state) {
-          TranscriptionSetupStoreInitialState() => const Offstage(),
-          TranscriptionSetupStoreLoadingState() =>
-            const TranscriptionSetupLoadingComponent(),
-          TranscriptionSetupStoreInvalidParamsState() =>
-            TranscriptionSetupFailureComponent(
-              message: l10n.this_link_is_not_valid,
-            ),
-          TranscriptionSetupStoreFailureState(:final failure) =>
-            TranscriptionSetupFailureComponent(
-              message: failure.message(context),
-              onRetry: controller.load,
-            ),
-          final TranscriptionSetupStoreSetupState setup =>
-            TranscriptionSetupComponent(
-              state: setup,
-              onTranscriber: controller.setTranscriber,
-              onFast: controller.setFast,
-              onIsolator: controller.setIsolator,
-              onDefaultLabels: controller.setDefaultLabels,
-              onLabels: controller.setLabels,
-              onStart: onStart,
-              onBack: onBack,
-            ),
-          TranscriptionSetupStoreTranscribingState(
-            :final setup,
-            :final cancelling,
-          ) =>
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) =>
-                  TranscriptionProgressComponent(
+              const SizedBox(width: 16),
+            ],
+          ),
+          body: switch (state) {
+            TranscriptionSetupStoreInitialState() => const Offstage(),
+            TranscriptionSetupStoreLoadingState() =>
+              const TranscriptionSetupLoadingComponent(),
+            TranscriptionSetupStoreFailureState(:final failure) =>
+              TranscriptionSetupFailureComponent(
+                message: failure.message(context),
+                onRetry: failure is InvalidRouteParamsFailure
+                    ? null
+                    : controller.load,
+              ),
+            final TranscriptionSetupStoreSetupState setup =>
+              TranscriptionSetupComponent(
+                state: setup,
+                onTranscriber: controller.setTranscriber,
+                onFast: controller.setFast,
+                onIsolator: controller.setIsolator,
+                onDefaultLabels: controller.setDefaultLabels,
+                onLabels: controller.setLabels,
+                onStart: onStart,
+                onBack: onBack,
+              ),
+            TranscriptionSetupStoreTranscribingState(
+              :final setup,
+              :final cancelling,
+            ) =>
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return TranscriptionProgressComponent(
                     title: setup.project.title,
                     options: setup.options,
                     status: value.status,
                     cancelling: cancelling,
                     onCancel: controller.cancel,
-                  ),
-            ),
-          TranscriptionSetupStoreBusyState(:final task, :final cancelling) =>
-            ValueListenableBuilder(
-              valueListenable: status,
-              builder: (context, value, child) => ServerBusyWidget(
-                task: task,
-                status: value.status,
-                cancelling: cancelling,
-                onCancel: controller.cancelRunning,
-                onRetry: onStart,
-                onBack: controller.backToSetup,
+                  );
+                },
               ),
-            ),
-        },
-      ),
+            TranscriptionSetupStoreBusyState(:final task, :final cancelling) =>
+              ValueListenableBuilder(
+                valueListenable: status,
+                builder: (context, value, child) {
+                  return ServerBusyWidget(
+                    task: task,
+                    status: value.status,
+                    cancelling: cancelling,
+                    onCancel: controller.cancelRunning,
+                    onRetry: onStart,
+                    onBack: controller.backToSetup,
+                  );
+                },
+              ),
+          },
+        );
+      },
     );
   }
 }

@@ -31,6 +31,7 @@ class PreviousAnalysisTile extends StatelessWidget {
       'd MMM, HH:mm',
       context.locale.toLanguageTag(),
     ).format(analysis.created);
+
     return ListTile(
       key: ValueKey('analysis-${analysis.id}'),
       dense: true,

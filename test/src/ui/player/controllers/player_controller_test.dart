@@ -49,7 +49,7 @@ void main() {
     () async {
       final sheet = SheetModel.fromJson(sheetJson(), baseUrl: 'http://s');
       await player.loadSheet(sheet);
-      await player.setSource(MixTrackIds.mix, TrackSourceEnum.original);
+      await player.setSource(mixTrackId, TrackSourceEnum.original);
       final partsFrames = player.store.state.tracks
           .where((t) => t.hasSynth)
           .map((t) => t.pcm[TrackSourceEnum.synth]!.length ~/ 2)
@@ -68,9 +68,9 @@ void main() {
       expect(state.position.inMilliseconds, closeTo(1000, 1));
       expect(state.positionFrame, rate * 2);
       expect(state.lengthFrames, closeTo(partsFrames * 2, 2));
-      final mix = state.tracks.firstWhere((t) => t.id == MixTrackIds.mix);
+      final mix = state.tracks.firstWhere((t) => t.id == mixTrackId);
       expect(mix.silencedAt(state.speed), isTrue);
-      final first = PcmMixer.mix(state.tracks, 0, 1, master: 1, speed: 0.5);
+      final first = mixPcm(state.tracks, 0, 1, master: 1, speed: 0.5);
       final synthOnly = state.tracks
           .where((t) => t.hasSynth)
           .fold(0, (sum, t) => sum + (t.activePcmAt(0.5)![0] * 0.8).round());

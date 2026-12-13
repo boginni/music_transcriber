@@ -4,15 +4,15 @@ import '../../domain/dto/entities/shortened_url_entity.dart';
 import '../../domain/dto/params/shorten_url_params_entity.dart';
 import '../dto/models/shortened_url_model.dart';
 import '../dto/params/shorten_url_params_model.dart';
-import '../provider/shorten_url_history_provider.dart';
+import '../stores/shorten_url_history_store.dart';
 
 class ShortenUrlDatasource {
   final Dio dio;
-  final ShortenUrlHistoryProvider storageProvider;
+  final ShortenUrlHistoryStore historyStore;
 
   const ShortenUrlDatasource(
     this.dio,
-    this.storageProvider,
+    this.historyStore,
   );
 
   Future<ShortenedUrlEntity> shortenUrl(
@@ -24,7 +24,8 @@ class ShortenUrlDatasource {
     );
 
     final model = ShortenedUrlModel.fromJson(response.data);
-    await storageProvider.save(model);
+
+    await historyStore.save(model);
 
     return model;
   }
@@ -38,7 +39,7 @@ class ShortenUrlDatasource {
   Future<List<ShortenedUrlEntity>> getShortenedUrlHistory([
     GetShortenedUrlHistoryParamsEntity? params,
   ]) async {
-    return storageProvider.getHistory(
+    return historyStore.getHistory(
       params ?? const GetShortenedUrlHistoryParamsEntity(),
     );
   }

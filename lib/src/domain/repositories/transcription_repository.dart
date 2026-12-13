@@ -11,8 +11,6 @@ import '../dto/params/transcription/transcription_params_entity.dart';
 abstract interface class TranscriptionRepository {
   Future<Result<List<InstrumentHintEntity>>> getInstrumentHints();
 
-  // ------------------------------------------------------------- projects
-
   Future<Result<List<ProjectSummaryEntity>>> getProjects();
 
   Future<Result<ProjectEntity>> createProject(CreateProjectParamsEntity params);
@@ -28,8 +26,6 @@ abstract interface class TranscriptionRepository {
   Future<Result<void>> renameClip(String projectId, String clipId, String name);
 
   Future<Result<void>> deleteClip(String projectId, String clipId);
-
-  // ---------------------------------------------------- analyses and jobs
 
   Future<Result<InstrumentDetectionEntity>> analyzeClip(
     AnalyzeClipParamsEntity params,
@@ -55,8 +51,6 @@ abstract interface class TranscriptionRepository {
   Future<Result<TranscriptionJobEntity>> renameJob(String jobId, String name);
 
   Future<Result<void>> deleteJob(String jobId);
-
-  // ------------------------------------------------------------- the sheet
 
   Future<Result<List<StepEntity>>> getSteps();
 

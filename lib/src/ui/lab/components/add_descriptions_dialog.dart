@@ -17,6 +17,7 @@ class AddDescriptionsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+
     return AlertDialog(
       title: Text(l10n.add_descriptions),
       content: SizedBox(
@@ -38,13 +39,16 @@ class AddDescriptionsDialog extends StatelessWidget {
         ),
         ListenableBuilder(
           listenable: descriptions,
-          builder: (context, child) => FilledButton(
-            key: const ValueKey('lab-add-confirm'),
-            onPressed: labLines(descriptions.text).isEmpty
-                ? null
-                : () => Navigator.of(context).pop(labLines(descriptions.text)),
-            child: Text(l10n.add_descriptions),
-          ),
+          builder: (context, child) {
+            return FilledButton(
+              key: const ValueKey('lab-add-confirm'),
+              onPressed: labLines(descriptions.text).isEmpty
+                  ? null
+                  : () =>
+                        Navigator.of(context).pop(labLines(descriptions.text)),
+              child: Text(l10n.add_descriptions),
+            );
+          },
         ),
       ],
     );

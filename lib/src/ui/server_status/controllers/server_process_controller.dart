@@ -25,14 +25,15 @@ class ServerProcessController {
 
   void disconnect() => repository.stopWatching();
 
-  Future<void> start() => _run(repository.start);
+  Future<void> start() => _runAction(repository.start);
 
-  Future<void> stop() => _run(repository.stop);
+  Future<void> stop() => _runAction(repository.stop);
 
-  Future<void> restart() => _run(repository.restart);
+  Future<void> restart() => _runAction(repository.restart);
 
-  Future<void> _run(Future<Result<void>> Function() action) async {
+  Future<void> _runAction(Future<Result<void>> Function() action) async {
     final result = await action();
+
     if (result.isFailure) {
       result.failure.throwError();
     }

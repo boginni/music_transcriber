@@ -21,7 +21,7 @@ class RecordingModel extends RecordingEntity {
       title: json['title'] as String,
       duration: _seconds(json['duration'] as num),
       peaks: [
-        for (final p in json['peaks'] as List) (p as num).toDouble(),
+        for (final peak in json['peaks'] as List) (peak as num).toDouble(),
       ],
       url: '$baseUrl${json['url']}',
     );
@@ -31,11 +31,12 @@ class RecordingModel extends RecordingEntity {
 class ClipModel extends ClipEntity {
   const ClipModel({required super.start, required super.end});
 
-  // `[start, end]` in seconds, or null (all of the recording).
+  /// `[start, end]` in seconds, or null (all of the recording).
   static ClipEntity? fromJson(Object? json) {
     if (json is! List || json.length != 2) {
       return null;
     }
+
     return ClipModel(
       start: _seconds(json[0] as num),
       end: _seconds(json[1] as num),

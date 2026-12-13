@@ -5,6 +5,8 @@ import '../../server_status/controllers/server_process_controller.dart';
 import '../../server_status/controllers/server_status_controller.dart';
 import 'projects_store.dart';
 
+const _audioExtensions = ['mp3', 'wav', 'flac', 'ogg', 'm4a'];
+
 class ProjectsController {
   final TranscriptionRepository repository;
   final DeviceRuntimeRepository runtimeRepository;
@@ -20,11 +22,10 @@ class ProjectsController {
     required this.processController,
   });
 
-  static const audioExtensions = ['mp3', 'wav', 'flac', 'ogg', 'm4a'];
-
   Future<void> init() async {
     statusController.connect();
     processController.connect();
+
     if (store.state is ProjectsStoreInitialState) {
       await load();
     }
@@ -39,6 +40,7 @@ class ProjectsController {
     if (store.state is! ProjectsStoreSuccessState) {
       store.state = ProjectsStoreState.loading();
     }
+
     final result = await repository.getProjects();
 
     if (result.isFailure) {
@@ -47,6 +49,7 @@ class ProjectsController {
     }
 
     final projects = result.success;
+
     store.state = projects.isEmpty
         ? ProjectsStoreState.empty()
         : ProjectsStoreState.success(projects);
@@ -64,15 +67,18 @@ class ProjectsController {
   }
 
   Future<String?> create({required String fileTypeLabel}) async {
-    final picked = await runtimeRepository.pickFile(
+    final pickResult = await runtimeRepository.pickFile(
       label: fileTypeLabel,
-      extensions: audioExtensions,
+      extensions: _audioExtensions,
     );
-    if (picked.isFailure) {
-      store.state = ProjectsStoreState.failure(picked.failure);
-      picked.failure.throwError();
+
+    if (pickResult.isFailure) {
+      store.state = ProjectsStoreState.failure(pickResult.failure);
+      pickResult.failure.throwError();
     }
-    final file = picked.success;
+
+    final file = pickResult.success;
+
     if (file == null) {
       return null;
     }

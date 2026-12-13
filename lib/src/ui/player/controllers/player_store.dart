@@ -5,11 +5,9 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter/foundation.dart';
 import 'package:sheet_music/sheet_music.dart';
 
-import '../../../domain/repositories/audio_repository.dart';
-
 class PlayerStore extends ChangeNotifier
     implements ValueListenable<PlayerStoreState>, ScorePlayhead {
-  PlayerStoreState _state = PlayerStoreState.empty();
+  PlayerStoreState _state = PlayerStoreState.initial();
 
   PlayerStoreState get state => _state;
 
@@ -34,9 +32,9 @@ class PlayerStore extends ChangeNotifier
 sealed class PlayerStoreState {
   const PlayerStoreState();
 
-  factory PlayerStoreState.empty() = PlayerStoreEmptyState;
+  factory PlayerStoreState.initial() = PlayerStoreInitialState;
 
-  factory PlayerStoreState.loaded({
+  factory PlayerStoreState.success({
     required List<MixTrackEntity> tracks,
     List<SynthInstrumentEntity> instruments,
     SynthSoundEnum sound,
@@ -46,9 +44,9 @@ sealed class PlayerStoreState {
     double master,
     Duration outputLatency,
     Failure? failure,
-  }) = PlayerStoreLoadedState;
+  }) = PlayerStoreSuccessState;
 
-  static const rate = AudioRepository.sampleRate;
+  static const rate = pcmSampleRate;
 
   List<MixTrackEntity> get tracks;
 
@@ -60,8 +58,8 @@ sealed class PlayerStoreState {
 
   int get positionFrame;
 
-  // Positions and lengths are in the song's own time; frames are in played
-  // audio, which runs at speed times the song's tempo.
+  /// Positions and lengths are in the song's own time; frames are in played
+  /// audio, which runs at speed times the song's tempo.
   double get speed;
 
   Duration get outputLatency;
@@ -70,12 +68,13 @@ sealed class PlayerStoreState {
 
   int get lengthFrames;
 
-  // What is coming out of the speakers now, behind what was written by the
-  // output latency: for visuals that must match what is heard.
+  /// What is coming out of the speakers now, behind what was written by the
+  /// output latency: for visuals that must match what is heard.
   double get audibleSeconds {
-    final t = positionFrame / rate;
+    final seconds = positionFrame / rate;
     final latency = outputLatency.inMicroseconds / 1e6;
-    return (playing && t > latency ? t - latency : t) * speed;
+
+    return (playing && seconds > latency ? seconds - latency : seconds) * speed;
   }
 
   Duration get position => _songTime(positionFrame);
@@ -93,8 +92,8 @@ sealed class PlayerStoreState {
       Duration(microseconds: (frames * 1000000 * speed / rate).round());
 }
 
-class PlayerStoreEmptyState extends PlayerStoreState {
-  const PlayerStoreEmptyState();
+class PlayerStoreInitialState extends PlayerStoreState {
+  const PlayerStoreInitialState();
 
   @override
   List<MixTrackEntity> get tracks => const [];
@@ -124,8 +123,8 @@ class PlayerStoreEmptyState extends PlayerStoreState {
   int get lengthFrames => 0;
 }
 
-class PlayerStoreLoadedState extends PlayerStoreState {
-  const PlayerStoreLoadedState({
+class PlayerStoreSuccessState extends PlayerStoreState {
+  const PlayerStoreSuccessState({
     required this.tracks,
     this.instruments = const [],
     this.sound = SynthSoundEnum.soundFont,
@@ -172,7 +171,7 @@ class PlayerStoreLoadedState extends PlayerStoreState {
       )
       .fold(0, (m, p) => math.max(m, p.length ~/ 2));
 
-  PlayerStoreLoadedState copyWith({
+  PlayerStoreSuccessState copyWith({
     List<MixTrackEntity>? tracks,
     List<SynthInstrumentEntity>? instruments,
     SynthSoundEnum? sound,
@@ -182,7 +181,7 @@ class PlayerStoreLoadedState extends PlayerStoreState {
     Duration? outputLatency,
     Failure? Function()? failure,
   }) {
-    return PlayerStoreLoadedState(
+    return PlayerStoreSuccessState(
       tracks: tracks ?? this.tracks,
       instruments: instruments ?? this.instruments,
       sound: sound ?? this.sound,
