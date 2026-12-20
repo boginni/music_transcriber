@@ -31,6 +31,10 @@ cd packages/app_l10n && flutter gen-l10n
 cd server && uv run uvicorn transcriber.api:app --port 8765
 cd server && uv run pytest -q -p no:warnings   # no GPU needed
 cd server && uvx ruff check transcriber tests  # --fix for import order
+
+# App server (relay, LLM review, notifications)
+cd server/music_transcriber_server && uv run pytest -q -p no:warnings
+cd server/music_transcriber_server && uvx ruff check .
 ```
 
 Verify with `dart analyze` (`flutter analyze` leaves out `architecture_lints`) and the tests; say when a change isn't exercised by tests. Run the Python tests and ruff for every server change.

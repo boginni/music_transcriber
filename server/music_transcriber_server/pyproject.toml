@@ -1,0 +1,31 @@
+[project]
+name = "music-transcriber-server"
+version = "0.1.0"
+description = "The app's server: relays to the local GPU server, asks an LLM for improvements, sends notifications"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.168.3",
+    "firebase-admin>=7.8.0",
+    "httpx>=0.28.1",
+    "uvicorn[standard]>=0.58.0",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Body"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+]
