@@ -9,6 +9,21 @@ class ServerStatusModel extends ServerStatusEntity {
     final gpu = json['gpu'] as Map<String, dynamic>?;
     final task = json['task'] as Map<String, dynamic>?;
 
+    TaskPhaseEntity? phaseFrom(Map<String, dynamic> phaseJson) {
+      final phase = TaskPhaseEnum.values.asNameMap()[phaseJson['phase']];
+
+      if (phase == null) {
+        return null;
+      }
+
+      return TaskPhaseEntity(
+        phase: phase,
+        done: phaseJson['done'] as int,
+        total: phaseJson['total'] as int,
+        fraction: (phaseJson['fraction'] as num).toDouble(),
+      );
+    }
+
     return ServerStatusModel(
       gpu: gpu == null
           ? null
@@ -36,19 +51,11 @@ class ServerStatusModel extends ServerStatusEntity {
                 ),
                 _ => null,
               },
-              phases: [
-                for (final phaseJson
-                    in (task['phases'] as List? ?? const [])
-                        .cast<Map<String, dynamic>>())
-                  if (TaskPhaseEnum.values.asNameMap()[phaseJson['phase']]
-                      case final phase?)
-                    TaskPhaseEntity(
-                      phase: phase,
-                      done: phaseJson['done'] as int,
-                      total: phaseJson['total'] as int,
-                      fraction: (phaseJson['fraction'] as num).toDouble(),
-                    ),
-              ],
+              phases: (task['phases'] as List? ?? const [])
+                  .cast<Map<String, dynamic>>()
+                  .map(phaseFrom)
+                  .nonNulls
+                  .toList(),
               step: task['step'] as int,
               steps: task['steps'] as int,
               fraction: (task['fraction'] as num).toDouble(),

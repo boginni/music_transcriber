@@ -17,7 +17,9 @@ class AppController {
 
   Future<void> init() async {}
 
-  /// The app is closing: nothing is left to show a failure.
+  /// Closes the app, stopping the server [ServerProcessRepository] started.
+  ///
+  /// QUIRK: nothing is left to show a failure, so none is thrown.
   Future<void> close() async {
     final stopResult = await serverProcessRepository.stop();
 

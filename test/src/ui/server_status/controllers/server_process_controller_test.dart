@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 import 'package:flutter_test/flutter_test.dart' hide TestFailure;
 import 'package:mocktail/mocktail.dart';
@@ -23,32 +25,35 @@ void main() {
     'given a server that starts, then exits on its own '
     'when the controller watches it '
     'then the store follows, keeping the exit code and the log',
-    () {
-      late void Function(ServerProcessEntity) emit;
-      when(() => repository.watch(any())).thenAnswer((invocation) {
-        emit =
-            invocation.positionalArguments.first
-                as void Function(
-                  ServerProcessEntity,
-                );
-      });
+    () async {
+      final processes = StreamController<ServerProcessEntity>();
+      when(repository.watch).thenAnswer((_) => processes.stream);
 
       controller.connect();
-      emit(const ServerProcessEntity(phase: ServerProcessPhaseEnum.starting));
+      processes.add(
+        const ServerProcessEntity(phase: ServerProcessPhaseEnum.starting),
+      );
+      await pumpEventQueue();
       expect(store.state, isA<ServerProcessStoreStartingState>());
-      emit(const ServerProcessEntity(phase: ServerProcessPhaseEnum.running));
+      processes.add(
+        const ServerProcessEntity(phase: ServerProcessPhaseEnum.running),
+      );
+      await pumpEventQueue();
       expect(store.state, isA<ServerProcessStoreRunningState>());
-      emit(
+      processes.add(
         const ServerProcessEntity(
           phase: ServerProcessPhaseEnum.exited,
           exitCode: 1,
           log: ['ModuleNotFoundError: torch'],
         ),
       );
+      await pumpEventQueue();
 
       final exited = store.state as ServerProcessStoreExitedState;
       expect(exited.code, 1);
       expect(exited.log, ['ModuleNotFoundError: torch']);
+      controller.disconnect();
+      await processes.close();
     },
   );
 

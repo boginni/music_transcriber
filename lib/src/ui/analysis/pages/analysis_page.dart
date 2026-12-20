@@ -49,7 +49,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
   }
 
   void onBack() {
-    if (!context.maybePop() && controller.projectId != null) {
+    final hasPopped = context.maybePop();
+
+    if (hasPopped == false && controller.projectId != null) {
       context.goToRoute(
         ProjectRoute(
           projectId: controller.projectId,
@@ -108,9 +110,9 @@ class _AnalysisPageState extends State<AnalysisPage> {
             actions: [
               ValueListenableBuilder(
                 valueListenable: status,
-                builder: (context, value, child) {
+                builder: (context, statusStore, child) {
                   return GpuStatusWidget(
-                    status: value.status,
+                    status: statusStore.status,
                     onFree: controller.statusController.freeGpu,
                   );
                 },
@@ -137,26 +139,32 @@ class _AnalysisPageState extends State<AnalysisPage> {
               onUse: onUse,
               onBack: onBack,
             ),
-            AnalysisStoreDetectingState(:final setup, :final cancelling) =>
+            AnalysisStoreDetectingState(
+              :final setup,
+              cancelling: final isCancelling,
+            ) =>
               ValueListenableBuilder(
                 valueListenable: status,
-                builder: (context, value, child) {
+                builder: (context, statusStore, child) {
                   return ServerTaskProgressWidget(
                     title: l10n.detecting_instruments_in_x(setup.project.title),
-                    status: value.status,
-                    cancelling: cancelling,
+                    status: statusStore.status,
+                    cancelling: isCancelling,
                     onCancel: controller.cancel,
                   );
                 },
               ),
-            AnalysisStoreBusyState(:final task, :final cancelling) =>
+            AnalysisStoreBusyState(
+              :final task,
+              cancelling: final isCancelling,
+            ) =>
               ValueListenableBuilder(
                 valueListenable: status,
-                builder: (context, value, child) {
+                builder: (context, statusStore, child) {
                   return ServerBusyWidget(
                     task: task,
-                    status: value.status,
-                    cancelling: cancelling,
+                    status: statusStore.status,
+                    cancelling: isCancelling,
                     onCancel: controller.cancelRunning,
                     onRetry: onStart,
                     onBack: controller.backToSetup,

@@ -3,8 +3,8 @@ enum LabCutOpEnum {
 
   removeDrums;
 
-  static LabCutOpEnum fromJson(Object? value) =>
-      value == 'remove_drums' ? removeDrums : sam;
+  static LabCutOpEnum fromJson(Object? json) =>
+      json == 'remove_drums' ? removeDrums : sam;
 
   String toJson() => this == removeDrums ? 'remove_drums' : 'sam';
 }

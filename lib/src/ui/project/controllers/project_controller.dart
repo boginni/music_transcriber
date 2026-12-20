@@ -10,7 +10,7 @@ import '../../player/controllers/player_controller.dart';
 import '../../server_status/controllers/server_status_controller.dart';
 import 'project_store.dart';
 
-/// The server refuses shorter clips.
+/// The shortest [Duration] the server accepts as a clip.
 const _minClipLength = Duration(seconds: 2);
 
 class ProjectController {

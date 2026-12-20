@@ -46,11 +46,15 @@ class MixerComponent extends StatelessWidget {
       for (final id in notes.keys) id: !view.hiddenParts.contains(id),
     };
 
-    final listed = [
-      for (final track in tracks)
-        if (!view.hideDisabled || track.isOn(shown: shownTracks[track.id]))
-          track,
-    ];
+    final listed = tracks.where((track) {
+      final isShown = track.isOn(shown: shownTracks[track.id]);
+
+      return view.hideDisabled == false || isShown;
+    }).toList();
+    final recordingIds = tracks
+        .where((track) => track.hasSynth == false)
+        .map((track) => track.id)
+        .toSet();
     final hidden = tracks.length - listed.length;
 
     return SynthMixerComponent(
@@ -74,28 +78,24 @@ class MixerComponent extends StatelessWidget {
         xNotes: l10n.x_notes,
       ),
       names: {
-        for (final track in tracks)
-          if (!track.hasSynth && track.id == mixTrackId)
-            track.id: l10n.full_recording
-          else if (!track.hasSynth && track.id == drumsTrackId)
-            track.id: l10n.drums,
+        if (recordingIds.contains(mixTrackId)) mixTrackId: l10n.full_recording,
+        if (recordingIds.contains(drumsTrackId)) drumsTrackId: l10n.drums,
       },
       colors: partColors,
       notes: notes,
       shown: shownTracks,
       onShow: onShow,
       actions: {
-        for (final track in tracks)
-          if (track.id == drumsTrackId && !track.hasSynth)
-            track.id: Tooltip(
-              message: l10n.transcribe_the_separated_drums_into_notes,
-              child: TextButton.icon(
-                key: ValueKey('transcribe-${track.id}'),
-                onPressed: onTranscribeDrums,
-                icon: const Icon(Icons.music_note_outlined),
-                label: Text(l10n.write_the_drums),
-              ),
+        if (recordingIds.contains(drumsTrackId))
+          drumsTrackId: Tooltip(
+            message: l10n.transcribe_the_separated_drums_into_notes,
+            child: TextButton.icon(
+              key: const ValueKey('transcribe-$drumsTrackId'),
+              onPressed: onTranscribeDrums,
+              icon: const Icon(Icons.music_note_outlined),
+              label: Text(l10n.write_the_drums),
             ),
+          ),
       },
       onSound: onSound,
       onSource: onSource,

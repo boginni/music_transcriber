@@ -2,6 +2,7 @@ import 'package:app_assets/app_assets.dart';
 import 'package:dio/dio.dart';
 import 'package:feature_custom_file_picker/feature_custom_file_picker.dart';
 import 'package:feature_file_picker/feature_file_picker.dart';
+import 'package:feature_url_opener/feature_url_opener.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_soloud/flutter_soloud.dart';
 import 'package:get_it/get_it.dart';
@@ -33,9 +34,7 @@ import '../../external/repositories/server_process_repository_impl.dart';
 import '../../external/repositories/server_repository_impl.dart';
 import '../../external/repositories/shorten_url_repository_impl.dart';
 import '../../external/repositories/transcription_repository_impl.dart';
-import '../../external/stores/reconnecting_stream_store.dart';
 import '../../external/stores/running_server_store.dart';
-import '../../external/stores/subscription_store.dart';
 import 'app_routes.dart';
 import 'controllers/app_store.dart';
 import 'extensions/picker_texts_extensions.dart';
@@ -96,7 +95,8 @@ class AppDependencies {
       ),
     );
 
-    i.registerFactory(() => DeviceRuntimeDatasource(i.get()));
+    i.registerFactory<UrlOpener>(UrlLauncherUrlOpener.new);
+    i.registerFactory(() => DeviceRuntimeDatasource(i.get(), i.get()));
 
     i.registerFactory<DeviceRuntimeRepository>(
       () => DeviceRuntimeRepositoryImpl(
@@ -139,7 +139,7 @@ class AppDependencies {
     );
 
     i.registerFactory<ServerRepository>(
-      () => ServerRepositoryImpl(i.get(), ReconnectingStreamStore()),
+      () => ServerRepositoryImpl(i.get()),
     );
 
     i.registerLazySingleton(RunningServerStore.new);
@@ -152,14 +152,14 @@ class AppDependencies {
     );
 
     i.registerFactory<ServerProcessRepository>(
-      () => ServerProcessRepositoryImpl(i.get(), SubscriptionStore()),
+      () => ServerProcessRepositoryImpl(i.get()),
     );
 
     i.registerFactory(() => RecordingDatasource(transcriberDio));
     _registerPlayback(i);
   }
 
-  /// One SoundFont worker for the whole app: it parses the SoundFont once.
+  /// Registers one [SoundFontSynth] for the whole app, so it parses once.
   static void _registerPlayback(GetIt i) {
     i.registerLazySingleton(
       () => SoundFontSynth(

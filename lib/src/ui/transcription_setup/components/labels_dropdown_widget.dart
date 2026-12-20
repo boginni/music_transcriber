@@ -19,8 +19,9 @@ class LabelsDropdownWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final changed = value != null;
-    final style = changed
+    final isChanged = value != null;
+    final otherModes = LabelModeEnum.values.where((mode) => mode != byDefault);
+    final style = isChanged
         ? TextStyle(
             color: context.colorScheme.primary,
             fontWeight: FontWeight.w600,
@@ -32,7 +33,7 @@ class LabelsDropdownWidget extends StatelessWidget {
       isDense: true,
       isExpanded: true,
       underline: const SizedBox.shrink(),
-      icon: Icon(changed ? Icons.label_important : Icons.arrow_drop_down),
+      icon: Icon(isChanged ? Icons.label_important : Icons.arrow_drop_down),
       onChanged: onChanged,
       items: [
         DropdownMenuItem(
@@ -41,16 +42,16 @@ class LabelsDropdownWidget extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        for (final mode in LabelModeEnum.values)
-          if (mode != byDefault)
-            DropdownMenuItem(
-              value: mode,
-              child: Text(
-                mode.label(context),
-                style: style,
-                overflow: TextOverflow.ellipsis,
-              ),
+
+        for (final mode in otherModes)
+          DropdownMenuItem(
+            value: mode,
+            child: Text(
+              mode.label(context),
+              style: style,
+              overflow: TextOverflow.ellipsis,
             ),
+          ),
       ],
     );
   }

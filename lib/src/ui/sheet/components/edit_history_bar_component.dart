@@ -37,7 +37,7 @@ class EditHistoryBarComponent extends StatelessWidget {
     }
 
     settingValue.value = setting.defaultValue;
-    final value = await showDialog<double>(
+    final chosenValue = await showDialog<double>(
       context: context,
       builder: (context) {
         return StepSettingDialog(
@@ -48,8 +48,8 @@ class EditHistoryBarComponent extends StatelessWidget {
       },
     );
 
-    if (value != null) {
-      onStep(step.id, value);
+    if (chosenValue != null) {
+      onStep(step.id, chosenValue);
     }
   }
 
@@ -66,6 +66,7 @@ class EditHistoryBarComponent extends StatelessWidget {
         crossAxisAlignment: .center,
         children: [
           Text(l10n.clean_up),
+
           for (final step in steps)
             FilledButton.tonal(
               key: ValueKey('step-${step.id}'),
@@ -75,6 +76,7 @@ class EditHistoryBarComponent extends StatelessWidget {
                 child: Text(stepName(context, step.id, step.name)),
               ),
             ),
+
           const SizedBox(width: 8),
           IconButton(
             tooltip: parent == null

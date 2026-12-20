@@ -20,17 +20,18 @@ class InstrumentsFooterComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final canContinue = state.canContinue;
-    final manual = state.detection.manual;
+    final isManual = state.detection.manual;
+    final progressText = isManual
+        ? l10n.x_chosen(state.chosen.length + state.own.length)
+        : l10n.estimated_time_x(state.estimate.clockTime);
 
     return Row(
       children: [
         Expanded(
           child: Text(
-            !canContinue
-                ? l10n.choose_at_least_one_instrument_besides_drums
-                : manual
-                ? l10n.x_chosen(state.chosen.length + state.own.length)
-                : l10n.estimated_time_x(state.estimate.clockTime),
+            canContinue
+                ? progressText
+                : l10n.choose_at_least_one_instrument_besides_drums,
             style: canContinue
                 ? null
                 : TextStyle(color: context.colorScheme.error),

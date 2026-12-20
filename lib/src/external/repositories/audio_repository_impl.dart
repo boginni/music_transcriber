@@ -52,5 +52,13 @@ class AudioRepositoryImpl implements AudioRepository {
   }
 
   @override
-  void stop() => player.stop();
+  Future<Result<void>> stop() async {
+    try {
+      player.stop();
+
+      return const Result.success(null);
+    } catch (e, s) {
+      return Result.failureFromCatch(e, s);
+    }
+  }
 }

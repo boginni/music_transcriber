@@ -36,7 +36,7 @@ class HomeHeaderComponent extends StatelessWidget {
                 Expanded(
                   child: ValueListenableBuilder(
                     valueListenable: urlController,
-                    builder: (context, value, child) {
+                    builder: (context, url, child) {
                       return TextFormField(
                         readOnly: isLoading,
                         enabled: !isLoading,
@@ -50,7 +50,7 @@ class HomeHeaderComponent extends StatelessWidget {
                             vertical: 0,
                             horizontal: 16,
                           ),
-                          prefixIcon: value.text.isEmpty
+                          prefixIcon: url.text.isEmpty
                               ? null
                               : IconButton(
                                   onPressed: () => urlController.text = '',
@@ -59,7 +59,7 @@ class HomeHeaderComponent extends StatelessWidget {
                                   ),
                                 ),
                           errorText: failureErrorText,
-                          hint: const Text('https://'),
+                          hint: Text(context.l10n.https),
                           label: Text(context.l10n.url),
                         ),
                       );

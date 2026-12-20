@@ -57,7 +57,7 @@ abstract interface class TranscriptionRepository {
   Future<Result<SheetEntity>> runStep(
     String jobId,
     String stepId, {
-    double? value,
+    double? settingValue,
   });
 
   Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId);

@@ -44,7 +44,7 @@ class SheetController {
     required this.jobId,
   });
 
-  /// The note names come in the app's language, from the page.
+  /// Loads the sheet, with [letterNames] in the app's language from the page.
   Future<void> init({
     List<String>? letterNames,
     List<String>? solfegeNames,
@@ -92,24 +92,24 @@ class SheetController {
     }
   }
 
-  void setPart(String partId, {required bool selected}) {
+  void setPart(String partId, {required bool isSelected}) {
     _updateReady(
       (s) => s.copyWith(
-        selection: selected
+        selection: isSelected
             ? {...s.selection, partId}
             : ({...s.selection}..remove(partId)),
       ),
     );
   }
 
-  void setSimplify(bool simplify) {
-    _updateReady((s) => s.copyWith(simplify: simplify));
+  void setSimplify(bool shouldSimplify) {
+    _updateReady((s) => s.copyWith(simplify: shouldSimplify));
   }
 
   Future<void> rescore() async {
     final state = store.state;
 
-    if (state is! SheetStoreReadyState || !state.canRescore) {
+    if (state is! SheetStoreReadyState || state.canRescore == false) {
       return;
     }
 
@@ -125,13 +125,17 @@ class SheetController {
     );
   }
 
-  Future<void> runStep(String stepId, {double? value}) async {
+  Future<void> runStep(String stepId, {double? settingValue}) async {
     final state = store.state;
 
     if (state is SheetStoreReadyState) {
       await _editSheet(
         state,
-        () => repository.runStep(state.sheet.id, stepId, value: value),
+        () => repository.runStep(
+          state.sheet.id,
+          stepId,
+          settingValue: settingValue,
+        ),
       );
     }
   }
@@ -208,7 +212,7 @@ class SheetController {
     );
   }
 
-  /// Plays the parts at `bpm`, within minPlaybackBpm..maxBpm.
+  /// Plays the parts at [bpm], within [minPlaybackBpm] to [maxPlaybackBpm].
   Future<void> setTempo(int bpm) async {
     final timing = _timing;
 
@@ -221,7 +225,7 @@ class SheetController {
     );
   }
 
-  /// A tempo as typed; anything but a whole number is ignored.
+  /// Sets the tempo from [typed], ignoring anything but a whole number.
   Future<void> setTypedTempo(String typed) async {
     if (int.tryParse(typed.trim()) case final bpm?) {
       await setTempo(bpm);
@@ -300,14 +304,16 @@ class SheetController {
     (s) => s.copyWith(panel: () => panel == s.panel ? null : panel),
   );
 
-  void setNoteNames(bool on) => _updateView((s) => s.copyWith(noteNames: on));
+  void setNoteNames(bool isOn) =>
+      _updateView((s) => s.copyWith(noteNames: isOn));
 
   void setNaming(NoteNamingEnum naming) =>
       _updateView((s) => s.copyWith(naming: naming));
 
-  void setFollow(bool on) => _updateView((s) => s.copyWith(follow: on));
+  void setFollow(bool isOn) => _updateView((s) => s.copyWith(follow: isOn));
 
-  void setHorizontal(bool on) => _updateView((s) => s.copyWith(horizontal: on));
+  void setHorizontal(bool isOn) =>
+      _updateView((s) => s.copyWith(horizontal: isOn));
 
   void setWidth(SheetWidthEnum width) =>
       _updateView((s) => s.copyWith(width: width));
@@ -320,14 +326,15 @@ class SheetController {
     (s) => s.copyWith(zoomIndex: SheetViewStoreState.defaultZoomIndex),
   );
 
-  void setHideMuted(bool on) => _updateView((s) => s.copyWith(hideMuted: on));
+  void setHideMuted(bool isOn) =>
+      _updateView((s) => s.copyWith(hideMuted: isOn));
 
-  void setHideDisabled(bool on) =>
-      _updateView((s) => s.copyWith(hideDisabled: on));
+  void setHideDisabled(bool isOn) =>
+      _updateView((s) => s.copyWith(hideDisabled: isOn));
 
-  void setShown(String partId, {required bool shown}) => _updateView(
+  void setShown(String partId, {required bool isShown}) => _updateView(
     (s) => s.copyWith(
-      hiddenParts: shown
+      hiddenParts: isShown
           ? ({...s.hiddenParts}..remove(partId))
           : {...s.hiddenParts, partId},
     ),
@@ -380,10 +387,10 @@ class SheetController {
   }
 
   void _syncMuted() {
-    final mutedParts = {
-      for (final track in playerController.store.state.tracks)
-        if (track.source == TrackSourceEnum.off && track.hasSynth) track.id,
-    };
+    final mutedTracks = playerController.store.state.tracks.where(
+      (track) => track.source == TrackSourceEnum.off && track.hasSynth,
+    );
+    final mutedParts = {for (final track in mutedTracks) track.id};
 
     _updateView((s) => s.copyWith(mutedParts: mutedParts));
   }

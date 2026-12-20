@@ -4,8 +4,10 @@ import 'package:media_playback_components/media_playback_components.dart';
 import '../../../domain/dto/entities/transcription/recording_entity.dart';
 import '../../app/extensions/context_extensions.dart';
 
-/// The recording as a waveform. A drag over it selects a part, from where the
-/// drag starts and not past the touch slop, hence [DragStartBehavior.down].
+/// A waveform of the [RecordingEntity], where a drag selects a part.
+///
+/// The drag starts where it is pressed, not past the touch slop, hence
+/// [DragStartBehavior.down].
 class WaveformSelectorComponent extends StatefulWidget {
   const WaveformSelectorComponent({
     super.key,

@@ -93,11 +93,12 @@ class TranscriptionSetupComponent extends StatelessWidget {
                   l10n.instruments_named_to_the_engine,
                   style: context.textTheme.titleSmall,
                 ),
-              for (final i in state.instruments)
+
+              for (final instrument in state.instruments)
                 SetupInstrumentTile(
-                  key: ValueKey('setup-${i.id}'),
+                  key: ValueKey('setup-${instrument.id}'),
                   state: state,
-                  instrument: i,
+                  instrument: instrument,
                   onLabels: onLabels,
                 ),
             ],

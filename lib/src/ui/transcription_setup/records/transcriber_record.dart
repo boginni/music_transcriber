@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../domain/dto/entities/transcription/muscriptor_size_enum.dart';
 import '../../../domain/dto/entities/transcription/transcription_engine_enum.dart';
 
-/// A model to pick: an engine and, when it comes in sizes, which one.
+/// A model to pick: a [TranscriptionEngineEnum], sized when it comes in sizes.
 @immutable
 class TranscriberRecord {
   const TranscriberRecord(this.engine, [this.size]);

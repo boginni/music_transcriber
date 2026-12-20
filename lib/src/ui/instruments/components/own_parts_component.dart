@@ -51,6 +51,7 @@ class OwnPartsComponent extends StatelessWidget {
           l10n.describe_any_sound_in_your_own_words,
           style: context.textTheme.bodySmall,
         ),
+
         for (final part in parts)
           ListTile(
             key: ValueKey('own-${part.id}'),
@@ -68,6 +69,7 @@ class OwnPartsComponent extends StatelessWidget {
               icon: const Icon(Icons.close),
             ),
           ),
+
         TextField(
           key: const ValueKey('own-prompt'),
           controller: prompt,
@@ -106,6 +108,7 @@ class OwnPartsComponent extends StatelessWidget {
                     isDense: true,
                     items: [
                       DropdownMenuItem(child: Text(l10n.any_instrument)),
+
                       for (final label in labels)
                         DropdownMenuItem(
                           value: label.id,

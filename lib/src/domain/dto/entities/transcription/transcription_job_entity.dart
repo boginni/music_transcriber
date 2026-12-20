@@ -19,7 +19,7 @@ class TranscriptionJobEntity {
 
   final ModelSizeEnum? isolator;
 
-  /// Instruments (names) whose cut wasn't labelled with every chosen one.
+  /// The instruments not labelled with every chosen one, by [LabelModeEnum].
   final Map<String, LabelModeEnum> labels;
 
   final MuscriptorSizeEnum? muscriptor;

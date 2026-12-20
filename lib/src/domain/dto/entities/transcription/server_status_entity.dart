@@ -2,7 +2,7 @@ import 'task_phase_enum.dart';
 import 'task_stage_enum.dart';
 
 class ServerStatusEntity {
-  /// null: no NVIDIA driver to ask.
+  /// The [GpuStatusEntity], or null with no NVIDIA driver to ask.
   final GpuStatusEntity? gpu;
 
   final TaskProgressEntity? task;
@@ -62,7 +62,7 @@ class TaskProgressEntity {
 
   final String? partName;
 
-  /// 1-based.
+  /// The [TaskProgressEntity]'s step, counted from 1.
   final int step;
   final int steps;
 
@@ -82,7 +82,7 @@ class TaskProgressEntity {
     this.phases = const [],
   });
 
-  /// Extrapolated from the pace so far; null until there's enough of it.
+  /// The time left at the pace of [elapsed], null until it's known.
   Duration? get remaining {
     if (fraction < 0.03 || elapsed.inSeconds < 5) {
       return null;
@@ -96,11 +96,12 @@ class ModelActivityEntity {
   final String name;
   final bool loading;
 
-  /// Loading: its weights in VRAM so far. Working: the server's VRAM.
+  /// The VRAM in GB, the weights' while [loading], else the server's.
   final double gb;
 
-  /// What that came to last time (weights; the peak while working); null
-  /// before it was ever measured.
+  /// The [gb] it came to last time, null before it was measured.
+  ///
+  /// It is the weights' size while [loading], and the peak while working.
   final double? expectedGb;
 
   const ModelActivityEntity({

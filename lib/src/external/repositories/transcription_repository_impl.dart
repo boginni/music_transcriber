@@ -104,8 +104,10 @@ class TranscriptionRepositoryImpl implements TranscriptionRepository {
   Future<Result<SheetEntity>> runStep(
     String jobId,
     String stepId, {
-    double? value,
-  }) => resultOf(() => datasource.runStep(jobId, stepId, value: value));
+    double? settingValue,
+  }) => resultOf(
+    () => datasource.runStep(jobId, stepId, settingValue: settingValue),
+  );
 
   @override
   Future<Result<SheetEntity>> restoreVersion(String jobId, int versionId) =>

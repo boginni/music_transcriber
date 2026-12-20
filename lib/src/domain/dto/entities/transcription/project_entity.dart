@@ -30,7 +30,9 @@ class ProjectEntity {
   final DateTime created;
   final Duration duration;
 
-  /// The waveform: loudest sample per slice, 0..1, evenly over duration.
+  /// The waveform of [ProjectEntity]: loudest sample per slice, 0 to 1.
+  ///
+  /// The slices spread evenly over [duration].
   final List<double> peaks;
 
   final String url;
@@ -71,36 +73,38 @@ class ProjectEntity {
     return null;
   }
 
-  List<AnalysisSummaryEntity> analysesOf(String clipId) => [
-    for (final analysis in analyses)
-      if (analysis.clipId == clipId) analysis,
-  ];
+  List<AnalysisSummaryEntity> analysesOf(String clipId) =>
+      analyses.where((analysis) => analysis.clipId == clipId).toList();
 
-  /// The analyses already made of range (the server keeps one clip per
-  /// range, to 50 ms), newest first.
+  /// Returns the analyses already made of [range], newest first.
+  ///
+  /// QUIRK: the server keeps one clip per range, to 50 ms.
   List<AnalysisSummaryEntity> analysesOfRange(ClipEntity range) {
     const near = Duration(milliseconds: 50);
 
     bool close(Duration firstTime, Duration secondTime) =>
         (firstTime - secondTime).abs() <= near;
 
-    return [
-      for (final clip in clips)
-        if (close(clip.start, range.start) && close(clip.end, range.end))
-          ...analysesOf(clip.id),
-    ];
+    bool coversRange(ClipEntity clip) {
+      final startsTogether = close(clip.start, range.start);
+
+      return startsTogether && close(clip.end, range.end);
+    }
+
+    return clips
+        .where(coversRange)
+        .expand((clip) => analysesOf(clip.id))
+        .toList();
   }
 
-  List<TranscriptionJobEntity> transcriptionsOf(String clipId) => [
-    for (final transcription in transcriptions)
-      if (transcription.clipId == clipId) transcription,
-  ];
+  List<TranscriptionJobEntity> transcriptionsOf(String clipId) => transcriptions
+      .where((transcription) => transcription.clipId == clipId)
+      .toList();
 
-  /// Transcriptions whose clip is gone (from before clips existed).
-  List<TranscriptionJobEntity> get unclipped => [
-    for (final transcription in transcriptions)
-      if (clip(transcription.clipId) == null) transcription,
-  ];
+  /// The transcriptions whose [ClipEntity] is gone, from before clips existed.
+  List<TranscriptionJobEntity> get unclipped => transcriptions
+      .where((transcription) => clip(transcription.clipId) == null)
+      .toList();
 }
 
 class ProjectClipEntity extends ClipEntity {

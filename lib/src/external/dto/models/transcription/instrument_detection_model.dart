@@ -28,8 +28,8 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
   factory InstrumentDetectionModel.fromJson(Map<String, dynamic> json) {
     final estimate = json['estimate'] as Map<String, dynamic>;
 
-    Duration seconds(dynamic value) =>
-        Duration(milliseconds: ((value as num) * 1000).round());
+    Duration seconds(dynamic seconds) =>
+        Duration(milliseconds: ((seconds as num) * 1000).round());
 
     return InstrumentDetectionModel(
       id: json['id'] as String,
@@ -38,13 +38,13 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
       title: json['title'] as String,
       duration: seconds(json['duration']),
       instruments: [
-        for (final i
+        for (final instrument
             in (json['instruments'] as List).cast<Map<String, dynamic>>())
           DetectedInstrumentEntity(
-            id: i['id'] as String,
-            name: i['name'] as String,
-            share: (i['share'] as num).toDouble(),
-            suggested: i['suggested'] as bool? ?? false,
+            id: instrument['id'] as String,
+            name: instrument['name'] as String,
+            share: (instrument['share'] as num).toDouble(),
+            suggested: instrument['suggested'] as bool? ?? false,
           ),
       ],
       estimate: TranscriptionEstimateEntity(
@@ -73,7 +73,10 @@ class InstrumentDetectionModel extends InstrumentDetectionEntity {
       if (reason == null) return null;
 
       return RecommendationEntity(
-        separation: SeparationModeEnum.fromJson(separation, separated: false),
+        separation: SeparationModeEnum.fromJson(
+          separation,
+          wasSeparated: false,
+        ),
         instruments: instruments.cast<String>(),
         reason: reason,
       );

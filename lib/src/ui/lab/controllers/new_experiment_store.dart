@@ -48,12 +48,15 @@ class NewExperimentStore extends ChangeNotifier {
     final length = double.tryParse(this.length.text.replaceAll(',', '.'));
     final lines = labLines(descriptions.text);
 
-    if (project == null ||
-        start == null ||
-        length == null ||
-        start < 0 ||
-        length < 1 ||
-        lines.isEmpty) {
+    final isIncomplete = project == null || start == null || length == null;
+
+    if (isIncomplete) {
+      return null;
+    }
+
+    final isOutOfRange = start < 0 || length < 1 || lines.isEmpty;
+
+    if (isOutOfRange) {
       return null;
     }
 

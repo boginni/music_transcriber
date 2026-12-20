@@ -14,7 +14,7 @@ class LabNotesField extends StatelessWidget {
     return Focus(
       canRequestFocus: false,
       skipTraversal: true,
-      onFocusChange: (focused) => focused ? null : onNote(notes.text.text),
+      onFocusChange: (isFocused) => isFocused ? null : onNote(notes.text.text),
       child: TextField(
         controller: notes.text,
         focusNode: notes.focus,

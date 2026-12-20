@@ -83,6 +83,7 @@ class AnalysisSetupComponent extends StatelessWidget {
               ),
               Text(l10n.earlier_detections_of_this_part),
               const SizedBox(height: 8),
+
               for (final analysis in previous)
                 PreviousAnalysisTile(
                   analysis: analysis,

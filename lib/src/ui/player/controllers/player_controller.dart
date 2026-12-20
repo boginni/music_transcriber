@@ -17,6 +17,11 @@ class PlayerController {
   const PlayerController(this.repository, {required this.store});
 
   Future<void> loadSheet(SheetEntity sheet, {Duration? position}) async {
+    final drumsUrl = sheet.drumsUrl;
+    final hasNoDrumsPart = sheet.includedParts.every(
+      (part) => part.percussion == false,
+    );
+
     pause();
     store.state = PlayerStoreState.success(
       instruments: store.state.instruments,
@@ -31,18 +36,18 @@ class PlayerController {
             program: part.program,
             percussion: part.percussion,
           ),
+
         MixTrackEntity(
           id: mixTrackId,
           name: '',
           originalUrl: sheet.mixUrl,
           source: TrackSourceEnum.off,
         ),
-        if (sheet.drumsUrl case final drums?
-            when !sheet.includedParts.any((p) => p.percussion))
+        if (drumsUrl != null && hasNoDrumsPart)
           MixTrackEntity(
             id: drumsTrackId,
             name: '',
-            originalUrl: drums,
+            originalUrl: drumsUrl,
             source: TrackSourceEnum.off,
           ),
       ],
@@ -75,7 +80,7 @@ class PlayerController {
     );
   }
 
-  /// The parts are rendered again with the other engine, from the same spot.
+  /// Sets the [SynthSoundEnum], rendering the parts again from the same spot.
   Future<void> setSound(SynthSoundEnum sound) async {
     final state = store.state;
 
@@ -120,8 +125,9 @@ class PlayerController {
     await _ensurePcm(mixTrackId);
   }
 
-  /// Recordings of one length played together, only `audible` heard: solo()
-  /// switches between them at the same spot, for A/B listening.
+  /// Loads [recordings] of one length to play together, only [audible] heard.
+  ///
+  /// [solo] switches between them at the same spot, for A/B listening.
   Future<void> loadRecordings(
     Map<String, String> recordings, {
     String? audible,
@@ -137,23 +143,35 @@ class PlayerController {
 
     TrackSourceEnum sourceOf(String id) =>
         id == audibleId ? TrackSourceEnum.original : TrackSourceEnum.off;
+
+    MixTrackEntity trackFor(MapEntry<String, String> recording) {
+      final id = recording.key;
+      final previousTrack = previousTracks[id];
+      final isSameRecording = previousTrack?.originalUrl == recording.value;
+
+      if (previousTrack != null && isSameRecording) {
+        return previousTrack.copyWith(source: sourceOf(id));
+      }
+
+      return MixTrackEntity(
+        id: id,
+        name: id,
+        originalUrl: recording.value,
+        source: sourceOf(id),
+      );
+    }
+
     final tracks = [
-      for (final MapEntry(key: id, value: url) in recordings.entries)
-        if (previousTracks[id] case final track? when track.originalUrl == url)
-          track.copyWith(source: sourceOf(id))
-        else
-          MixTrackEntity(
-            id: id,
-            name: id,
-            originalUrl: url,
-            source: sourceOf(id),
-          ),
+      for (final recording in recordings.entries) trackFor(recording),
     ];
-    final keepsPosition = tracks.any((t) => previousTracks.containsKey(t.id));
+
+    final shouldKeepPosition = tracks.any(
+      (t) => previousTracks.containsKey(t.id),
+    );
 
     store.state = PlayerStoreState.success(
       tracks: tracks,
-      positionFrame: keepsPosition ? position : 0,
+      positionFrame: shouldKeepPosition ? position : 0,
     );
     await Future.wait([
       for (final track in tracks)
@@ -195,8 +213,9 @@ class PlayerController {
     _updateTrack(id, (t) => t.copyWith(volume: volume));
   }
 
-  /// The parts are synthesized again with their notes stretched, so they
-  /// sound as clean as at full speed; recordings go silent meanwhile.
+  /// Sets the [speed], synthesizing the parts again with stretched notes.
+  ///
+  /// QUIRK: they sound as clean as at full speed; recordings go silent meanwhile.
   Future<void> setSpeed(double speed) async {
     final state = store.state;
 
@@ -242,17 +261,21 @@ class PlayerController {
     await _ensurePcm(id);
   }
 
-  Future<void> play({Duration? until}) async {
+  Future<void> play({Duration? stopAt}) async {
     final state = store.state;
 
-    if (state is! PlayerStoreSuccessState || state.playing || state.isEmpty) {
+    if (state is! PlayerStoreSuccessState) {
+      return;
+    }
+
+    if (state.playing || state.isEmpty) {
       return;
     }
 
     final startFrame = state.positionFrame >= state.lengthFrames
         ? 0
         : state.positionFrame;
-    final stopFrame = until == null ? null : state.frameAt(until);
+    final stopFrame = stopAt == null ? null : state.frameAt(stopAt);
 
     int endFrame() {
       final length = store.state.lengthFrames;
@@ -288,8 +311,8 @@ class PlayerController {
       result.failure.throwError();
     }
 
-    if (!store.state.playing) {
-      repository.stop();
+    if (store.state.playing == false) {
+      unawaited(_stopPlaying());
       return;
     }
 
@@ -297,10 +320,18 @@ class PlayerController {
   }
 
   void pause() {
-    repository.stop();
+    unawaited(_stopPlaying());
 
     if (store.state.playing) {
       _updateState((s) => s.copyWith(playing: false));
+    }
+  }
+
+  Future<void> _stopPlaying() async {
+    final stopResult = await repository.stop();
+
+    if (stopResult.isFailure) {
+      stopResult.failure.throwError();
     }
   }
 
@@ -315,7 +346,7 @@ class PlayerController {
 
   Future<void> playRange(Duration start, Duration end) async {
     seek(start);
-    await play(until: end);
+    await play(stopAt: end);
   }
 
   void seek(Duration target) {
@@ -385,9 +416,13 @@ class PlayerController {
     final notes = track.notes;
     final url = track.originalUrl;
 
-    if (wantedSource == TrackSourceEnum.off ||
-        track.pcm.containsKey(wantedSource) ||
-        (wantedSource == TrackSourceEnum.synth ? notes == null : url == null)) {
+    final isRendered = track.pcm.containsKey(wantedSource);
+    final isSilent = wantedSource == TrackSourceEnum.off || isRendered;
+    final hasNothingToRender = wantedSource == TrackSourceEnum.synth
+        ? notes == null
+        : url == null;
+
+    if (isSilent || hasNothingToRender) {
       return;
     }
 
@@ -415,10 +450,10 @@ class PlayerController {
 
     _updateTrack(id, (track) {
       final done = track.copyWith(loading: false);
-      final sameTrack =
+      final isSameTrack =
           identical(track.notes, notes) && track.originalUrl == url;
 
-      if (!sameTrack) {
+      if (isSameTrack == false) {
         return done;
       }
 
@@ -426,12 +461,12 @@ class PlayerController {
         return done.withPcm(wantedSource, result.success);
       }
 
-      final latest =
+      final isLatestSynth =
           (track.program ?? 0) == program &&
           store.state.speed == speed &&
           store.state.sound == sound;
 
-      return latest
+      return isLatestSynth
           ? done
                 .withPcm(wantedSource, result.success)
                 .copyWith(synthSpeed: speed)

@@ -22,6 +22,7 @@ class SheetInfoComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final timing = sheet.timing;
+    final clip = sheet.clip;
 
     return Column(
       crossAxisAlignment: .start,
@@ -31,7 +32,7 @@ class SheetInfoComponent extends StatelessWidget {
           [
             sheet.engine.label(context),
             sheet.separation.shortLabel(context),
-            if (sheet.clip case final clip?)
+            if (clip != null)
               l10n.part_x_y(
                 clip.start.clipTime,
                 clip.end.clipTime,
@@ -73,6 +74,7 @@ class SheetInfoComponent extends StatelessWidget {
               tooltip: l10n.open_in_musescore,
               onPressed: () => onOpenExternally(sheet.musicXmlUrl),
             ),
+
             for (final skipped in sheet.skipped)
               ActionChip(
                 avatar: const Icon(Icons.block, size: 18),

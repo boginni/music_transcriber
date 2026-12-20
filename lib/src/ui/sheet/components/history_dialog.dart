@@ -20,6 +20,20 @@ class HistoryDialog extends StatelessWidget {
   final List<StepEntity> steps;
   final ValueChanged<int> onRestore;
 
+  String? _branchText(BuildContext context, VersionEntity version) {
+    final parent = version.parent;
+
+    if (parent == null) {
+      return null;
+    }
+
+    if (parent == version.id - 1) {
+      return null;
+    }
+
+    return context.l10n.from_v_x(parent);
+  }
+
   String _changesText(BuildContext context, VersionEntity version) {
     if (version.parent == null) {
       return context.l10n.x_notes(
@@ -33,8 +47,8 @@ class HistoryDialog extends StatelessWidget {
 
     String signed(int count) => count > 0 ? '+$count' : '−${-count}';
     final parts = [
-      for (final entry in version.changed.entries)
-        '${entry.key} ${signed(entry.value)}',
+      for (final partChange in version.changed.entries)
+        '${partChange.key} ${signed(partChange.value)}',
     ];
 
     return '${context.l10n.x_notes_changed(signed(version.totalChange))} '
@@ -86,9 +100,7 @@ class HistoryDialog extends StatelessWidget {
                             'd MMM, HH:mm',
                             locale,
                           ).format(version.created),
-                          if (version.parent case final parent?
-                              when parent != version.id - 1)
-                            l10n.from_v_x(parent),
+                          ?_branchText(context, version),
                           if (version.id == history.current) l10n.current,
                         ].join(' · '),
                       ),

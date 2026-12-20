@@ -21,7 +21,7 @@ class VersionEntity {
 
   final Map<String, int> notes;
 
-  /// Notes per part vs parent (negative: removed).
+  /// The notes each part gained over its parent [VersionEntity], negative when removed.
   final Map<String, int> changed;
 
   const VersionEntity({

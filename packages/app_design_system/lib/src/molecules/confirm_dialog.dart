@@ -24,7 +24,7 @@ class ConfirmDialog extends StatelessWidget {
     required String cancelLabel,
     Key? confirmKey,
   }) async {
-    final confirmed = await showDialog<bool>(
+    final isConfirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
         return ConfirmDialog(
@@ -37,7 +37,7 @@ class ConfirmDialog extends StatelessWidget {
       },
     );
 
-    return confirmed ?? false;
+    return isConfirmed ?? false;
   }
 
   @override

@@ -21,12 +21,16 @@ class AnalysisTile extends StatelessWidget {
   final AnalysisSummaryEntity analysis;
   final ProjectActionsParams actions;
 
-  String _describedText(BuildContext context) => [
-    analysis.style?.label(context) ?? context.l10n.style_unclear,
-    if (analysis.recommended case final mode?)
-      context.l10n.recommends_x(mode.shortLabel(context)),
-    analysis.detector.detectorName(context),
-  ].join(' · ');
+  String _describedText(BuildContext context) {
+    final recommended = analysis.recommended;
+
+    return [
+      analysis.style?.label(context) ?? context.l10n.style_unclear,
+      if (recommended != null)
+        context.l10n.recommends_x(recommended.shortLabel(context)),
+      analysis.detector.detectorName(context),
+    ].join(' · ');
+  }
 
   Future<void> _renameAnalysis(BuildContext context) async {
     final name = await NameDialog.show(
@@ -44,7 +48,7 @@ class AnalysisTile extends StatelessWidget {
   }
 
   Future<void> _deleteAnalysis(BuildContext context) async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_detection,
       content: context.l10n.transcriptions_made_from_it_are_kept,
@@ -52,7 +56,7 @@ class AnalysisTile extends StatelessWidget {
       cancelLabel: context.l10n.cancel,
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       actions.onDeleteAnalysis(analysis);
     }
   }

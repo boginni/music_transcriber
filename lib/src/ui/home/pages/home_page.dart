@@ -52,20 +52,20 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  String? urlValidator(String? value) {
-    if (value?.isEmpty ?? true) {
+  String? urlValidator(String? url) {
+    if (url?.isEmpty ?? true) {
       return context.l10n.url_cannot_be_empty;
     }
 
     return null;
   }
 
-  String failureToString(Failure value) {
-    if (value is ClientServerFailure) {
+  String failureToString(Failure failure) {
+    if (failure is ClientServerFailure) {
       return context.l10n.sent_url_is_invalid;
     }
 
-    if (value is TimeoutFailure) {
+    if (failure is TimeoutFailure) {
       return context.l10n.server_response_took_too_long;
     }
 
@@ -113,7 +113,7 @@ class _HomePageState extends State<HomePage> {
         ]),
         builder: (context, child) {
           return NestedScrollView(
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
+            headerSliverBuilder: (context, isInnerBoxScrolled) {
               return [
                 SliverToBoxAdapter(
                   child: switch (store.state) {

@@ -26,6 +26,7 @@ class ServerTaskProgressWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final task = status?.task;
+    final outline = this.outline;
 
     return Center(
       child: ConstrainedBox(
@@ -43,7 +44,7 @@ class ServerTaskProgressWidget extends StatelessWidget {
               ),
               if (task == null) ...[
                 const LinearProgressIndicator(),
-                if (outline case final outline?) Text(outline),
+                if (outline != null) Text(outline),
               ] else
                 TaskProgressWidget(task: task),
               const SizedBox(height: 8),

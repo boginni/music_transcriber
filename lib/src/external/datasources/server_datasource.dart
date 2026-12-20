@@ -1,7 +1,7 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../dto/models/transcription/server_status_model.dart';
@@ -25,16 +25,18 @@ class ServerDatasource {
       scheme: baseUrl.startsWith('https') ? 'wss' : 'ws',
       path: '/ws/status',
     );
-    final socket = await WebSocket.connect(url.toString());
+    final socket = WebSocketChannel.connect(url);
+
+    await socket.ready;
 
     try {
-      await for (final message in socket) {
+      await for (final message in socket.stream) {
         yield ServerStatusModel.fromJson(
           jsonDecode(message as String) as Map<String, dynamic>,
         );
       }
     } finally {
-      await socket.close();
+      await socket.sink.close();
     }
   }
 }

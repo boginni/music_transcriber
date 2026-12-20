@@ -75,7 +75,7 @@ class _SheetPageState extends State<SheetPage> {
 
   Map<ShortcutActivator, VoidCallback> get shortcuts {
     void whenLoaded(VoidCallback action) {
-      if (!player.store.state.isEmpty) {
+      if (player.store.state.isEmpty == false) {
         action();
       }
     }
@@ -152,14 +152,17 @@ class _SheetPageState extends State<SheetPage> {
                       ? null
                       : controller.load,
                 ),
-                SheetStoreBusyState(:final task, :final cancelling) =>
+                SheetStoreBusyState(
+                  :final task,
+                  cancelling: final isCancelling,
+                ) =>
                   ValueListenableBuilder(
                     valueListenable: controller.statusController.store,
                     builder: (context, status, child) {
                       return ServerBusyWidget(
                         task: task,
                         status: status.status,
-                        cancelling: cancelling,
+                        cancelling: isCancelling,
                         onCancel: controller.cancelRunning,
                         onRetry: controller.transcribeDrums,
                         onBack: controller.backToSheet,

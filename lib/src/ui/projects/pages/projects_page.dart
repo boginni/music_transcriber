@@ -63,7 +63,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
   }
 
   Future<void> onDelete(ProjectSummaryEntity project) async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_project,
       content: context.l10n
@@ -74,7 +74,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
       cancelLabel: context.l10n.cancel,
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       await controller.delete(project.id);
     }
   }
@@ -86,7 +86,7 @@ class _ProjectsPageState extends State<ProjectsPage> {
     return ValueListenableBuilder(
       valueListenable: store,
       builder: (context, state, child) {
-        final busy = state is ProjectsStoreCreatingState;
+        final isCreating = state is ProjectsStoreCreatingState;
 
         return Scaffold(
           appBar: AppBar(
@@ -121,14 +121,16 @@ class _ProjectsPageState extends State<ProjectsPage> {
               IconButton(
                 key: const ValueKey('open-lab'),
                 tooltip: l10n.sam_lab_try_descriptions_on_a_clip,
-                onPressed: busy ? null : () => context.pushRoute(LabRoute()),
+                onPressed: isCreating
+                    ? null
+                    : () => context.pushRoute(LabRoute()),
                 icon: const Icon(Icons.science_outlined),
               ),
               Padding(
                 padding: const .only(left: 4, right: 12),
                 child: FilledButton.icon(
                   key: const ValueKey('new-project'),
-                  onPressed: busy ? null : onCreate,
+                  onPressed: isCreating ? null : onCreate,
                   icon: const Icon(Icons.library_music),
                   label: Text(l10n.new_project),
                 ),

@@ -102,7 +102,7 @@ class TranscriptionSetupStoreSetupState
   final List<DetectedInstrumentEntity> instruments;
   final String? analysisId;
 
-  /// The user's own parts among `instruments`.
+  /// The user's own parts among [instruments].
   final List<PartRequestEntity> ownParts;
   final TranscriptionEngineEnum engine;
   final MuscriptorSizeEnum muscriptor;
@@ -115,18 +115,27 @@ class TranscriptionSetupStoreSetupState
 
   bool get usesMuscriptor => engine == TranscriptionEngineEnum.muscriptor;
 
-  /// Only MuScriptor is told instruments; the piano model hears notes.
+  /// Whether instruments are told to MuScriptor, as [usesMuscriptor] when [isolating].
+  ///
+  /// QUIRK: the piano model hears notes, not instruments.
   bool get labelling => isolating && usesMuscriptor;
 
-  /// Transcribed as any instrument: MuScriptor is told nothing about it.
+  /// Tells whether MuScriptor is told nothing about [id]'s instrument.
   bool transcribedAsAny(String id) =>
       ownParts.any((p) => p.id == id && p.label == null);
 
-  Map<String, LabelModeEnum> get sentLabels => {
-    for (final i in instruments)
-      if (!i.isDrums && !transcribedAsAny(i.id))
-        i.id: labels[i.id] ?? defaultLabels,
-  };
+  Map<String, LabelModeEnum> get sentLabels {
+    final labelledInstruments = instruments
+        .where(
+          (instrument) => instrument.isDrums == false,
+        )
+        .where((instrument) => transcribedAsAny(instrument.id) == false);
+
+    return {
+      for (final instrument in labelledInstruments)
+        instrument.id: labels[instrument.id] ?? defaultLabels,
+    };
+  }
 
   TranscriptionOptionsEntity get options {
     final options = TranscriptionOptionsEntity(
@@ -142,7 +151,7 @@ class TranscriptionSetupStoreSetupState
     }
 
     return options.withHints(
-      [for (final i in instruments) i.id],
+      [for (final instrument in instruments) instrument.id],
       labels: isolating ? sentLabels : const {},
       parts: isolating ? ownParts : const [],
     );
@@ -184,7 +193,7 @@ class TranscriptionSetupStoreTranscribingState
   final bool cancelling;
 }
 
-/// Another GPU task was running, so the server refused this one.
+/// The [TranscriptionSetupStoreSetupState] the server refused while another GPU task ran.
 class TranscriptionSetupStoreBusyState
     extends TranscriptionSetupStoreSuccessState {
   const TranscriptionSetupStoreBusyState(

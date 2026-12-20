@@ -82,9 +82,9 @@ void main() {
       await controller.init();
 
       controller
-        ..choose('acoustic_piano', chosen: false)
-        ..choose('cello', chosen: true)
-        ..choose('acoustic_piano', chosen: true);
+        ..choose('acoustic_piano', isChosen: false)
+        ..choose('cello', isChosen: true)
+        ..choose('acoustic_piano', isChosen: true);
 
       expect(success(controller).sentInDetectionOrder, [
         'acoustic_piano',
@@ -234,8 +234,8 @@ void main() {
       final controller = controllerFor(analysisId: 'a1234567');
       await controller.init();
       controller
-        ..choose('acoustic_piano', chosen: false)
-        ..choose('drums', chosen: false)
+        ..choose('acoustic_piano', isChosen: false)
+        ..choose('drums', isChosen: false)
         ..addOwnPart();
       expect(success(controller).own, isEmpty);
       expect(success(controller).canContinue, isFalse);

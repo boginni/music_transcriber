@@ -17,9 +17,11 @@ import '../dto/models/transcription/transcription_job_model.dart';
 import '../dto/params/transcription/transcription_params_model.dart';
 import '../interceptors/dio_failure_handling_interceptor.dart';
 
-/// The AI models can take an hour on a long song with many instruments;
-/// progress comes over the status socket meanwhile.
-/// Uploading and decoding a long file is slow too.
+/// The [Options] for calls that can take an hour on the GPU.
+///
+/// MEASURED: a long song with many instruments takes about an hour; progress
+/// comes over the status socket, and uploading and decoding a long file is slow
+/// too.
 final _longTaskOptions = Options(
   extra: {
     DioFailureHandlingInterceptor.receiveTimeoutKey: const Duration(
@@ -44,8 +46,8 @@ class TranscriptionDatasource {
     final response = await dio.get('/instruments');
 
     return [
-      for (final i in (response.data as List).cast<Map<String, dynamic>>())
-        InstrumentHintModel.fromJson(i),
+      for (final hint in (response.data as List).cast<Map<String, dynamic>>())
+        InstrumentHintModel.fromJson(hint),
     ];
   }
 
@@ -199,12 +201,14 @@ class TranscriptionDatasource {
   Future<SheetEntity> runStep(
     String jobId,
     String stepId, {
-    double? value,
+    double? settingValue,
   }) async {
     return _sheetFrom(
       await dio.post(
         '/jobs/$jobId/steps/$stepId',
-        data: value == null ? null : FormData.fromMap({'value': '$value'}),
+        data: settingValue == null
+            ? null
+            : FormData.fromMap({'value': '$settingValue'}),
         options: _longTaskOptions,
       ),
     );

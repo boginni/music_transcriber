@@ -26,8 +26,8 @@ class TempoWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final changed = bpm != originalBpm;
-    final color = changed ? context.colorScheme.primary : null;
+    final isChanged = bpm != originalBpm;
+    final color = isChanged ? context.colorScheme.primary : null;
 
     return Row(
       mainAxisSize: .min,
@@ -56,7 +56,7 @@ class TempoWidget extends StatelessWidget {
           onPressed: enabled ? onFaster : null,
           icon: const Icon(Icons.add, size: 18),
         ),
-        if (changed)
+        if (isChanged)
           IconButton(
             key: const ValueKey('tempo-reset'),
             tooltip: l10n.back_to_the_original_tempo_x_bpm(originalBpm),

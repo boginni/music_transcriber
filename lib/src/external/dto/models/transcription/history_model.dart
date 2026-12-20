@@ -9,8 +9,8 @@ class HistoryModel extends HistoryEntity {
     }
 
     Map<String, int> counts(Object? json) => {
-      for (final entry in (json as Map? ?? const {}).entries)
-        entry.key as String: entry.value as int,
+      for (final partCount in (json as Map? ?? const {}).entries)
+        partCount.key as String: partCount.value as int,
     };
 
     return HistoryModel(

@@ -87,7 +87,7 @@ class AnalysisStoreDetectingState extends AnalysisStoreSuccessState {
   final bool cancelling;
 }
 
-/// Another GPU task was running, so the server refused this one.
+/// The [AnalysisStoreSetupState] the server refused while another GPU task ran.
 class AnalysisStoreBusyState extends AnalysisStoreSuccessState {
   const AnalysisStoreBusyState(
     this.setup, {

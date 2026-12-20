@@ -1,24 +1,34 @@
 import 'dart:async';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../domain/dto/entities/transcription/server_status_entity.dart';
 import '../../domain/repositories/server_repository.dart';
 import '../datasources/server_datasource.dart';
-import '../stores/reconnecting_stream_store.dart';
+
+const _reconnectAfter = Duration(seconds: 3);
 
 class ServerRepositoryImpl implements ServerRepository {
   final ServerDatasource datasource;
-  final ReconnectingStreamStore<ServerStatusEntity> statusStream;
 
-  const ServerRepositoryImpl(this.datasource, this.statusStream);
-
-  @override
-  void watchStatus(void Function(ServerStatusEntity? status) onStatus) =>
-      statusStream.start(datasource.watchStatus, onStatus);
+  const ServerRepositoryImpl(this.datasource);
 
   @override
-  void stopWatchingStatus() => statusStream.stop();
+  Stream<ServerStatusEntity?> watchStatus() async* {
+    while (true) {
+      try {
+        await for (final status in datasource.watchStatus()) {
+          yield status;
+        }
+      } catch (error) {
+        debugPrint('The server status dropped: $error');
+      }
+
+      yield null;
+      await Future<void>.delayed(_reconnectAfter);
+    }
+  }
 
   @override
   Future<Result<void>> unloadModels() async {

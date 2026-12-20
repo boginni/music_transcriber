@@ -43,15 +43,14 @@ class TranscriptionJobModel extends TranscriptionJobEntity {
       engine: transcriptionEngineFromJson(json['engine']),
       separation: SeparationModeEnum.fromJson(
         json['separation'],
-        separated: json['separated'] as bool,
+        wasSeparated: json['separated'] as bool,
       ),
       fast: json['fast'] as bool? ?? false,
       isolator: ModelSizeEnum.fromJson(json['isolator']),
       muscriptor: MuscriptorSizeEnum.fromJson(json['muscriptor']),
       labels: {
-        for (final MapEntry(:key, :value)
-            in (json['labels'] as Map? ?? const {}).entries)
-          key as String: LabelModeEnum.fromJson(value),
+        for (final label in (json['labels'] as Map? ?? const {}).entries)
+          label.key as String: LabelModeEnum.fromJson(label.value),
       },
       hints: (json['hints'] as List?)?.cast<String>() ?? const [],
       parts: (json['parts'] as List).cast<String>(),

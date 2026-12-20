@@ -4,7 +4,11 @@ import 'package:error_handler_with_result/error_handler_with_result.dart';
 
 import '../../../domain/dto/entities/transcription/part_request_entity.dart';
 
-/// The user's own parts in a link: `[{"id", "name", "prompt", "label"}]`.
+/// The format of [PartRequestEntity] lists in a link.
+///
+/// ```json
+/// [{"id": "…", "name": "…", "prompt": "…", "label": "…"}]
+/// ```
 class OwnPartsFormat {
   const OwnPartsFormat();
 
@@ -18,26 +22,35 @@ class OwnPartsFormat {
       },
   ]);
 
-  /// Whatever doesn't parse is left out.
+  /// Reads the parts in [text], leaving out whatever doesn't parse.
   List<PartRequestEntity> read(String? text) {
     final decodeResult = _decodeJson(text ?? '[]');
     final json = decodeResult.isSuccess ? decodeResult.success : null;
 
-    return [
-      if (json is List)
-        for (final part in json)
-          if (part case {
-            'id': final String id,
-            'name': final String name,
-            'prompt': final String prompt,
-          })
-            PartRequestEntity(
-              id: id,
-              name: name,
-              prompt: prompt,
-              label: part['label'] is String ? part['label'] as String : null,
-            ),
-    ];
+    if (json is! List) {
+      return const [];
+    }
+
+    return json.map(_partFrom).nonNulls.toList();
+  }
+
+  PartRequestEntity? _partFrom(Object? part) {
+    if (part case {
+      'id': final String id,
+      'name': final String name,
+      'prompt': final String prompt,
+    }) {
+      final label = part['label'];
+
+      return PartRequestEntity(
+        id: id,
+        name: name,
+        prompt: prompt,
+        label: label is String ? label : null,
+      );
+    }
+
+    return null;
   }
 
   Result<Object?> _decodeJson(String text) {

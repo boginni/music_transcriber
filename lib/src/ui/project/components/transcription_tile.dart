@@ -22,12 +22,16 @@ class TranscriptionTile extends StatelessWidget {
   final TranscriptionJobEntity job;
   final ProjectActionsParams actions;
 
-  String _settingsText(BuildContext context) => [
-    job.engine.transcriberName(context, job.muscriptor),
-    job.separation.shortLabel(context),
-    if (job.isolator case final size?) size.isolatorName(context),
-    if (job.fast) context.l10n.fast,
-  ].join(', ');
+  String _settingsText(BuildContext context) {
+    final isolator = job.isolator;
+
+    return [
+      job.engine.transcriberName(context, job.muscriptor),
+      job.separation.shortLabel(context),
+      if (isolator != null) isolator.isolatorName(context),
+      if (job.fast) context.l10n.fast,
+    ].join(', ');
+  }
 
   Future<void> _renameTranscription(BuildContext context) async {
     final name = await NameDialog.show(
@@ -46,7 +50,7 @@ class TranscriptionTile extends StatelessWidget {
   }
 
   Future<void> _deleteTranscription(BuildContext context) async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_transcription,
       content:
@@ -55,7 +59,7 @@ class TranscriptionTile extends StatelessWidget {
       cancelLabel: context.l10n.cancel,
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       actions.onDeleteTranscription(job);
     }
   }
@@ -84,8 +88,9 @@ class TranscriptionTile extends StatelessWidget {
           [
             created,
             if (job.analysisId != null) l10n.from_a_detection,
-            for (final MapEntry(:key, :value) in job.labels.entries)
-              '$key: ${value.label(context)}',
+
+            for (final label in job.labels.entries)
+              '${label.key}: ${label.value.label(context)}',
           ].join(' · '),
         ].join('\n'),
       ),

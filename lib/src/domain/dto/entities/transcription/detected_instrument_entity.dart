@@ -2,8 +2,9 @@ class DetectedInstrumentEntity {
   final String id;
   final String name;
 
-  /// Fraction of the recording it sounds in, 0..1 (0 when it was named by the
-  /// user instead of detected).
+  /// The share of the recording [DetectedInstrumentEntity] sounds in, 0 to 1.
+  ///
+  /// QUIRK: it is 0 when the user named the instrument instead.
   final double share;
 
   final bool suggested;

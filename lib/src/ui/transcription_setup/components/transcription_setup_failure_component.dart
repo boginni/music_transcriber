@@ -15,6 +15,8 @@ class TranscriptionSetupFailureComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final onRetry = this.onRetry;
+
     return Center(
       child: Padding(
         padding: const .all(24),
@@ -27,7 +29,7 @@ class TranscriptionSetupFailureComponent extends StatelessWidget {
               textAlign: .center,
               style: TextStyle(color: context.colorScheme.error),
             ),
-            if (onRetry case final onRetry?)
+            if (onRetry != null)
               TextButton(onPressed: onRetry, child: Text(context.l10n.retry)),
           ],
         ),

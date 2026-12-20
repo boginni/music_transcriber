@@ -48,20 +48,20 @@ class LabExperimentComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final pending = experiment.pending.length;
     final failure = state.failure;
-    final running = state.running;
+    final isRunning = state.running;
 
     return Column(
       crossAxisAlignment: .stretch,
       children: [
         LabExperimentHeaderComponent(
           experiment: experiment,
-          enabled: !running,
+          enabled: !isRunning,
           onRename: onRename,
           onDelete: onDelete,
         ),
         Padding(
           padding: const .symmetric(horizontal: 24),
-          child: running
+          child: isRunning
               ? progress
               : LabExperimentActionsComponent(
                   pending: pending,
@@ -83,10 +83,11 @@ class LabExperimentComponent extends StatelessWidget {
             children: [
               LabClipCardWidget(
                 heard: state.heardId == LabStoreSuccessState.clipId,
-                enabled: !running,
+                enabled: !isRunning,
                 onHear: () => onHear(LabStoreSuccessState.clipId),
                 onDerive: (how) => onDerive(how, null),
               ),
+
               for (final branch in experiment.tree)
                 Padding(
                   padding: const .only(top: 8),
@@ -97,7 +98,7 @@ class LabExperimentComponent extends StatelessWidget {
                     source: experiment.cut(branch.cut.parent),
                     onDerive: (how) => onDerive(how, branch.cut),
                     heard: state.heardId == branch.cut.id,
-                    enabled: !running,
+                    enabled: !isRunning,
                     onHear: () => onHear(branch.cut.id),
                     onRate: (stars) => onRate(branch.cut, stars),
                     notes: notesOf(branch.cut.id),

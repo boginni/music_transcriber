@@ -49,7 +49,9 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
   void onBack() {
     controller.pause();
 
-    if (!context.maybePop() && controller.projectId != null) {
+    final hasPopped = context.maybePop();
+
+    if (hasPopped == false && controller.projectId != null) {
       context.goToRoute(
         ProjectRoute(
           projectId: controller.projectId,
@@ -123,7 +125,8 @@ class _InstrumentsPageState extends State<InstrumentsPage> {
                   },
                 ),
                 onSeparation: controller.setSeparation,
-                onChoose: (id, chosen) => controller.choose(id, chosen: chosen),
+                onChoose: (id, isChosen) =>
+                    controller.choose(id, isChosen: isChosen),
                 filter: store.filter,
                 ownParts: OwnPartsComponent(
                   parts: success.own,

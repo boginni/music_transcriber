@@ -28,21 +28,23 @@ class TranscriptionSetupRouteConfig extends AppRouteConfig {
   AppRoute getRouteFromParams(Map<String, String> params) {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
+    final isValidRange = start != null && end != null && end > start;
     final analysisId = params['analysis'];
 
     return TranscriptionSetupRoute(
       projectId: params['projectId'],
-      range: start == null || end == null || end <= start
-          ? null
-          : ClipEntity(
+      range: isValidRange
+          ? ClipEntity(
               start: Duration(milliseconds: start),
               end: Duration(milliseconds: end),
-            ),
+            )
+          : null,
       separation: SeparationModeEnum.values.asNameMap()[params['separation']],
-      instrumentIds: [
-        for (final id in (params['instruments'] ?? '').split(','))
-          if (id.trim().isNotEmpty) id.trim(),
-      ],
+      instrumentIds: (params['instruments'] ?? '')
+          .split(',')
+          .map((id) => id.trim())
+          .where((id) => id.isNotEmpty)
+          .toList(),
       ownParts: const OwnPartsFormat().read(params['parts']),
       analysisId: analysisId == null || analysisId.isEmpty ? null : analysisId,
     );
@@ -73,10 +75,8 @@ class TranscriptionSetupRoute extends AppRoute {
   String toPath() => Uri(
     path: '/projects/$projectId/${TranscriptionSetupRouteConfig.basePath}',
     queryParameters: {
-      if (range case final range?) ...{
-        'start': '${range.start.inMilliseconds}',
-        'end': '${range.end.inMilliseconds}',
-      },
+      'start': ?range?.start.inMilliseconds.toString(),
+      'end': ?range?.end.inMilliseconds.toString(),
       'separation': ?separation?.name,
       if (instrumentIds.isNotEmpty) 'instruments': instrumentIds.join(','),
       if (ownParts.isNotEmpty) 'parts': const OwnPartsFormat().write(ownParts),

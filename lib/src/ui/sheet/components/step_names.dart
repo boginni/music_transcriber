@@ -24,10 +24,14 @@ String stepDescription(
   _ => step.description,
 };
 
-String stepSettingValue(BuildContext context, StepEntity step, double value) {
-  final text = value == value.roundToDouble()
-      ? value.round().toString()
-      : value.toStringAsFixed(1);
+String stepSettingValue(
+  BuildContext context,
+  StepEntity step,
+  double settingValue,
+) {
+  final text = settingValue == settingValue.roundToDouble()
+      ? settingValue.round().toString()
+      : settingValue.toStringAsFixed(1);
 
   return switch (step.id) {
     'remove_quiet' => context.l10n.notes_x_db_or_more_quieter(text),

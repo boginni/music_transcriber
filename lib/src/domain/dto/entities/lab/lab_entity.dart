@@ -63,9 +63,9 @@ class LabExperimentEntity {
 
     void add(String? parent, int depth) {
       for (final cut in cuts) {
-        final root = cut.parent == null || !ids.contains(cut.parent);
+        final isRoot = cut.parent == null || !ids.contains(cut.parent);
 
-        if (parent == null ? root : cut.parent == parent) {
+        if (parent == null ? isRoot : cut.parent == parent) {
           branches.add(LabCutBranchEntity(cut: cut, depth: depth));
           add(cut.id, depth + 1);
         }
@@ -89,7 +89,7 @@ class LabCutEntity {
   final LabCutOpEnum op;
   final String error;
 
-  /// 1..5; 0: not rated.
+  /// The [LabCutEntity]'s stars, 1 to 5, or 0 when unrated.
   final int rating;
   final String notes;
 
@@ -114,10 +114,12 @@ class LabCutEntity {
 }
 
 class LabCutMetricsEntity {
-  /// Loudness against the clip (0: as loud).
+  /// The [LabCutEntity]'s loudness against the clip, 0 meaning as loud.
   final double levelDb;
 
-  /// % of the clip's energy in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz, 4–10 kHz.
+  /// The percent of the clip's energy per band in this [LabCutEntity].
+  ///
+  /// MEASURED: by the server in 40–250 Hz, 250 Hz–1 kHz, 1–4 kHz and 4–10 kHz.
   final List<double> bands;
 
   final String? closestId;
@@ -132,11 +134,11 @@ class LabCutMetricsEntity {
     this.closestCorrelation,
   });
 
-  /// Nearly the same audio as another cut.
+  /// Whether this [LabCutEntity] is nearly the same audio as another cut.
   bool get isCopy => (closestCorrelation ?? 0) >= 0.9;
 }
 
-/// A cut in the tree of cuts made from one another.
+/// A [LabCutEntity] in the tree of cuts made from one another.
 class LabCutBranchEntity {
   final LabCutEntity cut;
   final int depth;

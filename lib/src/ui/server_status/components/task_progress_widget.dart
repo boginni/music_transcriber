@@ -20,6 +20,7 @@ class TaskProgressWidget extends StatelessWidget {
     final remaining = task.remaining;
     final elapsed = task.elapsed.clockTime;
     final loading = task.loadingModel;
+    final model = task.model;
 
     return Column(
       mainAxisSize: .min,
@@ -42,7 +43,7 @@ class TaskProgressWidget extends StatelessWidget {
             Text('${(task.fraction * 100).round()}%'),
           ],
         ),
-        if (task.model case final model?)
+        if (model != null)
           Text(
             key: const ValueKey('model-activity'),
             model.loading

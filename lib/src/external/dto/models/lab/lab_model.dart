@@ -3,8 +3,8 @@ import '../../../../domain/dto/entities/lab/lab_cut_status_enum.dart';
 import '../../../../domain/dto/entities/lab/lab_entity.dart';
 import '../../../../domain/dto/entities/transcription/model_size_enum.dart';
 
-Duration _seconds(Object? value) =>
-    Duration(microseconds: ((value! as num) * 1e6).round());
+Duration _seconds(Object? seconds) =>
+    Duration(microseconds: ((seconds! as num) * 1e6).round());
 
 class LabExperimentSummaryModel extends LabExperimentSummaryEntity {
   const LabExperimentSummaryModel({

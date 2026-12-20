@@ -56,13 +56,13 @@ class _AppWidgetState extends State<AppWidget> {
   Widget build(BuildContext context) {
     return ValueListenableBuilder(
       valueListenable: widget.controller.store,
-      builder: (context, value, child) {
+      builder: (context, appStore, child) {
         return MaterialApp.router(
           title: 'Music Transcriber',
-          locale: value.locale,
+          locale: appStore.locale,
           theme: lightTheme,
           darkTheme: darkTheme,
-          themeMode: value.themeMode,
+          themeMode: appStore.themeMode,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           routerConfig: widget.controller.appRoutes.routes,

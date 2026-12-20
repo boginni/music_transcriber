@@ -57,8 +57,11 @@ class InstrumentsChoiceComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final detection = state.detection;
-    final manual = detection.manual;
+    final isManual = detection.manual;
     final recommended = detection.recommended;
+    final sentInstruments = detection.instruments.where(
+      (instrument) => state.sent.contains(instrument.id),
+    );
 
     return Center(
       child: ConstrainedBox(
@@ -67,13 +70,13 @@ class InstrumentsChoiceComponent extends StatelessWidget {
           padding: const .all(24),
           children: [
             Text(
-              manual
+              isManual
                   ? l10n.instruments_in_x(detection.title)
                   : l10n.how_to_transcribe_x(detection.title),
               style: context.textTheme.titleLarge,
             ),
             const SizedBox(height: 8),
-            if (manual)
+            if (isManual)
               Text(l10n.tick_the_instruments_that_play_in_this_part)
             else
               Text(_styleText(context), style: context.textTheme.titleMedium),
@@ -117,8 +120,8 @@ class InstrumentsChoiceComponent extends StatelessWidget {
                   Text(
                     l10n.the_transcriber_is_told_about_x(
                       [
-                        for (final i in detection.instruments)
-                          if (state.sent.contains(i.id)) i.name,
+                        for (final instrument in sentInstruments)
+                          instrument.name,
                       ].join(', '),
                     ),
                     style: context.textTheme.bodySmall,

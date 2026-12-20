@@ -8,7 +8,7 @@ class LabCutNotesStore {
   final focus = FocusNode();
 
   void show(String notes) {
-    if (!focus.hasFocus && text.text != notes) {
+    if (focus.hasFocus == false && text.text != notes) {
       text.text = notes;
     }
   }

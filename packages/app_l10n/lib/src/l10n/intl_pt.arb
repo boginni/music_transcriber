@@ -2,6 +2,7 @@
   "locale_name": "Português",
   "locale": "PT",
   "url_cannot_be_empty": "A URL não pode estar vazia",
+  "https": "https://",
   "sent_url_is_invalid": "A URL enviada é inválida",
   "server_response_took_too_long": "O servidor não respondeu",
   "unknown_error": "Erro desconhecido",

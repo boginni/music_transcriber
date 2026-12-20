@@ -2,6 +2,7 @@
   "locale_name": "English",
   "locale": "EN",
   "url_cannot_be_empty": "URL cannot be empty",
+  "https": "https://",
   "sent_url_is_invalid": "Sent URL is invalid",
   "server_response_took_too_long": "Server response took too long",
   "unknown_error": "Unknown error",

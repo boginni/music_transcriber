@@ -24,7 +24,9 @@ abstract interface class LabRepository {
     LabCutOpEnum op = LabCutOpEnum.sam,
   });
 
-  /// rating 1..5 (0: none); null leaves it (same for notes).
+  /// Sets a cut's [rating], 1 to 5 or 0 for none.
+  ///
+  /// A null [rating] or [notes] leaves it as it was.
   Future<Result<LabExperimentEntity>> rateCut(
     String id,
     String cutId, {

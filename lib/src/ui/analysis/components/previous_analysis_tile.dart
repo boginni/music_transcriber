@@ -21,10 +21,11 @@ class PreviousAnalysisTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final recommended = analysis.recommended;
     final described = [
       analysis.style?.label(context) ?? l10n.style_unclear,
-      if (analysis.recommended case final mode?)
-        l10n.recommends_x(mode.shortLabel(context)),
+      if (recommended != null)
+        l10n.recommends_x(recommended.shortLabel(context)),
       analysis.detector.detectorName(context),
     ].join(' · ');
     final created = DateFormat(

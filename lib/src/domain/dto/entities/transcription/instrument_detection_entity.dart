@@ -32,13 +32,18 @@ class InstrumentDetectionEntity {
     this.recommended,
   });
 
-  /// Chosen by hand: no detector listened (no shares, style or estimate).
+  /// Whether the user chose the [instruments] by hand, with no detector listening.
+  ///
+  /// Then there are no shares, [style] or [estimate].
   bool get manual => id.isEmpty;
 
-  Set<String> get suggested => {
-    for (final i in instruments)
-      if (i.suggested) i.id,
-  };
+  Set<String> get suggested {
+    final suggestedInstruments = instruments.where(
+      (instrument) => instrument.suggested,
+    );
+
+    return {for (final instrument in suggestedInstruments) instrument.id};
+  }
 }
 
 class RecommendationEntity {
@@ -81,16 +86,16 @@ class TranscriptionEstimateEntity {
   Duration forMode(
     SeparationModeEnum separation,
     Set<String> chosen, {
-    required bool fast,
+    required bool isFast,
   }) => switch (separation) {
-    SeparationModeEnum.none => fast ? rawFast : raw,
-    SeparationModeEnum.stems => fast ? stemsFast : stems,
-    SeparationModeEnum.instruments => forChoice(chosen, fast: fast),
+    SeparationModeEnum.none => isFast ? rawFast : raw,
+    SeparationModeEnum.stems => isFast ? stemsFast : stems,
+    SeparationModeEnum.instruments => forChoice(chosen, isFast: isFast),
   };
 
-  Duration forChoice(Set<String> chosen, {required bool fast}) {
+  Duration forChoice(Set<String> chosen, {required bool isFast}) {
     return fixed +
         isolate * chosen.length +
-        (fast ? transcribeFast : transcribe) * chosen.length;
+        (isFast ? transcribeFast : transcribe) * chosen.length;
   }
 }

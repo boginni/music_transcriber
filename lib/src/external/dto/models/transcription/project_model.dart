@@ -4,11 +4,11 @@ import '../../../../domain/dto/entities/transcription/separation_mode_enum.dart'
 import 'instrument_detection_model.dart';
 import 'transcription_job_model.dart';
 
-Duration _seconds(Object? value) =>
-    Duration(microseconds: ((value! as num) * 1000000).round());
+Duration _seconds(Object? seconds) =>
+    Duration(microseconds: ((seconds! as num) * 1000000).round());
 
-DateTime _time(Object? value) =>
-    DateTime.fromMillisecondsSinceEpoch(((value! as num) * 1000).round());
+DateTime _time(Object? seconds) =>
+    DateTime.fromMillisecondsSinceEpoch(((seconds! as num) * 1000).round());
 
 class ProjectSummaryModel extends ProjectSummaryEntity {
   const ProjectSummaryModel({
@@ -51,8 +51,8 @@ class ProjectModel extends ProjectEntity {
     Map<String, dynamic> json, {
     required String baseUrl,
   }) {
-    List<Map<String, dynamic>> list(String key) =>
-        (json[key] as List? ?? const []).cast<Map<String, dynamic>>();
+    List<Map<String, dynamic>> list(String field) =>
+        (json[field] as List? ?? const []).cast<Map<String, dynamic>>();
 
     return ProjectModel(
       id: json['id'] as String,
@@ -119,7 +119,7 @@ class AnalysisSummaryModel extends AnalysisSummaryEntity {
       style: musicStyles[json['style']],
       recommended: recommended == null
           ? null
-          : SeparationModeEnum.fromJson(recommended, separated: false),
+          : SeparationModeEnum.fromJson(recommended, wasSeparated: false),
       suggested: (json['suggested'] as List? ?? const []).cast<String>(),
       detector: ModelSizeEnum.fromJson(json['detector']) ?? ModelSizeEnum.large,
     );

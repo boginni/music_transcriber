@@ -21,13 +21,15 @@ class SetupInstrumentTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isTranscribedAsAny =
+        state.isolating && state.transcribedAsAny(instrument.id);
 
     return ListTile(
       dense: true,
       title: Row(
         children: [
           Expanded(flex: 2, child: Text(instrument.name)),
-          if (state.isolating && state.transcribedAsAny(instrument.id))
+          if (isTranscribedAsAny)
             Flexible(
               flex: 3,
               child: Text(
@@ -35,7 +37,7 @@ class SetupInstrumentTile extends StatelessWidget {
                 style: context.textTheme.bodySmall,
               ),
             )
-          else if (state.isolating && !instrument.isDrums)
+          else if (state.isolating && instrument.isDrums == false)
             Flexible(
               flex: 3,
               child: LabelsDropdownWidget(

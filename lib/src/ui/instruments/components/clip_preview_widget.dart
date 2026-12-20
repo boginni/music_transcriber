@@ -57,15 +57,14 @@ class ClipPreviewWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colorScheme;
+    final playOrPause = player.playing ? onPause : onPlay;
 
     return Row(
       spacing: 8,
       children: [
         IconButton.filledTonal(
           tooltip: player.playing ? context.l10n.pause : context.l10n.play,
-          onPressed: player.isEmpty
-              ? null
-              : (player.playing ? onPause : onPlay),
+          onPressed: player.isEmpty ? null : playOrPause,
           icon: Icon(player.playing ? Icons.pause : Icons.play_arrow),
         ),
         Expanded(

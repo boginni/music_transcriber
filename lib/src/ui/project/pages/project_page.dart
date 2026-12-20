@@ -74,7 +74,9 @@ class _ProjectPageState extends State<ProjectPage> {
   );
 
   Future<void> onDelete() async {
-    if (await controller.delete() && mounted) {
+    final hasDeleted = await controller.delete();
+
+    if (hasDeleted && mounted) {
       context.goToRoute(ProjectsRoute());
     }
   }
@@ -134,7 +136,7 @@ class _ProjectPageState extends State<ProjectPage> {
 
   Map<ShortcutActivator, VoidCallback> get shortcuts {
     void whenLoaded(VoidCallback action) {
-      if (!player.store.state.isEmpty) {
+      if (player.store.state.isEmpty == false) {
         action();
       }
     }

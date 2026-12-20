@@ -1,15 +1,18 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-/// Minimal WAV reader for what the server produces: PCM 16-bit at
-/// expectedRate. Returns interleaved stereo; mono is duplicated.
+/// Decodes the server's WAV [bytes], 16-bit PCM at [expectedRate], into stereo.
+///
+/// QUIRK: a minimal reader; mono is duplicated into both channels.
 Int16List decodeWav(Uint8List bytes, {int expectedRate = 44100}) {
-  final data = ByteData.sublistView(bytes);
+  final byteData = ByteData.sublistView(bytes);
 
   String tag(int offset) =>
       String.fromCharCodes(bytes.sublist(offset, offset + 4));
 
-  if (bytes.length < 12 || tag(0) != 'RIFF' || tag(8) != 'WAVE') {
+  final isWav = bytes.length >= 12 && tag(0) == 'RIFF' && tag(8) == 'WAVE';
+
+  if (isWav == false) {
     throw const FormatException('not a WAV file');
   }
 
@@ -18,13 +21,13 @@ Int16List decodeWav(Uint8List bytes, {int expectedRate = 44100}) {
 
   while (pos + 8 <= bytes.length) {
     final id = tag(pos);
-    final size = data.getUint32(pos + 4, Endian.little);
+    final size = byteData.getUint32(pos + 4, Endian.little);
     final body = pos + 8;
 
     if (id == 'fmt ') {
-      channels = data.getUint16(body + 2, Endian.little);
-      final rate = data.getUint32(body + 4, Endian.little);
-      final bits = data.getUint16(body + 14, Endian.little);
+      channels = byteData.getUint16(body + 2, Endian.little);
+      final rate = byteData.getUint32(body + 4, Endian.little);
+      final bits = byteData.getUint16(body + 14, Endian.little);
 
       if (rate != expectedRate || bits != 16) {
         throw FormatException(
@@ -38,7 +41,7 @@ Int16List decodeWav(Uint8List bytes, {int expectedRate = 44100}) {
           ? bytes.buffer.asInt16List(start, frames)
           : Int16List.fromList([
               for (var i = 0; i < frames; i++)
-                data.getInt16(body + i * 2, Endian.little),
+                byteData.getInt16(body + i * 2, Endian.little),
             ]);
 
       if (channels == 2) {
@@ -61,6 +64,8 @@ Int16List decodeWav(Uint8List bytes, {int expectedRate = 44100}) {
   throw const FormatException('WAV has no data chunk');
 }
 
-/// The bytes are already the samples: WAV is little-endian, like x86 and ARM.
-/// Only the alignment, 2 bytes, can be wrong.
+/// Tells whether samples can be viewed in place at [offset].
+///
+/// QUIRK: WAV is little-endian, like x86 and ARM, so the bytes are already the
+/// samples; only the 2-byte alignment can be wrong.
 bool _canViewSamplesAt(int offset) => offset.isEven;

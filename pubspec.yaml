@@ -49,11 +49,15 @@ dependencies:
   feature_custom_file_picker:
     path: ../feature_support_lib/packages/feature_custom_file_picker
 
+  feature_url_opener:
+    path: ../feature_support_lib/packages/feature_url_opener
+
   flutter_soloud: ^5.1.6
   cupertino_icons: ^1.0.8
   dio: ^5.4.1
   google_fonts: ^8.0.2
   get_it: ^9.2.1
+  web_socket_channel: ^3.0.3
 
 dev_dependencies:
   flutter_test:

@@ -40,7 +40,7 @@ class ProjectSuccessComponent extends StatelessWidget {
   }
 
   Future<void> _deleteProject(BuildContext context) async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_project,
       content: context.l10n
@@ -51,7 +51,7 @@ class ProjectSuccessComponent extends StatelessWidget {
       cancelLabel: context.l10n.cancel,
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       actions.onDelete();
     }
   }
@@ -94,6 +94,7 @@ class ProjectSuccessComponent extends StatelessWidget {
             Text(l10n.clips, style: context.textTheme.titleMedium),
             const SizedBox(height: 8),
             if (project.clips.isEmpty) Text(l10n.no_clips_yet),
+
             for (final clip in project.clips)
               ClipCardComponent(
                 key: ValueKey('clip-${clip.id}'),
@@ -102,12 +103,14 @@ class ProjectSuccessComponent extends StatelessWidget {
                 selected: clip == selection,
                 actions: actions,
               ),
+
             if (unclipped.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
                 l10n.other_transcriptions,
                 style: context.textTheme.titleMedium,
               ),
+
               for (final job in unclipped)
                 TranscriptionTile(job: job, actions: actions),
             ],

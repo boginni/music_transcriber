@@ -32,7 +32,9 @@ class InstrumentsController {
   Future<void> init() async {
     final projectId = this.projectId;
 
-    if (projectId == null || (range == null && analysisId == null)) {
+    final isMissingClip = range == null && analysisId == null;
+
+    if (projectId == null || isMissingClip) {
       store.state = InstrumentsStoreState.failure(
         const InvalidRouteParamsFailure(),
       );
@@ -121,10 +123,10 @@ class InstrumentsController {
     );
   }
 
-  void choose(String id, {required bool chosen}) {
+  void choose(String id, {required bool isChosen}) {
     _updateSuccess(
       (s) => s.copyWith(
-        chosen: chosen ? {...s.chosen, id} : ({...s.chosen}..remove(id)),
+        chosen: isChosen ? {...s.chosen, id} : ({...s.chosen}..remove(id)),
       ),
     );
   }
@@ -137,7 +139,7 @@ class InstrumentsController {
       _updateSuccess((s) => s.copyWith(draftLabel: () => label));
 
   void addOwnPart() {
-    if (!store.canAddOwn) {
+    if (store.canAddOwn == false) {
       return;
     }
 
@@ -152,7 +154,7 @@ class InstrumentsController {
           PartRequestEntity(
             id: PartRequestEntity.idFor(name, [
               for (final part in s.presets) part.id,
-              for (final i in s.detection.instruments) i.id,
+              for (final instrument in s.detection.instruments) instrument.id,
               for (final part in s.own) part.id,
             ]),
             name: name,
@@ -170,10 +172,7 @@ class InstrumentsController {
   void removeOwnPart(String id) {
     _updateSuccess(
       (s) => s.copyWith(
-        own: [
-          for (final part in s.own)
-            if (part.id != id) part,
-        ],
+        own: s.own.where((part) => part.id != id).toList(),
       ),
     );
   }

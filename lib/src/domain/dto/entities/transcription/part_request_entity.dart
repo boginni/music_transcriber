@@ -1,6 +1,7 @@
-/// A part the user describes when isolating: SAM Audio cuts out whatever
-/// matches `prompt` (any words), MuScriptor transcribes it as the instrument
-/// `label`, or as any instrument when null.
+/// A part the user describes when isolating, cut out by its [prompt].
+///
+/// SAM Audio cuts out whatever matches [prompt], in any words, and MuScriptor
+/// transcribes it as the instrument [label], or as any instrument when null.
 class PartRequestEntity {
   final String id;
   final String name;
@@ -14,7 +15,7 @@ class PartRequestEntity {
     required this.label,
   });
 
-  /// A snake_case id from the name, not among `taken`.
+  /// Returns a snake_case id from [name] that isn't among [taken].
   static String idFor(String name, Iterable<String> taken) {
     final slug = name
         .toLowerCase()

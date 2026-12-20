@@ -17,11 +17,11 @@ class MaterialAppTesting extends StatefulWidget {
 class _MaterialAppTestingState extends State<MaterialAppTesting> {
   ThemeData get lightTheme => ThemeData.light(
     useMaterial3: true,
-  ).withAppTheme(usesCustomFont: false);
+  ).withAppTheme(shouldUseCustomFont: false);
 
   ThemeData get darkTheme => ThemeData.dark(
     useMaterial3: true,
-  ).withAppTheme(usesCustomFont: false);
+  ).withAppTheme(shouldUseCustomFont: false);
 
   @override
   Widget build(BuildContext context) {

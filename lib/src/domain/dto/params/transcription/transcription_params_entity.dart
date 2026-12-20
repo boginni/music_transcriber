@@ -7,9 +7,10 @@ import '../../entities/transcription/recording_entity.dart';
 import '../../entities/transcription/separation_mode_enum.dart';
 import '../../entities/transcription/transcription_engine_enum.dart';
 
-/// Whether instrument hints mean anything for these options: MuScriptor
-/// hearing the raw recording looks for them, and instrument separation cuts
-/// them out. Demucs stems are fixed.
+/// Returns whether instrument hints mean anything for [engine] and [separation].
+///
+/// MuScriptor hearing the raw recording looks for them, and
+/// [SeparationModeEnum.instruments] cuts them out; Demucs stems are fixed.
 bool optionsUseHints(
   TranscriptionEngineEnum engine,
   SeparationModeEnum separation,
@@ -27,23 +28,23 @@ class TranscriptionOptionsEntity {
   final SeparationModeEnum separation;
   final bool simplify;
 
-  /// MuScriptor: batch chunks, ~2.5x faster, slightly worse at chunk edges.
+  /// MEASURED: batching MuScriptor's chunks is about 2.5x faster, slightly worse at edges.
   final bool fast;
 
-  /// Instrument ids the song contains (empty = detect them): MuScriptor on
-  /// the raw recording is told to look for them, and with
-  /// SeparationModeEnum.instruments they are the ones cut out.
+  /// The song's instrument ids, empty to detect them; see [optionsUseHints].
+  ///
+  /// MuScriptor on the raw recording is told to look for them, and with
+  /// [SeparationModeEnum.instruments] they are the ones cut out.
   final List<String> hints;
 
   final ModelSizeEnum isolator;
 
-  /// SeparationModeEnum.instruments: how each instrument's cut is labelled
-  /// to MuScriptor (missing: LabelModeEnum.all).
+  /// The label each cut gets for [SeparationModeEnum.instruments], [LabelModeEnum.all] if missing.
   final Map<String, LabelModeEnum> labels;
 
   final MuscriptorSizeEnum muscriptor;
 
-  /// SeparationModeEnum.instruments: the user's own parts among `hints`.
+  /// The user's own parts among [hints], for [SeparationModeEnum.instruments].
   final List<PartRequestEntity> parts;
 
   const TranscriptionOptionsEntity({

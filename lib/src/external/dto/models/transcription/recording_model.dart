@@ -1,7 +1,7 @@
 import '../../../../domain/dto/entities/transcription/recording_entity.dart';
 
-Duration _seconds(num value) =>
-    Duration(microseconds: (value * 1000000).round());
+Duration _seconds(num seconds) =>
+    Duration(microseconds: (seconds * 1000000).round());
 
 class RecordingModel extends RecordingEntity {
   const RecordingModel({
@@ -31,7 +31,7 @@ class RecordingModel extends RecordingEntity {
 class ClipModel extends ClipEntity {
   const ClipModel({required super.start, required super.end});
 
-  /// `[start, end]` in seconds, or null (all of the recording).
+  /// Parses a [ClipEntity] from `[start, end]` seconds, or null for all.
   static ClipEntity? fromJson(Object? json) {
     if (json is! List || json.length != 2) {
       return null;

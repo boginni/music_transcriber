@@ -27,14 +27,16 @@ class SheetPartsComponent extends StatelessWidget {
       crossAxisAlignment: .center,
       children: [
         Text(l10n.on_the_sheet),
+
         for (final part in state.sheet.parts)
           FilterChip(
             key: ValueKey('part-${part.id}'),
             label: Text('${part.name} · ${part.noteCount}'),
             tooltip: l10n.x_notes_detected(part.noteCount),
             selected: state.selection.contains(part.id),
-            onSelected: (on) => onPart(part.id, on),
+            onSelected: (isSelected) => onPart(part.id, isSelected),
           ),
+
         Row(
           mainAxisSize: .min,
           children: [

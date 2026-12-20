@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:error_handler_with_result/error_handler_with_result.dart';
 
-/// All audio is interleaved stereo 16-bit PCM at [pcmSampleRate].
+/// The audio, all interleaved stereo 16-bit PCM at [pcmSampleRate].
 abstract interface class AudioRepository {
   Future<Result<List<SynthInstrumentEntity>>> getInstruments(
     SynthSoundEnum sound,
@@ -13,9 +13,10 @@ abstract interface class AudioRepository {
 
   Future<Result<Int16List>> synthesize(SynthesizeParamsEntity params);
 
-  /// Streams render()'s frames to the speakers a little ahead of real time;
-  /// succeeds with the output latency.
+  /// Streams [PlaybackParamsEntity] frames to the speakers a little ahead of time.
+  ///
+  /// It succeeds with the output latency, as a [Duration].
   Future<Result<Duration>> play(PlaybackParamsEntity params);
 
-  void stop();
+  Future<Result<void>> stop();
 }

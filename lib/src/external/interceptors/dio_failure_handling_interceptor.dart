@@ -10,11 +10,10 @@ class DioFailureHandlingInterceptor extends Interceptor {
 
   final String baseUrl;
 
-  /// How long the server may take to answer.
+  /// The longest wait for an answer, unless [receiveTimeoutKey] overrides it.
   final Duration receiveTimeout;
 
-  /// `RequestOptions.extra` key: a [Duration] overriding [receiveTimeout]
-  /// for one request (e.g. a transcription that runs for an hour).
+  /// The [RequestOptions.extra] key of a [Duration] overriding [receiveTimeout] for one request.
   static const receiveTimeoutKey = 'receive_timeout';
 
   bool validateStatus(int? status) {

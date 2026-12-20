@@ -43,6 +43,9 @@ class PlayerBarComponent extends StatelessWidget {
     final length = player.length;
     final position = player.position;
     final failure = player.failure;
+    final hasSilentRecordings =
+        player.speed != 1 &&
+        player.tracks.any((track) => track.silencedAt(player.speed));
 
     return Padding(
       padding: const .fromLTRB(16, 8, 16, 8),
@@ -107,8 +110,7 @@ class PlayerBarComponent extends StatelessWidget {
                 ),
             ],
           ),
-          if (player.speed != 1 &&
-              player.tracks.any((t) => t.silencedAt(player.speed)))
+          if (hasSilentRecordings)
             Text(
               l10n.recordings_are_silent_at_x_bpm(timing.bpmAt(player.speed)),
               style: context.textTheme.bodySmall,

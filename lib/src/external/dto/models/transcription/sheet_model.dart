@@ -51,7 +51,7 @@ class SheetModel extends SheetEntity {
       engine: transcriptionEngineFromJson(json['engine']),
       separation: SeparationModeEnum.fromJson(
         json['separation'],
-        separated: json['separated'] as bool,
+        wasSeparated: json['separated'] as bool,
       ),
       detected: [
         for (final instrument
@@ -121,8 +121,8 @@ class SheetPartModel extends SheetPartEntity {
       program: json['program'] as int,
       percussion: json['percussion'] as bool? ?? false,
       playNotes: Float64List.fromList([
-        for (final note in play)
-          for (final value in note) (value as num).toDouble(),
+        for (final number in play.expand((note) => note))
+          (number as num).toDouble(),
       ]),
     );
   }

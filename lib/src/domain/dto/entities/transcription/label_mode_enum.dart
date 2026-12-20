@@ -1,12 +1,14 @@
 enum LabelModeEnum {
-  /// Every chosen instrument: notes that leaked in from another one get its
-  /// label and are dropped (unless this cut is the louder one at the pitch).
+  /// The cut is labelled with every chosen instrument, unlike [own].
+  ///
+  /// QUIRK: notes that leaked in from another instrument get its label and are
+  /// dropped, unless this cut is the louder one at that pitch.
   all,
 
   own,
 
   none;
 
-  static LabelModeEnum fromJson(Object? value) =>
-      LabelModeEnum.values.asNameMap()[value] ?? all;
+  static LabelModeEnum fromJson(Object? json) =>
+      LabelModeEnum.values.asNameMap()[json] ?? all;
 }

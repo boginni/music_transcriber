@@ -104,7 +104,9 @@ class LabController {
   Future<void> rename(String name) async {
     final openExperiment = _ready?.openExperiment;
 
-    if (openExperiment != null && name.trim().isNotEmpty) {
+    final hasName = name.trim().isNotEmpty;
+
+    if (openExperiment != null && hasName) {
       await _showExperiment(
         await repository.renameExperiment(openExperiment.id, name),
       );
@@ -129,10 +131,10 @@ class LabController {
 
   Future<void> addCuts(List<String> descriptions, {String? parent}) async {
     final openExperiment = _ready?.openExperiment;
-    final clean = [
-      for (final description in descriptions)
-        if (description.trim().isNotEmpty) description.trim(),
-    ];
+    final clean = descriptions
+        .map((description) => description.trim())
+        .where((description) => description.isNotEmpty)
+        .toList();
 
     if (openExperiment != null && clean.isNotEmpty) {
       await _showExperiment(
@@ -158,16 +160,22 @@ class LabController {
     }
   }
 
-  /// A cancelled run keeps what it finished, so the experiment is fetched
-  /// again whatever the outcome.
+  /// Runs the [LabExperimentEntity]'s pending cuts, then fetches it again.
+  ///
+  /// QUIRK: a cancelled run keeps what it finished, so it is fetched whatever the
+  /// outcome.
   Future<void> run() async {
     final state = _ready;
     final openExperiment = state?.openExperiment;
 
-    if (state == null ||
-        openExperiment == null ||
-        state.running ||
-        openExperiment.pending.isEmpty) {
+    if (state == null || openExperiment == null) {
+      return;
+    }
+
+    final isRunnable =
+        state.running == false && openExperiment.pending.isNotEmpty;
+
+    if (isRunnable == false) {
       return;
     }
 
@@ -176,7 +184,7 @@ class LabController {
 
     final result = await repository.run(openExperiment.id);
 
-    final cancelled = _ready?.cancelling ?? false;
+    final wasCancelled = _ready?.cancelling ?? false;
 
     _updateState((s) => s.copyWith(running: false, cancelling: false));
 
@@ -192,7 +200,7 @@ class LabController {
 
     await load();
 
-    if (result.isFailure && !cancelled) {
+    if (result.isFailure && wasCancelled == false) {
       _updateState((s) => s.copyWith(failure: () => result.failure));
 
       if (result.failure is! ServerBusyFailure) {
@@ -201,7 +209,7 @@ class LabController {
     }
   }
 
-  /// Cancels the GPU task that kept this run from starting.
+  /// Cancels the GPU task that kept this [run] from starting.
   Future<void> cancelRunning() async {
     if (_ready?.failure is! ServerBusyFailure) {
       return;
@@ -219,7 +227,13 @@ class LabController {
   Future<void> cancel() async {
     final state = _ready;
 
-    if (state == null || !state.running || state.cancelling) {
+    if (state == null) {
+      return;
+    }
+
+    final canCancel = state.running && state.cancelling == false;
+
+    if (canCancel == false) {
       return;
     }
 
@@ -237,7 +251,7 @@ class LabController {
     playerController.solo(id);
   }
 
-  void hearNext({bool back = false}) {
+  void hearNext({bool isBackwards = false}) {
     final state = _ready;
 
     if (state == null || state.openExperiment == null) {
@@ -247,7 +261,7 @@ class LabController {
     final ids = state.audibleIds;
     final i = ids.indexOf(state.heardId);
 
-    hear(ids[(i + (back ? -1 : 1)) % ids.length]);
+    hear(ids[(i + (isBackwards ? -1 : 1)) % ids.length]);
   }
 
   Future<void> rate(LabCutEntity cut, int rating) => _rateCut(
@@ -310,17 +324,17 @@ class LabController {
       return;
     }
 
+    final audibleCuts = experiment.cuts.where((cut) => cut.url != null);
     final ids = {
       LabStoreSuccessState.clipId,
-      for (final cut in experiment.cuts)
-        if (cut.url != null) cut.id,
+      for (final cut in audibleCuts) cut.id,
     };
 
-    final heardId =
-        state.openExperiment?.id != experiment.id ||
-            !ids.contains(state.heardId)
-        ? LabStoreSuccessState.clipId
-        : state.heardId;
+    final isSameExperiment = state.openExperiment?.id == experiment.id;
+    final isHeardCutKept = isSameExperiment && ids.contains(state.heardId);
+    final heardId = isHeardCutKept
+        ? state.heardId
+        : LabStoreSuccessState.clipId;
 
     store.state = state.copyWith(
       openExperiment: () => experiment,

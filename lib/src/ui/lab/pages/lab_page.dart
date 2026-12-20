@@ -103,7 +103,7 @@ class _LabPageState extends State<LabPage> {
   }
 
   Future<void> onDelete() async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_experiment,
       content: context.l10n.its_clip_cuts_ratings_and_notes_will_be_removed,
@@ -112,7 +112,7 @@ class _LabPageState extends State<LabPage> {
       confirmKey: const ValueKey('lab-delete-confirm'),
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       await controller.deleteOpen();
     }
   }
@@ -121,11 +121,12 @@ class _LabPageState extends State<LabPage> {
     const SingleActivator(LogicalKeyboardKey.space): player.togglePlay,
     const SingleActivator(LogicalKeyboardKey.arrowDown): controller.hearNext,
     const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
-        controller.hearNext(back: true),
+        controller.hearNext(isBackwards: true),
     const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
         player.skip(-playerSkip),
     const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
         player.skip(playerSkip),
+
     for (var i = 1; i <= 5; i++)
       SingleActivator(LogicalKeyboardKey(0x30 + i)): () =>
           controller.rateHeard(i),

@@ -38,8 +38,9 @@ class SheetEntity {
   final String musicXmlUrl;
   final ScoreEntity score;
 
-  /// The part of the recording transcribed (null: all of it). Every time in
-  /// the sheet and its audio starts at the clip's start.
+  /// The [ClipEntity] transcribed, or null for the whole recording.
+  ///
+  /// Every time in the sheet and its audio starts at its [ClipEntity.start].
   final ClipEntity? clip;
 
   const SheetEntity({
@@ -81,11 +82,16 @@ class SheetPartEntity {
 
   final int program;
 
-  /// Drums: playNotes are General MIDI drum keys and program is a kit.
+  /// Whether the part is drums, with [playNotes] as General MIDI drum keys.
+  ///
+  /// The [program] is then a kit.
   final bool percussion;
 
-  /// What it sounds like, flat: start_s, end_s, midi, start_s, ...
-  /// Empty when it is not on the sheet.
+  /// The [SheetPartEntity]'s notes as heard, flat, empty when off the sheet.
+  ///
+  /// ```
+  /// [start_s, end_s, midi, start_s, end_s, midi, ...]
+  /// ```
   final Float64List playNotes;
 
   const SheetPartEntity({

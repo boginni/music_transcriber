@@ -102,9 +102,9 @@ void main() {
       await controller.init();
 
       controller
-        ..setPart('piano', selected: false)
-        ..setPart('vocals', selected: true)
-        ..setPart('piano', selected: true)
+        ..setPart('piano', isSelected: false)
+        ..setPart('vocals', isSelected: true)
+        ..setPart('piano', isSelected: true)
         ..setSimplify(false);
       expect(ready().changed, isTrue);
       await controller.rescore();
@@ -152,7 +152,7 @@ void main() {
       await controller.init();
 
       await controller.setSource('bass', TrackSourceEnum.off);
-      controller.setShown('piano', shown: false);
+      controller.setShown('piano', isShown: false);
 
       final view = controller.viewStore.state;
       expect(view.mutedParts, {'bass'});
@@ -327,7 +327,7 @@ void main() {
       controller
         ..setNoteNames(true)
         ..setNaming(NoteNamingEnum.solfege)
-        ..setShown(partId, shown: false)
+        ..setShown(partId, isShown: false)
         ..zoomIn();
 
       final score = controller.scoreController.store;

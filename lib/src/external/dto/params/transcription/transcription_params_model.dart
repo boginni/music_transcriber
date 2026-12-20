@@ -33,6 +33,10 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
   );
 
   Map<String, dynamic> toJson() {
+    final narrowedLabels = labels.entries.where(
+      (label) => label.value != LabelModeEnum.all,
+    );
+
     return {
       'engine': engine.name,
       'separation': separation.name,
@@ -44,8 +48,8 @@ class TranscriptionOptionsModel extends TranscriptionOptionsEntity {
       if (separation == SeparationModeEnum.instruments) ...{
         'isolator': isolator.name,
         'labels': [
-          for (final MapEntry(:key, :value) in labels.entries)
-            if (value != LabelModeEnum.all) '$key:${value.name}',
+          for (final label in narrowedLabels)
+            '${label.key}:${label.value.name}',
         ].join(','),
         if (parts.isNotEmpty)
           'parts': jsonEncode([

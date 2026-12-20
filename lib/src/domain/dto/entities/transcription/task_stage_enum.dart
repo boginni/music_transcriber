@@ -9,9 +9,9 @@ enum TaskStageEnum {
   sheet,
   unknown;
 
-  static TaskStageEnum fromJson(Object? value) =>
+  static TaskStageEnum fromJson(Object? json) =>
       TaskStageEnum.values.firstWhere(
-        (s) => s.name == value,
+        (s) => s.name == json,
         orElse: () => TaskStageEnum.unknown,
       );
 }

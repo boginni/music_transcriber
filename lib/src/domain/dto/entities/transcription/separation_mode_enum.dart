@@ -5,11 +5,13 @@ enum SeparationModeEnum {
 
   instruments;
 
-  /// Parses the server's value; jobs saved before it existed only say whether
-  /// they were separated.
-  static SeparationModeEnum fromJson(Object? value, {required bool separated}) {
-    final named = SeparationModeEnum.values.asNameMap()[value];
+  /// Parses the server's [json], or [wasSeparated] for jobs saved before it existed.
+  static SeparationModeEnum fromJson(
+    Object? json, {
+    required bool wasSeparated,
+  }) {
+    final named = SeparationModeEnum.values.asNameMap()[json];
 
-    return named ?? (separated ? stems : none);
+    return named ?? (wasSeparated ? stems : none);
   }
 }

@@ -86,7 +86,7 @@ class SheetViewBarComponent extends StatelessWidget {
             selected: {state.horizontal},
             onSelectionChanged: (s) => onHorizontal(s.first),
           ),
-          if (!state.horizontal)
+          if (state.horizontal == false)
             SheetWidthField(width: state.width, onWidth: onWidth),
           const SizedBox(width: 8),
           IconButton(

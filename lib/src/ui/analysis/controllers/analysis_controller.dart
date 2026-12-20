@@ -108,12 +108,13 @@ class AnalysisController {
       ),
     );
 
-    final cancelled = switch (store.state) {
-      AnalysisStoreDetectingState(:final cancelling) => cancelling,
+    final wasCancelled = switch (store.state) {
+      AnalysisStoreDetectingState(cancelling: final isCancelling) =>
+        isCancelling,
       _ => false,
     };
 
-    if (result.isFailure && cancelled) {
+    if (result.isFailure && wasCancelled) {
       store.state = setup;
       return null;
     }

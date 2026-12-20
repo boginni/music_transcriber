@@ -21,6 +21,7 @@ class LabMetricsWidget extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
+    final closestDescription = metrics.closestDescription;
     final names = [
       l10n.low,
       l10n.body,
@@ -37,6 +38,7 @@ class LabMetricsWidget extends StatelessWidget {
           l10n.x_db_vs_the_clip(metrics.levelDb.toStringAsFixed(1)),
           style: small,
         ),
+
         for (var i = 0; i < metrics.bands.length; i++)
           Tooltip(
             message: l10n.share_of_the_clips_energy_in_this_band,
@@ -57,7 +59,8 @@ class LabMetricsWidget extends StatelessWidget {
               ],
             ),
           ),
-        if (metrics.closestDescription case final closestDescription?)
+
+        if (closestDescription != null)
           Tooltip(
             message: l10n.the_most_similar_other_cut,
             child: Text(

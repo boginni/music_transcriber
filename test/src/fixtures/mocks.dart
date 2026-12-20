@@ -77,20 +77,19 @@ MockAudioRepository silentAudio() {
   when(
     () => audio.play(any()),
   ).thenAnswer((_) async => const Result.success(Duration.zero));
+  when(audio.stop).thenAnswer((_) async => const Result.success(null));
   return audio;
 }
 
 MockServerProcessRepository quietServerProcess() {
   final process = MockServerProcessRepository();
-  when(() => process.watch(any())).thenReturn(null);
-  when(process.stopWatching).thenReturn(null);
+  when(process.watch).thenAnswer((_) => const Stream.empty());
   return process;
 }
 
 MockServerRepository quietServer() {
   final server = MockServerRepository();
-  when(() => server.watchStatus(any())).thenReturn(null);
-  when(server.stopWatchingStatus).thenReturn(null);
+  when(server.watchStatus).thenAnswer((_) => const Stream.empty());
   when(server.cancelTask).thenAnswer((_) async => const Result.success(null));
   when(
     server.unloadModels,

@@ -93,18 +93,18 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
   final SeparationModeEnum separation;
   final Set<String> chosen;
 
-  /// Every instrument MuScriptor knows (and drums): what an own part can be
-  /// transcribed as.
+  /// The instruments MuScriptor knows, and drums, that an [own] part can be.
   final List<InstrumentHintEntity> presets;
 
-  /// Parts described by the user, isolated beside the chosen ones.
+  /// The parts the user described, isolated beside the [chosen] ones.
   final List<PartRequestEntity> own;
   final String? draftLabel;
 
   bool get isolating => separation == SeparationModeEnum.instruments;
 
-  /// Drums are isolated for playback only, so they matter only when
-  /// isolating.
+  /// The instruments sent, [chosen] ones with drums only when [isolating].
+  ///
+  /// QUIRK: drums are isolated for playback only.
   Set<String> get sent =>
       isolating ? chosen : chosen.where((id) => id != 'drums').toSet();
 
@@ -113,16 +113,13 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
   bool get canContinue =>
       !isolating || chosen.any((id) => id != 'drums') || own.isNotEmpty;
 
-  List<InstrumentHintEntity> get labels => [
-    for (final part in presets)
-      if (part.id != 'drums') part,
-  ];
+  List<InstrumentHintEntity> get labels =>
+      presets.where((part) => part.id != 'drums').toList();
 
   List<String> get sentInDetectionOrder {
     final detected = [
-      for (final i in detection.instruments)
-        if (sent.contains(i.id)) i.id,
-    ];
+      for (final instrument in detection.instruments) instrument.id,
+    ].where(sent.contains).toList();
 
     return [
       ...detected,
@@ -134,19 +131,20 @@ class InstrumentsStoreSuccessState extends InstrumentsStoreState {
   List<DetectedInstrumentEntity> listedFor(String filter) {
     final query = filter.trim().toLowerCase();
 
-    return [
-      for (final i in detection.instruments)
-        if (query.isEmpty ||
-            chosen.contains(i.id) ||
-            i.name.toLowerCase().contains(query))
-          i,
-    ];
+    bool isListed(DetectedInstrumentEntity instrument) {
+      final isChosen = chosen.contains(instrument.id);
+      final matchesQuery = instrument.name.toLowerCase().contains(query);
+
+      return query.isEmpty || isChosen || matchesQuery;
+    }
+
+    return detection.instruments.where(isListed).toList();
   }
 
   Duration get estimate => detection.estimate.forMode(separation, {
     ...sent,
     for (final part in sentOwn) part.id,
-  }, fast: false);
+  }, isFast: false);
 
   InstrumentsStoreSuccessState copyWith({
     SeparationModeEnum? separation,

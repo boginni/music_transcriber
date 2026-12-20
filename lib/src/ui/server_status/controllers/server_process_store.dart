@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+
+import '../../../domain/dto/entities/transcription/server_process_entity.dart';
 
 class ServerProcessStore extends ChangeNotifier
     implements ValueListenable<ServerProcessStoreState> {
   ServerProcessStoreState _state = ServerProcessStoreState.initial();
+
+  StreamSubscription<ServerProcessEntity>? subscription;
 
   ServerProcessStoreState get state => _state;
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../domain/repositories/server_repository.dart';
@@ -10,13 +12,18 @@ class ServerStatusController {
   const ServerStatusController(this.repository, {required this.store});
 
   void connect() {
-    repository.watchStatus((status) => store.status = status);
+    disconnect();
+    store.subscription = repository.watchStatus().listen(
+      (status) => store.status = status,
+    );
   }
 
-  void disconnect() => repository.stopWatchingStatus();
+  void disconnect() {
+    unawaited(store.subscription?.cancel());
+    store.subscription = null;
+  }
 
-  /// A failure (e.g. the GPU is busy) just leaves the models loaded, which
-  /// the live status shows.
+  /// Frees the GPU; on failure the models stay, as [ServerStatusStore] shows.
   Future<void> freeGpu() async {
     final unloadResult = await repository.unloadModels();
 

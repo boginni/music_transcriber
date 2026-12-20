@@ -24,16 +24,17 @@ class InstrumentsRouteConfig extends AppRouteConfig {
   AppRoute getRouteFromParams(Map<String, String> params) {
     final start = int.tryParse(params['start'] ?? '');
     final end = int.tryParse(params['end'] ?? '');
+    final isValidRange = start != null && end != null && end > start;
     final analysisId = params['analysis'];
 
     return InstrumentsRoute(
       projectId: params['projectId'],
-      range: start == null || end == null || end <= start
-          ? null
-          : ClipEntity(
+      range: isValidRange
+          ? ClipEntity(
               start: Duration(milliseconds: start),
               end: Duration(milliseconds: end),
-            ),
+            )
+          : null,
       analysisId: analysisId == null || analysisId.isEmpty ? null : analysisId,
     );
   }
@@ -57,10 +58,8 @@ class InstrumentsRoute extends AppRoute {
   String toPath() => Uri(
     path: '/projects/$projectId/${InstrumentsRouteConfig.basePath}',
     queryParameters: {
-      if (range case final range?) ...{
-        'start': '${range.start.inMilliseconds}',
-        'end': '${range.end.inMilliseconds}',
-      },
+      'start': ?range?.start.inMilliseconds.toString(),
+      'end': ?range?.end.inMilliseconds.toString(),
       'analysis': ?analysisId,
     },
   ).toString();

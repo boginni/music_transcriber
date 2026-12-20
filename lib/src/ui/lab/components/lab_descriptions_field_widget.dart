@@ -23,11 +23,11 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
         .where((l) => l.isNotEmpty)
         .toList();
 
-    controller.text = [
-      ...have,
-      for (final description in preset.descriptions)
-        if (!have.contains(description)) description,
-    ].join('\n');
+    final missingDescriptions = preset.descriptions.where(
+      (description) => have.contains(description) == false,
+    );
+
+    controller.text = [...have, ...missingDescriptions].join('\n');
   }
 
   @override
@@ -44,6 +44,7 @@ class LabDescriptionsFieldWidget extends StatelessWidget {
           crossAxisAlignment: .center,
           children: [
             Text(l10n.add),
+
             for (final preset in LabPresetEnum.values)
               ActionChip(
                 key: ValueKey('preset-${preset.name}'),

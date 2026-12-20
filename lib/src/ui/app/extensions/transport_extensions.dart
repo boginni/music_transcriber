@@ -11,7 +11,7 @@ extension TransportExtensions on BuildContext {
     stop: l10n.stop,
   );
 
-  /// Seconds back and forward, for recordings without a beat grid.
+  /// Returns [TransportJumpsRecord] jumps in seconds, for recordings without a beat grid.
   TransportJumpsRecord jumpsBySeconds(
     Duration jump,
     ValueChanged<Duration> onSkip,

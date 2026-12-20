@@ -1,15 +1,16 @@
-import 'dart:io';
-
 import 'package:feature_file_picker/feature_file_picker.dart'
     hide PickedFileEntity;
+import 'package:feature_url_opener/feature_url_opener.dart';
 import 'package:flutter/services.dart';
 
 import '../../domain/dto/entities/picked_file_entity.dart';
+import '../../domain/failures/nothing_opens_url_failure.dart';
 
 class DeviceRuntimeDatasource {
-  const DeviceRuntimeDatasource(this.picker);
+  const DeviceRuntimeDatasource(this.picker, this.urlOpener);
 
   final FilePicker picker;
+  final UrlOpener urlOpener;
 
   Future<void> copyToClipboard(String text) async {
     await Clipboard.setData(
@@ -18,9 +19,9 @@ class DeviceRuntimeDatasource {
   }
 
   Future<String?> getClipboardData() async {
-    final data = await Clipboard.getData('text/plain');
+    final clipboard = await Clipboard.getData('text/plain');
 
-    return data?.text;
+    return clipboard?.text;
   }
 
   Future<PickedFileEntity?> pickFile({
@@ -41,12 +42,10 @@ class DeviceRuntimeDatasource {
   }
 
   Future<void> openExternally(String url) async {
-    final opener = Platform.isMacOS
-        ? 'open'
-        : Platform.isWindows
-        ? 'explorer'
-        : 'xdg-open';
+    final hasOpened = await urlOpener.open(Uri.parse(url));
 
-    await Process.run(opener, [url]);
+    if (hasOpened == false) {
+      throw NothingOpensUrlFailure(url, StackTrace.current);
+    }
   }
 }

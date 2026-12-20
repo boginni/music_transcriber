@@ -58,8 +58,10 @@ sealed class PlayerStoreState {
 
   int get positionFrame;
 
-  /// Positions and lengths are in the song's own time; frames are in played
-  /// audio, which runs at speed times the song's tempo.
+  /// The rate played audio runs at against the song's tempo, see [frameAt].
+  ///
+  /// QUIRK: positions and lengths are in the song's own time; frames are in
+  /// played audio.
   double get speed;
 
   Duration get outputLatency;
@@ -68,8 +70,9 @@ sealed class PlayerStoreState {
 
   int get lengthFrames;
 
-  /// What is coming out of the speakers now, behind what was written by the
-  /// output latency: for visuals that must match what is heard.
+  /// The second coming out of the speakers now, [outputLatency] behind.
+  ///
+  /// Visuals that must match what is heard use it, not [positionFrame].
   double get audibleSeconds {
     final seconds = positionFrame / rate;
     final latency = outputLatency.inMicroseconds / 1e6;

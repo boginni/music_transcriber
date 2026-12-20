@@ -54,7 +54,10 @@ class TranscriptionSetupController {
     final range = this.range;
     final separation = this.separation;
 
-    if (projectId == null || range == null || separation == null) {
+    final isMissingParams =
+        projectId == null || range == null || separation == null;
+
+    if (isMissingParams) {
       store.state = TranscriptionSetupStoreState.failure(
         const InvalidRouteParamsFailure(),
       );
@@ -82,10 +85,9 @@ class TranscriptionSetupController {
       range: range,
       separation: separation,
       analysisId: analysisId,
-      ownParts: [
-        for (final part in ownParts)
-          if (instrumentIds.contains(part.id)) part,
-      ],
+      ownParts: ownParts
+          .where((part) => instrumentIds.contains(part.id))
+          .toList(),
       instruments: [
         for (final id in instrumentIds)
           DetectedInstrumentEntity(
@@ -118,7 +120,8 @@ class TranscriptionSetupController {
       }
 
       return Result.success({
-        for (final i in analysisResult.success.instruments) i.id: i.name,
+        for (final instrument in analysisResult.success.instruments)
+          instrument.id: instrument.name,
       });
     }
 
@@ -140,7 +143,7 @@ class TranscriptionSetupController {
     _updateSetup((s) => s.copyWith(engine: engine, muscriptor: size));
   }
 
-  void setFast(bool fast) => _updateSetup((s) => s.copyWith(fast: fast));
+  void setFast(bool isFast) => _updateSetup((s) => s.copyWith(fast: isFast));
 
   void setIsolator(ModelSizeEnum isolator) {
     _updateSetup((s) => s.copyWith(isolator: isolator));
@@ -196,12 +199,15 @@ class TranscriptionSetupController {
       ),
     );
 
-    final cancelled = switch (store.state) {
-      TranscriptionSetupStoreTranscribingState(:final cancelling) => cancelling,
+    final wasCancelled = switch (store.state) {
+      TranscriptionSetupStoreTranscribingState(
+        cancelling: final isCancelling,
+      ) =>
+        isCancelling,
       _ => false,
     };
 
-    if (result.isFailure && cancelled) {
+    if (result.isFailure && wasCancelled) {
       store.state = setup;
       return null;
     }

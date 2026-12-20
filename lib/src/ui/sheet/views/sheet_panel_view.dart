@@ -47,7 +47,7 @@ class SheetPanelView extends StatelessWidget {
             ).parts,
             onHideMuted: controller.setHideMuted,
             onHideDisabled: controller.setHideDisabled,
-            onShow: (id, shown) => controller.setShown(id, shown: shown),
+            onShow: (id, isShown) => controller.setShown(id, isShown: isShown),
             onSource: controller.setSource,
             onVolume: player.setVolume,
             onInstrument: controller.setInstrument,
@@ -61,8 +61,8 @@ class SheetPanelView extends StatelessWidget {
         children: [
           SheetPartsComponent(
             state: ready,
-            onPart: (id, selected) =>
-                controller.setPart(id, selected: selected),
+            onPart: (id, isSelected) =>
+                controller.setPart(id, isSelected: isSelected),
             onSimplify: controller.setSimplify,
             onApply: controller.rescore,
           ),
@@ -74,7 +74,8 @@ class SheetPanelView extends StatelessWidget {
               steps: ready.steps,
               enabled: true,
               settingValue: controller.store.stepSetting,
-              onStep: (id, value) => controller.runStep(id, value: value),
+              onStep: (id, settingValue) =>
+                  controller.runStep(id, settingValue: settingValue),
               onRestore: controller.restoreVersion,
               onUndo: controller.undo,
             ),

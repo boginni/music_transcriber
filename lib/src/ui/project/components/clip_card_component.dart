@@ -48,7 +48,7 @@ class ClipCardComponent extends StatelessWidget {
   }
 
   Future<void> _deleteClip(BuildContext context, int analyses, int jobs) async {
-    final confirmed = await ConfirmDialog.show(
+    final isConfirmed = await ConfirmDialog.show(
       context,
       title: context.l10n.delete_this_clip,
       content: context.l10n
@@ -60,7 +60,7 @@ class ClipCardComponent extends StatelessWidget {
       cancelLabel: context.l10n.cancel,
     );
 
-    if (confirmed) {
+    if (isConfirmed) {
       actions.onDeleteClip(clip);
     }
   }
@@ -70,11 +70,8 @@ class ClipCardComponent extends StatelessWidget {
     final l10n = context.l10n;
     final analyses = project.analysesOf(clip.id);
     final jobs = project.transcriptionsOf(clip.id);
-    final title = clip.name.isNotEmpty
-        ? clip.name
-        : _whole
-        ? l10n.whole_recording
-        : _rangeText(context);
+    final unnamedTitle = _whole ? l10n.whole_recording : _rangeText(context);
+    final title = clip.name.isNotEmpty ? clip.name : unnamedTitle;
 
     return Card.outlined(
       margin: const .only(bottom: 12),
@@ -113,11 +110,13 @@ class ClipCardComponent extends StatelessWidget {
                 ],
               ),
             ),
+
             for (final analysis in analyses)
               Padding(
                 padding: const .only(left: 32),
                 child: AnalysisTile(analysis: analysis, actions: actions),
               ),
+
             for (final job in jobs)
               Padding(
                 padding: const .only(left: 32),

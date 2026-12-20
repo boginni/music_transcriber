@@ -3,7 +3,7 @@ enum ModelSizeEnum {
   base,
   small;
 
-  static ModelSizeEnum? fromJson(Object? value) => switch (value) {
+  static ModelSizeEnum? fromJson(Object? json) => switch (json) {
     'large' => large,
     'base' => base,
     'small' => small,

@@ -48,7 +48,7 @@ class LabCutCardComponent extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = context.colorScheme;
-    final done = cut.status == LabCutStatusEnum.done;
+    final isDone = cut.status == LabCutStatusEnum.done;
     final card = AnimatedContainer(
       duration: const Duration(milliseconds: 150),
       decoration: BoxDecoration(
@@ -68,7 +68,7 @@ class LabCutCardComponent extends StatelessWidget {
             key: ValueKey('hear-${cut.id}'),
             isSelected: heard,
             tooltip: l10n.hear_this_one,
-            onPressed: done ? onHear : null,
+            onPressed: isDone ? onHear : null,
             icon: const Icon(Icons.headphones_outlined),
             selectedIcon: const Icon(Icons.headphones),
           ),
@@ -90,8 +90,8 @@ class LabCutCardComponent extends StatelessWidget {
                         style: context.textTheme.titleMedium,
                       ),
                     ),
-                    if (done) LabStarsWidget(cut: cut, onRate: onRate),
-                    if (done)
+                    if (isDone) LabStarsWidget(cut: cut, onRate: onRate),
+                    if (isDone)
                       LabDeriveMenuWidget(
                         key: ValueKey('derive-${cut.id}'),
                         enabled: enabled,
@@ -126,7 +126,7 @@ class LabCutCardComponent extends StatelessWidget {
                   ),
                   LabCutStatusEnum.done => LabMetricsWidget(cut: cut),
                 },
-                if (done)
+                if (isDone)
                   LabNotesField(
                     key: ValueKey('notes-${cut.id}'),
                     notes: notes,

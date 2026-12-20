@@ -5,6 +5,7 @@ import '../../domain/dto/entities/transcription/server_process_entity.dart';
 import '../../domain/dto/entities/transcription/server_process_phase_enum.dart';
 import '../stores/running_server_store.dart';
 
+const _keptLogLines = 40;
 const _readyLine = 'Application startup complete';
 const _stopTimeout = Duration(seconds: 8);
 
@@ -24,9 +25,11 @@ class ServerProcessDatasource {
       return;
     }
 
-    store.clearLog();
-    store.current = const ServerProcessEntity(
-      phase: ServerProcessPhaseEnum.starting,
+    store.log.clear();
+    _publishProcess(
+      const ServerProcessEntity(
+        phase: ServerProcessPhaseEnum.starting,
+      ),
     );
 
     final Process process;
@@ -34,8 +37,10 @@ class ServerProcessDatasource {
     try {
       process = await _launchServer();
     } catch (_) {
-      store.current = const ServerProcessEntity(
-        phase: ServerProcessPhaseEnum.stopped,
+      _publishProcess(
+        const ServerProcessEntity(
+          phase: ServerProcessPhaseEnum.stopped,
+        ),
       );
       rethrow;
     }
@@ -59,9 +64,11 @@ class ServerProcessDatasource {
       return;
     }
 
-    store.stopping = true;
-    store.current = const ServerProcessEntity(
-      phase: ServerProcessPhaseEnum.stopping,
+    store.isStopping = true;
+    _publishProcess(
+      const ServerProcessEntity(
+        phase: ServerProcessPhaseEnum.stopping,
+      ),
     );
     await _signalGroup(process, 'TERM');
     await process.exitCode.timeout(
@@ -74,8 +81,7 @@ class ServerProcessDatasource {
     );
   }
 
-  /// `setsid` gives uv and uvicorn their own process group, so stopping
-  /// reaches all of them.
+  /// QUIRK: `setsid` groups uv and uvicorn, so stopping reaches both.
   Future<Process> _launchServer() {
     final uri = Uri.parse(url);
 
@@ -102,13 +108,26 @@ class ServerProcessDatasource {
   Future<void> _signalGroup(Process process, String signal) =>
       Process.run('kill', ['-$signal', '--', '-${process.pid}']);
 
-  void _onLine(String line) {
-    store.addLogLine(line);
+  void _publishProcess(ServerProcessEntity process) {
+    store.current = process;
+    store.changes.add(process);
+  }
 
-    if (line.contains(_readyLine) &&
-        store.current.phase == ServerProcessPhaseEnum.starting) {
-      store.current = const ServerProcessEntity(
-        phase: ServerProcessPhaseEnum.running,
+  void _onLine(String line) {
+    store.log.add(line);
+
+    if (store.log.length > _keptLogLines) {
+      store.log.removeAt(0);
+    }
+
+    final isReady = line.contains(_readyLine);
+    final isStarting = store.current.phase == ServerProcessPhaseEnum.starting;
+
+    if (isReady && isStarting) {
+      _publishProcess(
+        const ServerProcessEntity(
+          phase: ServerProcessPhaseEnum.running,
+        ),
       );
     }
   }
@@ -120,15 +139,17 @@ class ServerProcessDatasource {
 
     store.process = null;
 
-    final expected = store.stopping;
+    final wasExpected = store.isStopping;
 
-    store.stopping = false;
-    store.current = expected
-        ? const ServerProcessEntity(phase: ServerProcessPhaseEnum.stopped)
-        : ServerProcessEntity(
-            phase: ServerProcessPhaseEnum.exited,
-            exitCode: code,
-            log: store.log,
-          );
+    store.isStopping = false;
+    _publishProcess(
+      wasExpected
+          ? const ServerProcessEntity(phase: ServerProcessPhaseEnum.stopped)
+          : ServerProcessEntity(
+              phase: ServerProcessPhaseEnum.exited,
+              exitCode: code,
+              log: List.unmodifiable(store.log),
+            ),
+    );
   }
 }

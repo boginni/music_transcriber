@@ -1,10 +1,12 @@
 class RecordingEntity {
-  /// The server's draft id; it becomes the job's id once transcribed.
+  /// QUIRK: the server's draft id becomes the job's id once transcribed.
   final String id;
   final String title;
   final Duration duration;
 
-  /// The waveform: loudest sample per slice, 0..1, evenly over duration.
+  /// The waveform of [RecordingEntity]: loudest sample per slice, 0 to 1.
+  ///
+  /// The slices spread evenly over [duration].
   final List<double> peaks;
 
   final String url;

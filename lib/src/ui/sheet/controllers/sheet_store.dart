@@ -90,9 +90,8 @@ class SheetStoreReadyState extends SheetStoreSuccessState {
   bool get canRescore => changed && selection.isNotEmpty;
 
   List<String> get orderedSelection => [
-    for (final part in sheet.parts)
-      if (selection.contains(part.id)) part.id,
-  ];
+    for (final part in sheet.parts) part.id,
+  ].where(selection.contains).toList();
 
   SheetStoreReadyState copyWith({Set<String>? selection, bool? simplify}) {
     return SheetStoreReadyState(
@@ -104,7 +103,7 @@ class SheetStoreReadyState extends SheetStoreSuccessState {
   }
 }
 
-/// Another GPU task was running, so the server refused this one.
+/// The [SheetStoreReadyState] the server refused while another GPU task ran.
 class SheetStoreBusyState extends SheetStoreSuccessState {
   const SheetStoreBusyState(
     this.ready, {

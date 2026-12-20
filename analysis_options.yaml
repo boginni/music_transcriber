@@ -40,6 +40,20 @@ plugins:
       class_says_what: true
       avoid_static_classes: true
       records_in_records_folder: true
+      repository_takes_no_functions: true
+      data_store_holds_state: true
+      factory_without_io: true
+      repository_methods_return_future: true
+      avoid_dart_io: true
+      avoid_nested_ternary: true
+      plain_collection_elements: true
+      avoid_map_entry_pattern: true
+      blank_line_around_collection_for: true
+      doc_comment_shape: true
+      max_two_plain_checks: true
+      avoid_negated_if: true
+      avoid_if_wrapping_if: true
+      assets_in_assets_package: true
 
 analyzer:
   errors:

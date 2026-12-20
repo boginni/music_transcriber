@@ -39,7 +39,8 @@ class GpuStatusWidget extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final full = gpu.memoryFraction > 0.9;
+    final isAlmostFull = gpu.memoryFraction > 0.9;
+    final isIdle = gpu.models.isNotEmpty && status?.task == null;
 
     return Tooltip(
       message: l10n.x_y_of_z_gb_in_use(
@@ -61,7 +62,7 @@ class GpuStatusWidget extends StatelessWidget {
               value: gpu.memoryFraction,
               minHeight: 6,
               borderRadius: BorderRadius.circular(3),
-              color: full ? context.colorScheme.error : null,
+              color: isAlmostFull ? context.colorScheme.error : null,
             ),
           ),
           Text(
@@ -79,7 +80,7 @@ class GpuStatusWidget extends StatelessWidget {
               style: context.textTheme.bodySmall,
             ),
           ),
-          if (onFree != null && gpu.models.isNotEmpty && status?.task == null)
+          if (onFree != null && isIdle)
             IconButton(
               tooltip:
                   '${l10n.free_gpu_memory}: ${l10n.unload_the_ai_models_now}',

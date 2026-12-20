@@ -111,11 +111,15 @@ class LabStoreSuccessState extends LabStoreState {
   LabCutEntity? get heardCut =>
       openExperiment?.cuts.where((c) => c.id == heardId).firstOrNull;
 
-  List<String> get audibleIds => [
-    clipId,
-    for (final branch in openExperiment?.tree ?? const <LabCutBranchEntity>[])
-      if (branch.cut.url != null) branch.cut.id,
-  ];
+  List<String> get audibleIds {
+    final branches = openExperiment?.tree ?? const <LabCutBranchEntity>[];
+    final audibleBranches = branches.where((branch) => branch.cut.url != null);
+
+    return [
+      clipId,
+      for (final branch in audibleBranches) branch.cut.id,
+    ];
+  }
 
   LabStoreSuccessState copyWith({
     List<LabExperimentSummaryEntity>? experiments,

@@ -3,7 +3,7 @@ enum LabCutStatusEnum {
   done,
   failed;
 
-  static LabCutStatusEnum fromJson(Object? value) => switch (value) {
+  static LabCutStatusEnum fromJson(Object? json) => switch (json) {
     'done' => done,
     'failed' => failed,
     _ => pending,
