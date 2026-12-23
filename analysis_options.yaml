@@ -4,7 +4,7 @@ formatter:
 
 plugins:
   architecture_lints:
-    path: ../feature_support_lib/packages/architecture_lints
+    path: ../support_lib/packages/architecture_lints
     diagnostics:
       avoid_static_values: true
       avoid_mutable_fields: true

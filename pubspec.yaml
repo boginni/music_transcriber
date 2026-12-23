@@ -17,7 +17,7 @@ dependencies:
   intl: any
 
   custom_go_router:
-    path: ../feature_support_lib/packages/custom_go_router
+    path: ../support_lib/packages/custom_go_router
 
   app_assets:
     path: packages/app_assets
@@ -26,7 +26,7 @@ dependencies:
     path: packages/app_l10n
 
   error_handler_with_result:
-    path: ../feature_support_lib/packages/error_handler_with_result
+    path: ../support_lib/packages/error_handler_with_result
 
   app_design_system:
     path: packages/app_design_system
@@ -44,13 +44,13 @@ dependencies:
     path: ../music_lib/packages/media_file_picker
 
   feature_file_picker:
-    path: ../feature_support_lib/packages/feature_file_picker
+    path: ../support_lib/packages/feature_file_picker
 
   feature_custom_file_picker:
-    path: ../feature_support_lib/packages/feature_custom_file_picker
+    path: ../support_lib/packages/feature_custom_file_picker
 
   feature_url_opener:
-    path: ../feature_support_lib/packages/feature_url_opener
+    path: ../support_lib/packages/feature_url_opener
 
   flutter_soloud: ^5.1.6
   cupertino_icons: ^1.0.8

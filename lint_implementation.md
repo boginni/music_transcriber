@@ -1,8 +1,8 @@
 # architecture_lints: bringing in the new rules
 
-Date: 2026-12-20. Lints from `../feature_support_lib/packages/architecture_lints`, as of
+Date: 2026-12-20. Lints from `../support_lib/packages/architecture_lints`, as of
 commit `8f8b434` plus the uncommitted changes in that repo at the time. Other sessions were
-editing `feature_support_lib` and `music_lib` while this ran, so results may move.
+editing `support_lib` and `music_lib` while this ran, so results may move.
 
 ## Result
 

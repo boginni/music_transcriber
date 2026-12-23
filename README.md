@@ -68,8 +68,8 @@ license yourself before redistributing anything.
    slow.
 
 2. Start the app, in another terminal. It needs the shared `music_lib` and
-   `feature_support_lib` repos cloned next to this one (`../music_lib`,
-   `../feature_support_lib`):
+   `support_lib` repos cloned next to this one (`../music_lib`,
+   `../support_lib`):
 
    ```bash
    flutter pub get

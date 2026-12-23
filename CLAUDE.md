@@ -60,7 +60,7 @@ Each package is built to be **exported to another project as is**.
 | `app_assets` | Images, fonts and other assets | — |
 | `app_design_system` | Design-system widgets | `app_assets` |
 
-`error_handler_with_result` (`Result<T>`, the `Failure` hierarchy) and `custom_go_router` (typed routes over `go_router`) come from `../feature_support_lib/packages/`, by path, shared with other projects. Don't change them from here: that repository has its own `CLAUDE.md`.
+`error_handler_with_result` (`Result<T>`, the `Failure` hierarchy) and `custom_go_router` (typed routes over `go_router`) come from `../support_lib/packages/`, by path, shared with other projects. Don't change them from here: that repository has its own `CLAUDE.md`.
 
 - A package never imports the app (`package:music_transcriber/...`) or another package's `lib/src`. Edges only along the table; keep the graph shallow and acyclic and justify new edges.
 - Each package is complete: own `pubspec.yaml` (`resolution: workspace`), `README.md`, `CHANGELOG.md`, barrel file `lib/<package>.dart`, and code generation run from inside it. Several packages still lack a `CHANGELOG.md`; add one when touching them.
@@ -76,7 +76,7 @@ Each package is built to be **exported to another project as is**.
 ### Shared library (`../music_lib`)
 
 `sheet_music` (the score model, engraving and `ScoreView`) and `music_synth` (SoundFont and simple synths, the instrument list, `MixTrackEntity` and `mixPcm`, the mixer widgets, `PcmPlayer`) live in `../music_lib`, a separate repo shared with `vaibe_piano` and `violin_app`, and are path dependencies here. The app supplies the SoundFont (`app_assets`) to `SoundFontSynth`. `media_playback_components` (`TransportWidget`, `WaveformPainter`, the preview player) and `media_file_picker` come from there too.
-- The audio file dialog is `CustomFilePicker` from `../feature_support_lib`, with a play button under each recording (`MediaFilePickerPlugin`). `.m4a` files can be picked but not previewed: SoLoud doesn't decode them.
+- The audio file dialog is `CustomFilePicker` from `../support_lib`, with a play button under each recording (`MediaFilePickerPlugin`). `.m4a` files can be picked but not previewed: SoLoud doesn't decode them.
 - **Change it there, never by copying it into this repo.** Follow `../music_lib/CLAUDE.md`; it says how to check the other apps after an API change.
 - Music code that another app will use (note naming next) moves there when a second app needs it. Suggest it; don't move it unasked.
 
@@ -149,7 +149,7 @@ Layers, outside in; each calls only the ones below it (`server/README.md` has th
 
 - Follow `analysis_options.yaml` (relative imports, single quotes, trailing commas, `prefer_final_locals`, `unawaited_futures`, no `print`).
 - **No comments**, except `// BUG:`, `// TODO:` and `// REFACTOR:`, nor Python docstrings, and `///` before a declaration for something truly non-obvious (a model quirk, a measured threshold, a workaround).
-- `dart analyze` also runs `architecture_lints` (`../feature_support_lib`, its README lists every rule): new code follows them.
+- `dart analyze` also runs `architecture_lints` (`../support_lib`, its README lists every rule): new code follows them.
 - Enum types end with `Enum` and live in a file named after them: `NoteNamingEnum` in `note_naming_enum.dart`. Generated code is exempt.
 - Small single-purpose classes; split rather than grow. Prefer `const` constructors and immutable state.
 

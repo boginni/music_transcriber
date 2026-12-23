@@ -140,7 +140,7 @@ packages:
   custom_go_router:
     dependency: "direct main"
     description:
-      path: "../feature_support_lib/packages/custom_go_router"
+      path: "../support_lib/packages/custom_go_router"
       relative: true
     source: path
     version: "0.0.1"
@@ -178,7 +178,7 @@ packages:
   error_handler_with_result:
     dependency: "direct main"
     description:
-      path: "../feature_support_lib/packages/error_handler_with_result"
+      path: "../support_lib/packages/error_handler_with_result"
       relative: true
     source: path
     version: "1.0.0"
@@ -193,21 +193,21 @@ packages:
   feature_custom_file_picker:
     dependency: "direct main"
     description:
-      path: "../feature_support_lib/packages/feature_custom_file_picker"
+      path: "../support_lib/packages/feature_custom_file_picker"
       relative: true
     source: path
     version: "0.1.0"
   feature_file_picker:
     dependency: "direct main"
     description:
-      path: "../feature_support_lib/packages/feature_file_picker"
+      path: "../support_lib/packages/feature_file_picker"
       relative: true
     source: path
     version: "0.1.1"
   feature_url_opener:
     dependency: "direct main"
     description:
-      path: "../feature_support_lib/packages/feature_url_opener"
+      path: "../support_lib/packages/feature_url_opener"
       relative: true
     source: path
     version: "0.1.0"
@@ -654,7 +654,7 @@ packages:
   platform_io:
     dependency: transitive
     description:
-      path: "../feature_support_lib/packages/platform_io"
+      path: "../support_lib/packages/platform_io"
       relative: true
     source: path
     version: "0.1.0"
